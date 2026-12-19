@@ -1,0 +1,272 @@
+import { MODULE_ID } from './constants.js';
+import { normalizeActiveState, normalizeSoundscapes } from './model.js';
+
+export const SETTINGS = Object.freeze({
+  soundscapes: 'soundscapes',
+  activeState: 'activeState',
+  combatSoundscape: 'combatSoundscape',
+  combatPlaylist: 'combatPlaylist',
+  crossfadeEnabled: 'crossfadeEnabled',
+  defaultCrossfade: 'defaultCrossfade',
+  sceneAutomation: 'sceneAutomation',
+  sceneStopUnlinked: 'sceneStopUnlinked',
+  combatAutomation: 'combatAutomation',
+  spotEffects: 'spotEffects',
+  autoSpotEffects: 'autoSpotEffects',
+  stereoPan: 'stereoPan',
+  nowPlayingWorld: 'nowPlayingWorld',
+  nowPlayingClient: 'nowPlayingClient',
+  sidebarButton: 'sidebarButton',
+  directorMode: 'directorMode',
+  learnHistory: 'learnHistory',
+  history: 'history',
+  favorites: 'favorites',
+  tagOverrides: 'tagOverrides',
+  deferPlaylistSidebar: 'deferPlaylistSidebar',
+  miniPlayer: 'miniPlayer',
+  miniState: 'miniState',
+  syrinscapeEnabled: 'syrinscapeEnabled',
+  syrinscapeToken: 'syrinscapeToken',
+  syrinscapePlayer: 'syrinscapePlayer',
+  syrinscapeInDirector: 'syrinscapeInDirector',
+  syrinscapeGenres: 'syrinscapeGenres',
+  syrinscapeLive: 'syrinscapeLive',
+  syrinscapeSession: 'syrinscapeSession',
+});
+
+export const DIRECTOR_MODES = Object.freeze({ off: 'off', suggest: 'suggest', auto: 'auto' });
+
+const listeners = new Map();
+
+/** Subscribe to a setting change; several modules can listen to one setting. */
+export function onSettingChange(key, fn) {
+  if (!listeners.has(key)) listeners.set(key, new Set());
+  listeners.get(key).add(fn);
+}
+
+function emit(key) {
+  return (value) => {
+    for (const fn of listeners.get(key) ?? []) {
+      try {
+        fn(value);
+      } catch (err) {
+        console.error(`${MODULE_ID} | setting listener for ${key} failed`, err);
+      }
+    }
+  };
+}
+
+export function registerSettings() {
+  const reg = (key, data) => game.settings.register(MODULE_ID, key, { onChange: emit(key), ...data });
+  const name = (key) => `SOUNDER.Settings.${key}.Name`;
+  const hint = (key) => `SOUNDER.Settings.${key}.Hint`;
+
+  // Data (hidden)
+  reg(SETTINGS.soundscapes, { scope: 'world', config: false, type: Array, default: [] });
+  reg(SETTINGS.activeState, { scope: 'world', config: false, type: Object, default: {} });
+  reg(SETTINGS.combatSoundscape, { scope: 'world', config: false, type: String, default: '' });
+  reg(SETTINGS.history, { scope: 'world', config: false, type: Object, default: {} });
+  reg(SETTINGS.favorites, { scope: 'world', config: false, type: Array, default: [] });
+
+  // Director
+  reg(SETTINGS.directorMode, {
+    name: name('directorMode'),
+    hint: hint('directorMode'),
+    scope: 'world',
+    config: true,
+    type: String,
+    choices: {
+      off: 'SOUNDER.Director.Mode.off',
+      suggest: 'SOUNDER.Director.Mode.suggest',
+      auto: 'SOUNDER.Director.Mode.auto',
+    },
+    default: DIRECTOR_MODES.suggest,
+  });
+  reg(SETTINGS.learnHistory, {
+    name: name('learnHistory'),
+    hint: hint('learnHistory'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+
+  // Music player
+  reg(SETTINGS.crossfadeEnabled, {
+    name: name('crossfadeEnabled'),
+    hint: hint('crossfadeEnabled'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  reg(SETTINGS.defaultCrossfade, {
+    name: name('defaultCrossfade'),
+    hint: hint('defaultCrossfade'),
+    scope: 'world',
+    config: true,
+    type: Number,
+    range: { min: 0, max: 15, step: 0.5 },
+    default: 4,
+  });
+  reg(SETTINGS.nowPlayingWorld, {
+    name: name('nowPlayingWorld'),
+    hint: hint('nowPlayingWorld'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  reg(SETTINGS.nowPlayingClient, {
+    name: name('nowPlayingClient'),
+    hint: hint('nowPlayingClient'),
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  reg(SETTINGS.sidebarButton, {
+    name: name('sidebarButton'),
+    hint: hint('sidebarButton'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    requiresReload: true,
+  });
+
+  // Soundscapes
+  reg(SETTINGS.spotEffects, {
+    name: name('spotEffects'),
+    hint: hint('spotEffects'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  reg(SETTINGS.stereoPan, {
+    name: name('stereoPan'),
+    hint: hint('stereoPan'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+
+  // Automation
+  reg(SETTINGS.sceneAutomation, {
+    name: name('sceneAutomation'),
+    hint: hint('sceneAutomation'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  reg(SETTINGS.sceneStopUnlinked, {
+    name: name('sceneStopUnlinked'),
+    hint: hint('sceneStopUnlinked'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: false,
+  });
+  reg(SETTINGS.miniPlayer, {
+    name: name('miniPlayer'),
+    hint: hint('miniPlayer'),
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  // Where the mini player sits and whether it was open, per browser.
+  reg(SETTINGS.miniState, { scope: 'client', config: false, type: Object, default: {} });
+  reg(SETTINGS.deferPlaylistSidebar, {
+    name: name('deferPlaylistSidebar'),
+    hint: hint('deferPlaylistSidebar'),
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  reg(SETTINGS.autoSpotEffects, {
+    name: name('autoSpotEffects'),
+    hint: hint('autoSpotEffects'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  // uuid -> tags the GM picked by hand, replacing the automatic ones.
+  reg(SETTINGS.tagOverrides, { scope: 'world', config: false, type: Object, default: {} });
+  // '' = the director picks combat music, otherwise a playlist id.
+  reg(SETTINGS.combatPlaylist, { scope: 'world', config: false, type: String, default: '' });
+  reg(SETTINGS.combatAutomation, {
+    name: name('combatAutomation'),
+    hint: hint('combatAutomation'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+
+  // Syrinscape
+  reg(SETTINGS.syrinscapeLive, { scope: 'world', config: false, type: Object, default: {} });
+  reg(SETTINGS.syrinscapeSession, { scope: 'world', config: false, type: String, default: '' });
+  reg(SETTINGS.syrinscapeEnabled, {
+    name: name('syrinscapeEnabled'),
+    hint: hint('syrinscapeEnabled'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    requiresReload: true,
+  });
+  reg(SETTINGS.syrinscapeToken, {
+    name: name('syrinscapeToken'),
+    hint: hint('syrinscapeToken'),
+    scope: 'client',
+    config: true,
+    type: String,
+    default: '',
+    requiresReload: true,
+  });
+  reg(SETTINGS.syrinscapePlayer, {
+    name: name('syrinscapePlayer'),
+    hint: hint('syrinscapePlayer'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    requiresReload: true,
+  });
+  reg(SETTINGS.syrinscapeInDirector, {
+    name: name('syrinscapeInDirector'),
+    hint: hint('syrinscapeInDirector'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  reg(SETTINGS.syrinscapeGenres, {
+    name: name('syrinscapeGenres'),
+    hint: hint('syrinscapeGenres'),
+    scope: 'world',
+    config: true,
+    type: String,
+    choices: {
+      all: 'SOUNDER.Syrinscape.Genre.all',
+      fantasy: 'SOUNDER.Syrinscape.Genre.fantasy',
+      pathfinder: 'SOUNDER.Syrinscape.Genre.pathfinder',
+      dnd: 'SOUNDER.Syrinscape.Genre.dnd',
+      scifi: 'SOUNDER.Syrinscape.Genre.scifi',
+    },
+    default: 'fantasy',
+  });
+}
+
+export const getSetting = (key) => game.settings.get(MODULE_ID, key);
+export const setSetting = (key, value) => game.settings.set(MODULE_ID, key, value);
+
+export const getSoundscapes = () => normalizeSoundscapes(getSetting(SETTINGS.soundscapes));
+export const getActiveState = () => normalizeActiveState(getSetting(SETTINGS.activeState));
+export const getSoundscape = (id) => (id ? (getSoundscapes().find((s) => s.id === id) ?? null) : null);

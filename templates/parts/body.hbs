@@ -1,0 +1,80 @@
+<section class="sounder-body">
+  {{#if (eq tab "library")}}
+    <p class="sounder-count">
+      {{body.total}} {{localize "SOUNDER.Results"}}{{#if body.order}} · {{body.order}}{{/if}}
+    </p>
+    <ol class="sounder-list">
+      {{#each body.items}}
+        <li class="sounder-row kind-{{kind}} {{#if playing}}playing{{/if}} {{#if syrinscape}}syr-row{{/if}}" data-uuid="{{uuid}}">
+          <button type="button" class="icon big sounder-play" data-action="play" data-tooltip="SOUNDER.PlayHint.{{kind}}">
+            <i class="fa-solid {{playIcon}}"></i>
+          </button>
+          <div class="sounder-row-main">
+            <strong title="{{name}}"><i class="{{icon}} sounder-kind"></i> {{name}}</strong>
+            <small title="{{playlistName}}">{{#if syrinscape}}<i class="fa-solid fa-dragon sounder-syr-mark" data-tooltip="Syrinscape"></i> {{/if}}{{playlistName}}{{#if tagLabels}}<span class="sounder-row-tags"> · {{tagLabels}}</span>{{/if}}</small>
+          </div>
+          <div class="sounder-row-actions">
+            {{#if canPreview}}
+            <button type="button" class="icon {{#if previewing}}on{{/if}}" data-action="preview" data-tooltip="SOUNDER.Editor.Preview">
+              <i class="fa-solid {{#if previewing}}fa-stop{{else}}fa-headphones{{/if}}"></i>
+            </button>
+            {{/if}}
+            {{#if @root.isGM}}<button type="button" class="icon tags {{#if customTags}}on{{/if}}" data-action="editTags" data-tooltip="{{#if customTags}}SOUNDER.Tags.EditedHint{{else}}SOUNDER.Tags.Edit{{/if}}"><i class="fa-solid fa-tags"></i></button>{{/if}}
+            <button type="button" class="icon star {{#if favorite}}on{{/if}}" data-action="favorite" data-tooltip="SOUNDER.Favorite"><i class="fa-{{#if favorite}}solid{{else}}regular{{/if}} fa-star"></i></button>
+          </div>
+        </li>
+      {{else}}
+        <li class="sounder-empty">{{localize "SOUNDER.NoResults"}}</li>
+      {{/each}}
+    </ol>
+    {{#if body.hasMore}}<button type="button" class="sounder-more" data-action="more">{{localize "SOUNDER.ShowMore"}}</button>{{/if}}
+
+  {{else if (eq tab "effects")}}
+    {{#if body.favorites.length}}
+      <h3 class="sounder-heading"><i class="fa-solid fa-star"></i> {{localize "SOUNDER.Favorites"}}</h3>
+      <div class="sounder-pads">
+        {{#each body.favorites}}{{> "modules/sounder/templates/parts/pad.hbs"}}{{/each}}
+      </div>
+    {{/if}}
+    <h3 class="sounder-heading"><i class="fa-solid fa-bolt"></i> {{body.heading}} <span class="sounder-heading-count">{{body.total}}</span></h3>
+    <div class="sounder-pads">
+      {{#each body.pads}}{{> "modules/sounder/templates/parts/pad.hbs"}}{{else}}<p class="sounder-empty">{{localize "SOUNDER.NoResults"}}</p>{{/each}}
+    </div>
+    {{#if body.hasMore}}<button type="button" class="sounder-more" data-action="more">{{localize "SOUNDER.ShowMore"}}</button>{{/if}}
+
+  {{else}}
+    <div class="sounder-toolbar">
+      <button type="button" data-action="newScape"><i class="fa-solid fa-plus"></i> {{localize "SOUNDER.NewSoundscape"}}</button>
+      {{#unless body.spotEffectsOn}}<span class="sounder-hint">{{localize "SOUNDER.SpotEffectsOff"}}</span>{{/unless}}
+    </div>
+    <ol class="sounder-scapes">
+      {{#each body.scapes}}
+        <li class="sounder-scape {{#if active}}active{{/if}}" data-scape-id="{{id}}">
+          <header>
+            <button type="button" class="icon big primary" data-action="toggleScape" data-tooltip="{{#if active}}SOUNDER.Stop{{else}}SOUNDER.Play{{/if}}">
+              <i class="fa-solid {{#if active}}fa-stop{{else}}fa-play{{/if}}"></i>
+            </button>
+            <i class="sounder-scape-icon {{icon}}"></i>
+            <div class="sounder-row-main">
+              <strong>{{name}} {{#if fits}}<span class="sounder-badge fit">{{localize "SOUNDER.FitsScene"}}</span>{{/if}}</strong>
+              <small>{{layerCount}} {{localize "SOUNDER.Layers"}} · {{shotCount}} {{localize "SOUNDER.SpotEffects"}}{{#if musicName}} · <i class="fa-solid fa-music"></i> {{musicName}}{{/if}}</small>
+              {{#if scenes}}<small class="sounder-scenes"><i class="fa-solid fa-map"></i> {{scenes}}</small>{{/if}}
+            </div>
+            <button type="button" class="icon {{#if linkedToViewed}}on{{/if}}" data-action="linkScene" data-tooltip="SOUNDER.LinkScene"><i class="fa-solid fa-link"></i></button>
+            <button type="button" class="icon {{#if isCombat}}on combat{{/if}}" data-action="combatScape" data-tooltip="SOUNDER.CombatToggle"><i class="fa-solid fa-khanda"></i></button>
+            <button type="button" class="icon" data-action="editScape" data-tooltip="SOUNDER.Edit"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" class="icon" data-action="duplicateScape" data-tooltip="SOUNDER.Duplicate"><i class="fa-solid fa-copy"></i></button>
+            <button type="button" class="icon" data-action="deleteScape" data-tooltip="SOUNDER.Delete"><i class="fa-solid fa-trash"></i></button>
+          </header>
+          {{#if shots.length}}
+            <div class="sounder-shots">
+              {{#each shots}}<button type="button" data-action="fireShot" data-shot-id="{{id}}" data-tooltip="SOUNDER.FireNow"><i class="fa-solid fa-bolt"></i> {{name}}</button>{{/each}}
+            </div>
+          {{/if}}
+        </li>
+      {{else}}
+        <li class="sounder-empty">{{localize "SOUNDER.NoSoundscapes"}}</li>
+      {{/each}}
+    </ol>
+  {{/if}}
+</section>

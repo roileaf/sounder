@@ -1,0 +1,67 @@
+import { MODULE_ID } from './constants.js';
+import { SETTINGS, getSetting, onSettingChange, setSetting } from './settings.js';
+import { syrinscapeToken } from './syrinscape.js';
+
+/**
+ * Optional: hear Syrinscape inside Foundry. Loads Syrinscape's official web player
+ * from syrinscape.com (not bundled with Sounder) and joins the GM's Syrinscape session.
+ * The GM joins with their token; players join that session with an anonymous one.
+ */
+
+const SCRIPTS = ['https://syrinscape.com/integration.js', 'https://syrinscape.com/player.js'];
+
+let started = false;
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = src;
+    el.async = false;
+    el.dataset.sounder = 'syrinscape';
+    el.onload = resolve;
+    el.onerror = () => reject(new Error(`${MODULE_ID} | could not load ${src}`));
+    document.head.append(el);
+  });
+}
+
+/** Another module already runs a Syrinscape player in this page; let it. */
+const otherPlayer = () => !!game.modules.get('syrinscape-control')?.active || !!globalThis.syrinscape?.player;
+
+export async function startSyrinscapePlayer() {
+  if (started || !getSetting(SETTINGS.syrinscapeEnabled) || !getSetting(SETTINGS.syrinscapePlayer)) return;
+  if (otherPlayer()) return;
+  // Players only make sense once the GM has published a session to join.
+  const session = getSetting(SETTINGS.syrinscapeSession);
+  if (game.user.isGM ? !syrinscapeToken() : !session) return;
+  started = true;
+  try {
+    for (const src of SCRIPTS) await loadScript(src);
+    await game.audio.unlock;
+    const syrinscape = globalThis.syrinscape;
+    syrinscape.player.init({
+      async configure() {
+        syrinscape.config.audioContext = game.audio.environment;
+        if (game.user.isGM) syrinscape.config.token = syrinscapeToken();
+        await syrinscape.config.sync();
+        if (game.user.isGM) {
+          if (game.user.isActiveGM && syrinscape.config.sessionId !== session) {
+            await setSetting(SETTINGS.syrinscapeSession, syrinscape.config.sessionId);
+          }
+        } else {
+          syrinscape.config.sessionId = getSetting(SETTINGS.syrinscapeSession);
+        }
+      },
+      onActive() {
+        syrinscape.player.audioSystem.setLocalVolume(game.settings.get('core', 'globalAmbientVolume'));
+      },
+      onInactive() {},
+    });
+    Hooks.on('globalAmbientVolumeChanged', (volume) => syrinscape.player?.audioSystem?.setLocalVolume(volume));
+    onSettingChange(SETTINGS.syrinscapeSession, (value) => {
+      if (!game.user.isGM && value) syrinscape.config.sessionId = value;
+    });
+  } catch (err) {
+    started = false;
+    console.error(`${MODULE_ID} | Syrinscape player failed to start`, err);
+  }
+}

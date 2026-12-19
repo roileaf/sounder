@@ -1,0 +1,48 @@
+import { PLAYLIST_MODES } from './constants.js';
+
+/** Playlist modes where tracks follow one another, so a crossfade makes sense. */
+export function isSequentialMode(mode) {
+  return mode === PLAYLIST_MODES.SEQUENTIAL || mode === PLAYLIST_MODES.SHUFFLE;
+}
+
+/**
+ * Fade length in ms for a playlist track.
+ * Uses the track's or playlist's own fade when set. Otherwise falls back to Sounder's default,
+ * so starting and stopping music or ambience never cuts hard. Sound effects are left alone:
+ * they must hit on their first frame. When the library knows the track's kind that decides;
+ * otherwise soundboard playlists and the interface channel are treated as effects.
+ */
+export function effectiveFadeMs({ ownFadeMs, defaultSeconds, channel, mode, duration, kind = null }) {
+  let fade = Number(ownFadeMs) > 0 ? Number(ownFadeMs) : 0;
+  const effect = kind
+    ? kind === 'sfx' || kind === 'sting'
+    : mode === PLAYLIST_MODES.DISABLED || (channel ?? 'music') === 'interface';
+  if (!fade && Number(defaultSeconds) > 0 && !effect) {
+    fade = Number(defaultSeconds) * 1000;
+  }
+  if (fade <= 0) return 0;
+  if (Number.isFinite(duration) && duration > 0) {
+    fade = Math.min(fade, Math.ceil(duration / 2) * 1000);
+  }
+  return fade;
+}
+
+/**
+ * Should the next track start now, so it overlaps the fade-out of this one?
+ * Lead is a small head start that covers the time the next file takes to begin.
+ */
+export function shouldAdvance({ playing, repeat, mode, duration, currentTime, fadeMs, leadMs = 150 }) {
+  if (!playing || repeat || !isSequentialMode(mode)) return false;
+  if (!(fadeMs > 0) || !Number.isFinite(duration) || duration <= 0) return false;
+  const remainingMs = (duration - currentTime) * 1000;
+  return remainingMs <= fadeMs + leadMs;
+}
+
+export function formatTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '--:--';
+  const s = Math.floor(seconds);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}

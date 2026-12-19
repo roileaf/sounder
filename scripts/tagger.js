@@ -1,0 +1,153 @@
+/**
+ * Pure text -> tag and kind classification for audio tracks and scenes.
+ * Tags come from names, folder names and file paths, so installed packs work without setup.
+ */
+
+/** tag -> keywords. A keyword of 5+ letters also matches longer words that start with it. */
+export const VOCAB = Object.freeze({
+  // Places
+  forest: ['forest', 'wood', 'woods', 'woodland', 'grove', 'glade', 'jungle', 'thicket', 'orchard', 'sycamore', 'narlmarches', 'greenbelt'],
+  swamp: ['swamp', 'marsh', 'bog', 'fen', 'mire', 'frog', 'hooktongue', 'bayou'],
+  plains: ['plains', 'plain', 'field', 'fields', 'meadow', 'grassland', 'prairie', 'farm', 'rural', 'dunsward', 'radish', 'furrows'],
+  hills: ['hill', 'hills', 'highland', 'kamelands', 'moor'],
+  mountain: ['mountain', 'peak', 'pass', 'cliff', 'canyon', 'hoodoo', 'tors', 'summit'],
+  cave: ['cave', 'cavern', 'cavernous', 'mine', 'grotto', 'dripping', 'underground', 'underdark', 'den', 'lair', 'burrow'],
+  dungeon: ['dungeon', 'prison', 'cell', 'sewer', 'crypt', 'tomb', 'vault', 'catacomb', 'labyrinth'],
+  ruins: ['ruin', 'ruins', 'crumbled', 'abandoned', 'collapsed'],
+  city: ['city', 'town', 'urban', 'street', 'market', 'square', 'capital', 'metropolis', 'pitax', 'restov', 'crowd', 'docks'],
+  village: ['village', 'hamlet', 'waystation', 'tradingpost', 'outpost', 'crossing', 'settlement'],
+  tavern: ['tavern', 'inn', 'pub', 'bard', 'lute', 'alehouse'],
+  castle: ['castle', 'keep', 'fort', 'fortress', 'throne', 'palace', 'citadel', 'stronghold'],
+  temple: ['temple', 'church', 'shrine', 'abbey', 'sanctum', 'choir', 'cathedral', 'chapel', 'monastery'],
+  water: ['sea', 'ocean', 'lake', 'river', 'coast', 'beach', 'harbor', 'harbour', 'waterfall', 'falls', 'stream', 'water', 'shore', 'pond', 'ship'],
+  camp: ['camp', 'campfire', 'bonfire', 'campsite', 'lodge'],
+  snow: ['snow', 'frost', 'frozen', 'cold', 'colder', 'winter', 'permafrost', 'blizzard', 'arctic', 'tundra'],
+  desert: ['desert', 'sand', 'dune', 'dunes', 'arid'],
+  fey: ['fey', 'firstworld', 'extradimensional', 'dream', 'dreams', 'portal', 'faerie', 'fairy', 'nyrissa', 'thousandbreaths'],
+  interior: ['interior', 'room', 'house', 'mansion', 'library', 'shack', 'cabin', 'hut', 'manor', 'hall'],
+  // Weather and time
+  rain: ['rain', 'rainy', 'storm', 'thunder', 'drizzle', 'downpour'],
+  wind: ['wind', 'windy', 'gale', 'breeze', 'howling'],
+  night: ['night', 'nocturnal', 'moon', 'moonlight', 'crickets', 'owl', 'insects', 'midnight'],
+  day: ['day', 'dawn', 'morning', 'birds', 'birdsong', 'sunny', 'daytime'],
+  fire: ['fire', 'fireplace', 'lava', 'burning', 'burnt', 'forge', 'flames', 'hearth'],
+  // Moods
+  combat: ['combat', 'battle', 'fight', 'action', 'attack', 'war', 'siege', 'skirmish', 'battlefield', 'clash', 'ambush'],
+  boss: ['boss', 'epic', 'titan', 'climax', 'showdown', 'finale'],
+  tension: ['tension', 'tense', 'uneasy', 'suspense', 'stealth', 'danger', 'creeping', 'sneak', 'anxious', 'ominous'],
+  calm: ['calm', 'peaceful', 'quiet', 'gentle', 'serene', 'rest', 'relax', 'lullaby', 'tranquil'],
+  dark: ['dark', 'evil', 'horror', 'haunted', 'undead', 'demon', 'demonic', 'sinister', 'shadow', 'curse', 'cursed', 'hateful', 'blood', 'grim'],
+  mystery: ['mystery', 'mysterious', 'enigma', 'secret', 'arcane', 'magic', 'magical', 'eldritch', 'ancient'],
+  sad: ['sad', 'sorrow', 'bittersweet', 'loss', 'mourning', 'lament', 'funeral', 'defeat', 'melancholy'],
+  heroic: ['heroic', 'bold', 'triumph', 'victory', 'glory', 'adventure', 'march', 'hero', 'valor'],
+  festive: ['festival', 'celebration', 'feast', 'party', 'dance', 'jig', 'merry', 'guests', 'revel'],
+  travel: ['travel', 'journey', 'road', 'explore', 'exploration', 'wander', 'overworld'],
+});
+
+export const TAG_GROUPS = Object.freeze({
+  place: ['forest', 'swamp', 'plains', 'hills', 'mountain', 'cave', 'dungeon', 'ruins', 'city', 'village', 'tavern', 'castle', 'temple', 'water', 'camp', 'snow', 'desert', 'fey', 'interior'],
+  weather: ['rain', 'wind', 'night', 'day', 'fire'],
+  mood: ['combat', 'boss', 'tension', 'calm', 'dark', 'mystery', 'sad', 'heroic', 'festive', 'travel'],
+});
+
+const EXACT = new Map();
+const PREFIX = [];
+for (const [tag, words] of Object.entries(VOCAB)) {
+  for (const word of words) {
+    if (!EXACT.has(word)) EXACT.set(word, new Set());
+    EXACT.get(word).add(tag);
+    if (word.length >= 5) PREFIX.push([word, tag]);
+  }
+}
+
+/** Words that look like tags but describe the file, not the place ("battlemaps/forest.webp"). */
+const STOP = new Set(['battlemap', 'battlemaps', 'battlemat', 'battlemats', 'map', 'maps', 'tile', 'tiles', 'token', 'tokens']);
+
+/** Words that start like a tag keyword but mean something else ("morningstar" is a weapon, not a morning). */
+const FALSE_FRIENDS = new Set(['morningstar', 'morningstars', 'nightstick', 'nightsticks', 'sunblade', 'firearm', 'firearms', 'stormbringer']);
+
+export function tokenize(text) {
+  return String(text ?? '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/\bmorning[\s_-]+stars?\b/g, 'morningstar')
+    .split(/[^a-z]+/)
+    .filter((t) => t.length >= 2 && !STOP.has(t) && !FALSE_FRIENDS.has(t));
+}
+
+/** All tags a piece of text mentions. */
+export function tagText(...texts) {
+  const tags = new Set();
+  for (const token of texts.flatMap(tokenize)) {
+    // Singular forms too: "caves" -> "cave", "marshes" -> "marsh".
+    for (const form of [token, token.replace(/es$/, ''), token.replace(/s$/, '')]) {
+      for (const tag of EXACT.get(form) ?? []) tags.add(tag);
+    }
+    if (token.length >= 6) {
+      for (const [word, tag] of PREFIX) if (token.startsWith(word)) tags.add(tag);
+    }
+  }
+  return tags;
+}
+
+/** Words that say nothing about the sound inside ("Music", "Vol", "The"). */
+const FILLER = new Set([
+  'the', 'an', 'of', 'for', 'and', 'to', 'in', 'at', 'on', 'by', 'from', 'with',
+  'music', 'musics', 'sound', 'sounds', 'sfx', 'audio', 'ambience', 'ambiences', 'ambient', 'playlist', 'playlists',
+  'track', 'tracks', 'theme', 'themes', 'environment', 'environments', 'general', 'misc', 'vol', 'volume', 'pack', 'part', 'chapter', 'book', 'loop', 'loops', 'looped',
+]);
+
+/**
+ * A folder named like a label ("Combat", "Boss Fights", "Swamp") describes its contents.
+ * A folder named like a title ("8. War of the River Kings") is a chapter of a story, and its words
+ * describe the story, not every track in it.
+ */
+export function isLabelName(text) {
+  const words = tokenize(text);
+  // "The Battle for Tatzlford", "Seeds of Ruin": joining words make it a title.
+  if (words.some((t) => TITLE_WORDS.has(t))) return false;
+  return words.filter((t) => !FILLER.has(t)).length <= 2;
+}
+
+const TITLE_WORDS = new Set(['the', 'of', 'for', 'from', 'to', 'at', 'on', 'by', 'with', 'into', 'against', 'under', 'beyond']);
+
+/**
+ * Tags for one track, weighing where each word comes from:
+ * - the track's own name, file name, playlist name and description always count;
+ * - label-like folders and file directories ("Combat", "Swamp Ambience") count;
+ * - title-like folders ("8. War of the River Kings") add nothing: they name a story chapter.
+ * @param {{own?: string[], folders?: string[]}} sources
+ */
+export function tagTrack({ own = [], folders = [] } = {}) {
+  const tags = tagText(...own);
+  for (const folder of folders) {
+    if (!isLabelName(folder)) continue;
+    for (const tag of tagText(folder)) tags.add(tag);
+  }
+  return tags;
+}
+
+/** Apply a GM's hand-picked tags over the automatic ones. */
+export function withTagOverride(item, overrides) {
+  const custom = overrides?.[item.uuid];
+  if (!Array.isArray(custom)) return item;
+  return { ...item, autoTags: item.tags, tags: [...custom], customTags: true, search: `${item.search} ${custom.join(' ')}` };
+}
+
+/**
+ * What a track is for: background music, looping ambience, a short sound effect, or a musical sting.
+ * The file path is the most reliable signal; the playlist channel is a fallback because
+ * packs often put ambience on the music channel.
+ */
+export function classifyKind({ path = '', name = '', playlistName = '', channel = '', repeat = false, soundboard = false }) {
+  const p = String(path).toLowerCase();
+  const text = `${p} ${String(name).toLowerCase()} ${String(playlistName).toLowerCase()}`;
+  if (/(^|[/_-])(sfx|soundfx|sound-?effects?|effects?|foley)([/_-]|$)/.test(p) || /soundfxlibrary|door-sounds|creature-sounds/.test(p)) return 'sfx';
+  if (/(^|[/_-])stings?([/_-]|$)/.test(p) || /\bsting\b/.test(text)) return 'sting';
+  if (/ambien|atmos|shortloops|soundscape|audio-ambient/.test(p)) return 'ambience';
+  if (/(^|[/_-])(music|audio-music|songs?|ost|soundtrack|themes?)([/_-]|$)/.test(p) || /music/.test(p)) return 'music';
+  if (soundboard && !repeat) return 'sfx';
+  if (channel === 'environment') return repeat ? 'ambience' : 'sfx';
+  if (channel === 'interface') return 'sfx';
+  return 'music';
+}

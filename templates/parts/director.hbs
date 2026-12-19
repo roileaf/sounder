@@ -1,0 +1,90 @@
+<section class="sounder-director {{#if director.compact}}compact{{/if}}">
+{{#if director.compact}}
+  <div class="sounder-director-line">
+    <i class="fa-solid fa-wand-magic-sparkles sounder-director-icon"></i>
+    <strong class="sounder-director-scene-name" title="{{director.sceneName}}">{{director.sceneName}}</strong>
+    <span class="sounder-director-pick">
+      {{#if director.linked}}
+        <i class="{{director.linked.icon}}"></i> {{localize "SOUNDER.Director.Linked"}} <strong>{{director.linked.name}}</strong>
+      {{else if director.suggestion}}
+        {{localize "SOUNDER.Director.Suggested"}}: <strong title="{{director.suggestion.names}}">{{director.suggestion.names}}</strong>{{#if director.suggestion.why}} <small>· {{director.suggestion.why}}</small>{{/if}}
+      {{else if (eq director.mode "off")}}
+        <small>{{localize "SOUNDER.Director.Off"}}</small>
+      {{else}}
+        <small>{{localize "SOUNDER.Director.NothingShort"}}</small>
+      {{/if}}
+    </span>
+    {{#if director.linked}}
+      {{#unless director.linked.active}}<button type="button" class="sounder-go small" data-action="toggleScape" data-scape-id="{{director.linked.id}}"><i class="fa-solid fa-play"></i> {{localize "SOUNDER.Play"}}</button>{{/unless}}
+    {{else if director.suggestion}}
+      <button type="button" class="sounder-go small" data-action="applySuggestion" data-music="{{director.suggestion.music.uuid}}" data-ambience="{{director.suggestion.ambienceUuids}}" data-tooltip="SOUNDER.Director.ApplyHint">{{director.suggestion.verb}}</button>
+    {{/if}}
+    <div class="sounder-segment icons" role="group" aria-label="{{localize 'SOUNDER.Director.Title'}}">
+      {{#each director.modes}}
+        <button type="button" class="{{#if active}}active{{/if}}" data-action="directorMode" data-mode="{{id}}" data-tooltip="{{tip}}" aria-label="{{label}}"><i class="fa-solid {{icon}}"></i></button>
+      {{/each}}
+    </div>
+    {{#if director.canExpand}}<button type="button" class="icon small" data-action="directorExpand" data-tooltip="SOUNDER.Director.Details"><i class="fa-solid fa-chevron-down"></i></button>{{/if}}
+  </div>
+{{else}}
+  <header>
+    <i class="fa-solid fa-wand-magic-sparkles"></i>
+    <div class="sounder-director-scene">
+      <strong>{{director.sceneName}}</strong>
+      <span class="sounder-chips small">
+        {{#each director.tags}}<span class="sounder-chip static">{{label}}</span>{{/each}}
+      </span>
+    </div>
+    <div class="sounder-segment" role="group" aria-label="{{localize 'SOUNDER.Director.Title'}}">
+      {{#each director.modes}}
+        <button type="button" class="{{#if active}}active{{/if}}" data-action="directorMode" data-mode="{{id}}" data-tooltip="SOUNDER.Director.ModeHint.{{id}}">{{label}}</button>
+      {{/each}}
+    </div>
+    <button type="button" class="icon small" data-action="directorExpand" data-tooltip="SOUNDER.Director.Less"><i class="fa-solid fa-chevron-up"></i></button>
+  </header>
+
+  {{#if director.linked}}
+    <div class="sounder-suggest" data-scape-id="{{director.linked.id}}">
+      <i class="{{director.linked.icon}}"></i>
+      <span>{{localize "SOUNDER.Director.Linked"}} <strong>{{director.linked.name}}</strong></span>
+      {{#unless director.linked.active}}
+        <button type="button" class="sounder-go" data-action="toggleScape"><i class="fa-solid fa-play"></i> {{localize "SOUNDER.Play"}}</button>
+      {{/unless}}
+    </div>
+  {{else if director.suggestion}}
+    {{#with director.suggestion}}
+      <div class="sounder-suggest {{#if weak}}weak{{/if}}">
+        <div class="sounder-suggest-lines">
+          {{#if music}}
+            <div><i class="fa-solid fa-music"></i> <strong>{{music.name}}</strong> <small>{{music.source}}</small></div>
+          {{/if}}
+          {{#each ambience}}
+            <div><i class="fa-solid fa-wind"></i> {{name}}</div>
+          {{/each}}
+          {{#if why}}<div class="sounder-why"><i class="fa-solid fa-lightbulb"></i> {{why}}</div>{{/if}}
+          {{#if alternatives.length}}
+            <div class="sounder-alts"><small>{{localize "SOUNDER.Director.OrMusic"}}</small>
+              {{#each alternatives}}<button type="button" class="sounder-chip" data-uuid="{{uuid}}" data-action="altMusic">{{name}}</button>{{/each}}
+            </div>
+          {{/if}}
+        </div>
+        <div class="sounder-suggest-actions">
+          <button type="button" class="sounder-go" data-action="applySuggestion" data-music="{{music.uuid}}" data-ambience="{{ambienceUuids}}" data-tooltip="SOUNDER.Director.ApplyHint">
+            <i class="fa-solid fa-play"></i> {{verb}}
+          </button>
+        </div>
+      </div>
+      {{#if autopilot}}
+        <p class="sounder-hint"><i class="fa-solid fa-robot"></i> {{#if autopilotBlocked}}{{localize "SOUNDER.Director.AutopilotBlocked"}}{{else}}{{localize "SOUNDER.Director.AutopilotNote"}}{{/if}}</p>
+      {{/if}}
+    {{/with}}
+  {{else if (eq director.mode "off")}}
+    <p class="sounder-hint">{{localize "SOUNDER.Director.Off"}}</p>
+  {{else}}
+    <p class="sounder-hint">{{localize "SOUNDER.Director.Nothing"}}</p>
+  {{/if}}
+  {{#if (and director.scenePlaylist (not director.suggestion.autopilotBlocked))}}
+    <p class="sounder-hint"><i class="fa-solid fa-circle-info"></i> {{localize "SOUNDER.Director.ScenePlaylist"}} <strong>{{director.scenePlaylist}}</strong></p>
+  {{/if}}
+{{/if}}
+</section>

@@ -1,0 +1,424 @@
+import { MODULE_ID } from './constants.js';
+import {
+  catalogItems,
+  compactCatalog,
+  normalizeSyrinscapeLive,
+  parseSid,
+  parseSyrinscapeState,
+  previewSampleUrl,
+  reconcileLive,
+} from './syrinscape-catalog.js';
+import { SETTINGS, getSetting, setSetting } from './settings.js';
+
+/**
+ * Syrinscape Online, driven straight through Syrinscape's own web API.
+ * The GM's browser sends play/stop requests with the GM's auth token; whatever is
+ * connected to that Syrinscape session plays the audio (Sounder's in-Foundry player,
+ * the Syrinscape app, or a browser tab). No other Foundry module is needed.
+ */
+
+const API = 'https://syrinscape.com/online/frontend-api/';
+const CATALOG_URL = 'https://syrinscape.com/account/remote-control-links/';
+const CACHE_NAME = 'sounder';
+const CACHE_KEY = '/sounder/syrinscape-catalog.json';
+const CATALOG_MAX_AGE = 7 * 24 * 3600 * 1000;
+
+export const GENRES = Object.freeze({
+  all: null,
+  fantasy: ['general-fantasy', 'pathfinder', 'dungeons-and-dragons'],
+  pathfinder: ['general-fantasy', 'pathfinder'],
+  dnd: ['general-fantasy', 'dungeons-and-dragons'],
+  scifi: ['sci-fi'],
+});
+
+let catalog = null;
+let catalogAt = 0;
+let items = null;
+let loading = null;
+
+/* -------------------------------------------- */
+/*  Setup                                       */
+/* -------------------------------------------- */
+
+export const syrinscapeEnabled = () => !!getSetting(SETTINGS.syrinscapeEnabled);
+
+/** The GM's Syrinscape auth token. Kept in this browser only, never shared with players. */
+export function syrinscapeToken() {
+  return String(getSetting(SETTINGS.syrinscapeToken) ?? '').trim();
+}
+
+/** Can this user send commands to Syrinscape? */
+export const canControlSyrinscape = () => game.user.isGM && syrinscapeEnabled() && !!syrinscapeToken();
+
+async function request(url, { method = 'GET' } = {}) {
+  const token = syrinscapeToken();
+  if (!token) throw new Error(`${MODULE_ID} | no Syrinscape auth token`);
+  const response = await fetch(url, {
+    method,
+    headers: { accept: 'application/json', authorization: `token ${token}` },
+  });
+  if (!response.ok) throw new Error(`${MODULE_ID} | Syrinscape ${method} ${url.replace(API, '')} failed: ${response.status}`);
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
+}
+
+const command = (path) => request(`${API}${path}`, { method: 'POST' });
+
+/* -------------------------------------------- */
+/*  Catalog                                     */
+/* -------------------------------------------- */
+
+async function readCache() {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const hit = await cache.match(CACHE_KEY);
+    return hit ? await hit.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeCache(data) {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(CACHE_KEY, new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json' } }));
+  } catch (err) {
+    console.warn(`${MODULE_ID} | could not cache the Syrinscape catalog`, err);
+  }
+}
+
+/**
+ * Load every mood and element the GM's Syrinscape account can play.
+ * Syrinscape asks integrations to fetch this rarely, so it is cached for a week.
+ */
+export function loadCatalog({ force = false } = {}) {
+  if (!canControlSyrinscape()) return Promise.resolve(false);
+  loading ??= (async () => {
+    try {
+      const cached = force ? null : await readCache();
+      if (cached?.compact && Date.now() - cached.fetchedAt < CATALOG_MAX_AGE) {
+        setCatalog(cached.compact, cached.fetchedAt);
+        return true;
+      }
+      const note = ui.notifications.info('SOUNDER.Syrinscape.Loading', { localize: true, progress: true });
+      try {
+        const compact = compactCatalog(await request(CATALOG_URL));
+        const fetchedAt = Date.now();
+        setCatalog(compact, fetchedAt);
+        await writeCache({ fetchedAt, compact });
+        note.update?.({ pct: 1 });
+        ui.notifications.info(game.i18n.format('SOUNDER.Syrinscape.Loaded', { count: compact.length }));
+      } finally {
+        note.remove?.();
+      }
+      return true;
+    } catch (err) {
+      console.error(`${MODULE_ID} | Syrinscape catalog failed`, err);
+      ui.notifications.error('SOUNDER.Syrinscape.LoadFailed', { localize: true });
+      return false;
+    } finally {
+      loading = null;
+    }
+  })();
+  return loading;
+}
+
+function setCatalog(compact, at) {
+  catalog = compact;
+  catalogAt = at;
+  items = null;
+  Hooks.callAll(`${MODULE_ID}.libraryChanged`);
+}
+
+export const catalogInfo = () => ({ count: catalog?.length ?? 0, fetchedAt: catalogAt, loading: !!loading });
+
+/** Syrinscape moods and elements as library items, limited to the chosen genres. */
+export function syrinscapeItems() {
+  if (!catalog || !syrinscapeEnabled()) return [];
+  items ??= catalogItems(catalog, { subcategories: GENRES[getSetting(SETTINGS.syrinscapeGenres)] ?? null });
+  return items;
+}
+
+export function resetSyrinscapeItems() {
+  items = null;
+}
+
+/* -------------------------------------------- */
+/*  What Sounder has started                    */
+/* -------------------------------------------- */
+
+export const getSyrinscapeLive = () => normalizeSyrinscapeLive(getSetting(SETTINGS.syrinscapeLive));
+
+async function writeLive(patch) {
+  const live = normalizeSyrinscapeLive({ ...getSyrinscapeLive(), ...patch });
+  await setSetting(SETTINGS.syrinscapeLive, live);
+  return live;
+}
+
+export function isSyrinscapeLive(sid) {
+  const live = getSyrinscapeLive();
+  return live.mood?.sid === sid || live.music?.sid === sid || live.layers.some((l) => l.sid === sid);
+}
+
+function path(sid, verb) {
+  const parsed = parseSid(sid);
+  if (!parsed) throw new Error(`${MODULE_ID} | bad Syrinscape id ${sid}`);
+  return `${parsed.type}s/${parsed.id}/${verb}/`;
+}
+
+/** Ids started in the last few seconds; Syrinscape's state may not list them yet. */
+const recent = new Map();
+const RECENT_MS = 8000;
+const recentSids = () => {
+  const now = Date.now();
+  for (const [sid, at] of recent) if (now - at > RECENT_MS) recent.delete(sid);
+  return new Set(recent.keys());
+};
+
+const play = (sid) => {
+  recent.set(sid, Date.now());
+  return command(path(sid, 'play'));
+};
+const stop = (sid) => command(path(sid, 'stop'));
+
+/** Run a Syrinscape command and tell the GM if it failed, instead of throwing into a click handler. */
+async function guarded(fn) {
+  if (!canControlSyrinscape()) {
+    ui.notifications.warn('SOUNDER.Syrinscape.NoToken', { localize: true });
+    return false;
+  }
+  try {
+    await fn();
+    return true;
+  } catch (err) {
+    console.error(err);
+    ui.notifications.error('SOUNDER.Syrinscape.CommandFailed', { localize: true });
+    return false;
+  }
+}
+
+/** A mood is a whole Syrinscape scene; only one runs at a time. */
+export function toggleMood(item) {
+  return guarded(async () => {
+    const live = getSyrinscapeLive();
+    if (live.mood?.sid === item.sid) {
+      await stop(item.sid);
+      return writeLive({ mood: null });
+    }
+    if (live.mood) await stop(live.mood.sid).catch(() => null);
+    await play(item.sid);
+    await writeLive({ mood: { sid: item.sid, name: item.name } });
+  });
+}
+
+/** Syrinscape music replaces any other Syrinscape music. */
+export function playMusicElement(item) {
+  return guarded(async () => {
+    const live = getSyrinscapeLive();
+    if (live.music && live.music.sid !== item.sid) await stop(live.music.sid).catch(() => null);
+    if (live.music?.sid !== item.sid) await play(item.sid);
+    await writeLive({ music: { sid: item.sid, name: item.name } });
+  });
+}
+
+export function stopMusicElement() {
+  const live = getSyrinscapeLive();
+  if (!live.music) return Promise.resolve(true);
+  return guarded(async () => {
+    await stop(live.music.sid);
+    await writeLive({ music: null });
+  });
+}
+
+export function toggleLayerElement(item) {
+  return guarded(async () => {
+    const live = getSyrinscapeLive();
+    if (live.layers.some((l) => l.sid === item.sid)) {
+      await stop(item.sid);
+      return writeLive({ layers: live.layers.filter((l) => l.sid !== item.sid) });
+    }
+    await play(item.sid);
+    await writeLive({ layers: [...live.layers, { sid: item.sid, name: item.name }] });
+  });
+}
+
+/** Stop one thing Sounder started, whatever it is. */
+export function stopLive(sid) {
+  return guarded(async () => {
+    await stop(sid);
+    const live = getSyrinscapeLive();
+    await writeLive({
+      mood: live.mood?.sid === sid ? null : live.mood,
+      music: live.music?.sid === sid ? null : live.music,
+      layers: live.layers.filter((l) => l.sid !== sid),
+    });
+  });
+}
+
+/** One-shots just fire. */
+export function fireElement(item) {
+  return guarded(() => play(item.sid));
+}
+
+/**
+ * Make Syrinscape play exactly this set (a soundscape's or a suggestion's),
+ * stopping what Sounder started that is not in it.
+ */
+export function applySet({ mood = null, music = null, layers = [] } = {}) {
+  return guarded(async () => {
+    const live = getSyrinscapeLive();
+    const want = new Set([mood?.sid, music?.sid, ...layers.map((l) => l.sid)].filter(Boolean));
+    const had = [live.mood, live.music, ...live.layers].filter(Boolean);
+    await Promise.all(had.filter((e) => !want.has(e.sid)).map((e) => stop(e.sid).catch(() => null)));
+    const hadSet = new Set(had.map((e) => e.sid));
+    for (const sid of want) if (!hadSet.has(sid)) await play(sid);
+    await writeLive({ mood, music, layers });
+  });
+}
+
+/** Stop everything playing in the Syrinscape session, including sounds started outside Sounder. */
+export async function stopAllSyrinscape() {
+  if (!canControlSyrinscape()) return false;
+  return guarded(async () => {
+    await command('stop-all/');
+    await writeLive({ mood: null, music: null, layers: [] });
+  });
+}
+
+/* -------------------------------------------- */
+/*  Volumes                                     */
+/* -------------------------------------------- */
+
+const CHANNELS = { global: 'global-volume', music: 'global-music-volume', oneshot: 'global-oneshot-volume' };
+
+/** Last known session volumes and per-element volumes, so sliders open where Syrinscape is. */
+export const syrinscapeVolumes = { global: null, music: null, oneshot: null };
+const elementVolumes = new Map();
+
+const debouncers = new Map();
+function debounced(key, fn) {
+  if (!debouncers.has(key)) debouncers.set(key, foundry.utils.debounce((...args) => fn(...args), 200));
+  return debouncers.get(key);
+}
+
+/** Syrinscape's master, music or one-shot volume for the session (0 to 1.5). */
+export function setChannelVolume(channel, volume) {
+  if (!canControlSyrinscape() || !CHANNELS[channel]) return;
+  const v = Math.max(0, Math.min(1.5, Number(volume) || 0));
+  syrinscapeVolumes[channel] = v;
+  debounced(channel, (value) => command(`${CHANNELS[channel]}/${value.toFixed(2)}/`).catch((err) => console.error(err)))(v);
+}
+
+/** One playing element's volume (0 to 1). Moods have no volume of their own. */
+export function setElementVolume(sid, volume) {
+  const parsed = parseSid(sid);
+  if (!canControlSyrinscape() || parsed?.type !== 'element') return;
+  const v = Math.max(0, Math.min(1, Number(volume) || 0));
+  elementVolumes.set(sid, v);
+  debounced(sid, (value) => command(`elements/${parsed.id}/set-current-volume/${value.toFixed(2)}/`).catch((err) => console.error(err)))(v);
+}
+
+export const elementVolume = (sid) => elementVolumes.get(sid) ?? null;
+
+/** Fetch the current volume of elements the deck shows but whose level Sounder has not seen yet. */
+export async function loadElementVolumes(sids) {
+  const missing = sids.filter((sid) => parseSid(sid)?.type === 'element' && !elementVolumes.has(sid));
+  if (!missing.length || !canControlSyrinscape()) return false;
+  await Promise.all(
+    missing.map(async (sid) => {
+      try {
+        const el = await request(`${API}elements/${parseSid(sid).id}/`);
+        elementVolumes.set(sid, Number(el?.current_volume ?? el?.initial_volume ?? 1));
+      } catch {
+        elementVolumes.set(sid, 1);
+      }
+    }),
+  );
+  return true;
+}
+
+/* -------------------------------------------- */
+/*  Sync with Syrinscape                        */
+/* -------------------------------------------- */
+
+/**
+ * Ask Syrinscape what is really playing. Updates the session volumes, drops what was stopped
+ * outside Sounder, and reports how many other sounds Syrinscape is playing.
+ * @returns {Promise<{other:number}|null>}
+ */
+export async function syncSyrinscape() {
+  if (!canControlSyrinscape()) return null;
+  let state;
+  try {
+    state = parseSyrinscapeState(await request(`${API}state/`));
+  } catch {
+    return null;
+  }
+  Object.assign(syrinscapeVolumes, Object.fromEntries(Object.entries(state.volumes).filter(([, v]) => v !== null)));
+  const live = getSyrinscapeLive();
+  const next = reconcileLive(live, state.playing, recentSids());
+  if (JSON.stringify(next) !== JSON.stringify(live) && game.user.isActiveGM) await writeLive(next);
+  const mine = new Set([next.mood?.sid, next.music?.sid, ...next.layers.map((l) => l.sid)].filter(Boolean));
+  return { other: [...state.playing].filter((sid) => !mine.has(sid)).length };
+}
+
+/* -------------------------------------------- */
+/*  Preview (this browser only)                 */
+/* -------------------------------------------- */
+
+let preview = null;
+
+/** Is this Syrinscape sound being previewed here? */
+export const isPreviewingSyrinscape = (sid) => preview?.sid === sid;
+
+export function stopSyrinscapePreview() {
+  if (!preview) return;
+  preview.audio.pause();
+  preview.audio.removeAttribute('src');
+  preview = null;
+}
+
+/**
+ * Hear a Syrinscape sound yourself without sending it to the table: plays one of the element's
+ * samples (a mood's first element) in this browser. Nothing reaches the Syrinscape session.
+ */
+export async function toggleSyrinscapePreview(item, { onEnd } = {}) {
+  if (preview?.sid === item.sid) {
+    stopSyrinscapePreview();
+    return false;
+  }
+  stopSyrinscapePreview();
+  if (!canControlSyrinscape()) {
+    ui.notifications.warn('SOUNDER.Syrinscape.NoToken', { localize: true });
+    return false;
+  }
+  try {
+    const parsed = parseSid(item.sid);
+    let elementUrl = `${API}elements/${parsed.id}/`;
+    if (parsed.type === 'mood') {
+      const mood = await request(`${API}moods/${parsed.id}/`);
+      elementUrl = mood?.elements?.find((e) => e?.element)?.element;
+      if (!elementUrl?.startsWith(API)) throw new Error('mood has no elements');
+    }
+    const element = await request(elementUrl);
+    const sampleUrl = previewSampleUrl(element);
+    if (!sampleUrl?.startsWith(API)) throw new Error('element has no samples');
+    const sample = await request(sampleUrl);
+    if (!sample?.audio_url) throw new Error('sample has no audio');
+    const audio = new Audio(sample.audio_url);
+    audio.volume = Math.min(1, game.settings.get('core', 'globalInterfaceVolume') ?? 0.5);
+    audio.loop = item.kind !== 'sfx';
+    audio.onended = () => {
+      if (preview?.audio === audio) preview = null;
+      onEnd?.();
+    };
+    preview = { sid: item.sid, audio };
+    await audio.play();
+    return true;
+  } catch (err) {
+    console.warn(`${MODULE_ID} | Syrinscape preview failed`, err);
+    stopSyrinscapePreview();
+    ui.notifications.warn('SOUNDER.Syrinscape.PreviewFailed', { localize: true });
+    return false;
+  }
+}

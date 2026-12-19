@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { contextTags, filterItems, rank, recordPlay, scoreItem, suggestMix, topTags } from '../scripts/director.js';
+import { classifyKind, tagText } from '../scripts/tagger.js';
+
+const tags = (...t) => [...tagText(...t)].sort();
+
+test('tagText finds places, weather and moods from names and paths', () => {
+  assert.deepEqual(tags('Cave With Dripping Water'), ['cave', 'water']);
+  assert.deepEqual(tags('audio-music/loops/combat/the-shrike-hills.ogg'), ['combat', 'hills']);
+  assert.deepEqual(tags('Abandoned-Shack-(with-fireplace)'), ['fire', 'interior', 'ruins']);
+  assert.ok(tagText('Swamp Village').has('swamp'));
+  assert.ok(tagText('Narlmarches').has('forest'), 'campaign regions map to terrain');
+  assert.ok(tagText('caves').has('cave'), 'plurals');
+  assert.ok(tagText('NightForest').has('night'), 'camelCase is split');
+});
+
+test('tagText avoids short-word false positives', () => {
+  assert.equal(tagText('Restov').has('calm'), false, '"rest" must not match Restov');
+  assert.equal(tagText('pathfinder').has('travel'), false);
+  assert.equal(tagText('falsehood').size, 0);
+  assert.equal(tagText('assets/kingmaker/images/battlemaps/map_0_14.webp').has('combat'), false, 'battle maps are not battles');
+  assert.equal(tagText('Bugbear morningstar hit').has('day'), false, 'a morningstar is a weapon');
+  assert.equal(tagText('Morning star Boggard battle').has('day'), false);
+  assert.equal(tagText('Good morning, Restov').has('day'), true);
+});
+
+test('rank keeps one copy of a file that sits in several playlists', () => {
+  const dupes = [
+    { uuid: 'x1', name: 'Rain', kind: 'ambience', tags: ['rain'], path: 'a/rain.ogg' },
+    { uuid: 'x2', name: 'Rain', kind: 'ambience', tags: ['rain'], path: 'a/rain.ogg' },
+    { uuid: 'x3', name: 'Storm', kind: 'ambience', tags: ['rain'], path: 'a/storm.ogg' },
+  ];
+  const ranked = rank(dupes, contextTags({ weather: 'rain' }), { kind: 'ambience' });
+  assert.deepEqual(ranked.map((r) => r.item.path), ['a/rain.ogg', 'a/storm.ogg']);
+});
+
+test('classifyKind prefers path cues over the playlist channel', () => {
+  assert.equal(classifyKind({ path: 'modules/ambiences-vol-2-michael-ghelfi/shortloops/Shack.ogg', channel: 'music' }), 'ambience');
+  assert.equal(classifyKind({ path: 'modules/pf2e-kingmaker/assets/audio-music/loops/combat/x.ogg', channel: 'environment' }), 'music');
+  assert.equal(classifyKind({ path: 'modules/pf2e-kingmaker/assets/audio-sfx/door.ogg', channel: 'music' }), 'sfx');
+  assert.equal(classifyKind({ path: 'modules/pf2e-kingmaker/assets/audio-music/stings/doom.ogg' }), 'sting');
+  assert.equal(classifyKind({ path: 'modules/pf2e-kingmaker/assets/audio-ambient/rural/wind.ogg' }), 'ambience');
+  assert.equal(classifyKind({ path: 'worlds/x/a.ogg', channel: 'environment', repeat: true }), 'ambience');
+  assert.equal(classifyKind({ path: 'worlds/x/a.ogg', channel: 'environment', repeat: false }), 'sfx');
+  assert.equal(classifyKind({ path: 'worlds/x/a.ogg', soundboard: true }), 'sfx');
+  assert.equal(classifyKind({ path: 'worlds/x/a.ogg', channel: 'music' }), 'music');
+});
+
+const lib = [
+  { uuid: 'm-forest', name: 'Forest Theme', kind: 'music', tags: ['forest', 'calm'], playlistId: 'p1' },
+  { uuid: 'm-fight', name: 'Forest Battle', kind: 'music', tags: ['forest', 'combat'], playlistId: 'p1' },
+  { uuid: 'm-city', name: 'City Theme', kind: 'music', tags: ['city'], playlistId: 'p2' },
+  { uuid: 'a-forest', name: 'Forest Day', kind: 'ambience', tags: ['forest', 'day'], playlistId: 'p3' },
+  { uuid: 'a-forest2', name: 'Forest Birds', kind: 'ambience', tags: ['forest', 'day'], playlistId: 'p3' },
+  { uuid: 'a-rain', name: 'Rain', kind: 'ambience', tags: ['rain'], playlistId: 'p3' },
+  { uuid: 'a-night', name: 'Night Forest', kind: 'ambience', tags: ['forest', 'night'], playlistId: 'p3' },
+  { uuid: 's-door', name: 'Door', kind: 'sfx', tags: ['interior'], playlistId: 'p4' },
+].map((i) => ({ ...i, search: `${i.name} ${i.tags.join(' ')} ${i.kind}`.toLowerCase() }));
+
+test('contextTags weighs scene name, darkness, weather and combat', () => {
+  const ctx = contextTags({ sceneName: 'Forest - 1A', darkness: 0.8, weather: 'rain', inCombat: false });
+  assert.equal(ctx.tags.get('forest'), 2);
+  assert.equal(ctx.tags.get('night'), 1.5);
+  assert.equal(ctx.tags.get('rain'), 1.5);
+  assert.equal(ctx.combat, false);
+  assert.equal(contextTags({ sceneName: 'Forest', inCombat: true }).tags.get('combat'), 4);
+  assert.equal(contextTags({ sceneName: 'Deep Cave', darkness: 0 }).tags.has('day'), false, 'no daylight underground');
+});
+
+test('combat music only ranks high in combat, and calm music drops during combat', () => {
+  const calm = contextTags({ sceneName: 'Forest Path' });
+  const fight = contextTags({ sceneName: 'Forest Path', inCombat: true });
+  assert.equal(rank(lib, calm, { kind: 'music' })[0].item.uuid, 'm-forest');
+  assert.equal(rank(lib, fight, { kind: 'music' })[0].item.uuid, 'm-fight');
+});
+
+test('history and the scene playlist boost items', () => {
+  const ctx = contextTags({ sceneName: 'Somewhere', playlistId: 'p2' });
+  assert.equal(scoreItem(lib[2], ctx), 2);
+  assert.ok(scoreItem(lib[0], ctx, 3) > scoreItem(lib[0], ctx, 0));
+  assert.equal(rank(lib, ctx, { kind: 'music', history: { 'm-forest': 4 } })[0].item.uuid, 'm-forest');
+});
+
+test('suggestMix layers complementary ambience, not duplicates', () => {
+  const ctx = contextTags({ sceneName: 'Forest', weather: 'rain', darkness: 0 });
+  const mix = suggestMix(lib, ctx);
+  assert.equal(mix.music.item.uuid, 'm-forest');
+  const ids = mix.ambience.map((a) => a.item.uuid);
+  assert.equal(ids.length, 2);
+  assert.ok(ids.includes('a-rain'), 'rain adds something new');
+  assert.equal(ids.filter((id) => id.startsWith('a-forest')).length, 1, 'only one plain forest layer');
+});
+
+test('suggestMix returns nothing when nothing fits', () => {
+  const mix = suggestMix(lib, contextTags({ sceneName: 'Hex 0.18' }));
+  assert.equal(mix.music, null);
+  assert.deepEqual(mix.ambience, []);
+});
+
+test('filterItems combines text, kind and tags', () => {
+  assert.deepEqual(filterItems(lib, { query: 'forest', kind: 'ambience' }).map((i) => i.uuid), ['a-forest', 'a-forest2', 'a-night']);
+  assert.deepEqual(filterItems(lib, { tags: ['forest', 'night'] }).map((i) => i.uuid), ['a-night']);
+  assert.equal(filterItems(lib, {}).length, lib.length);
+});
+
+test('topTags counts tags', () => {
+  assert.deepEqual(topTags(lib, 2), [
+    { tag: 'forest', count: 5 },
+    { tag: 'day', count: 2 },
+  ]);
+});
+
+test('recordPlay counts per scene and stays bounded', () => {
+  let h = {};
+  h = recordPlay(h, 's1', 'a');
+  h = recordPlay(h, 's1', 'a');
+  h = recordPlay(h, 's1', 'b');
+  assert.deepEqual(h, { s1: { a: 2, b: 1 } });
+  for (let i = 0; i < 50; i++) h = recordPlay(h, 's2', `t${i}`, 10);
+  assert.equal(Object.keys(h.s2).length, 10);
+});
+
+test('ties put your own playlists before Syrinscape and ignore leading quotes', async () => {
+  const { compareRanked, filterItems } = await import('../scripts/director.js');
+  const rows = [
+    { item: { name: '"A healer"', source: 'syrinscape' }, score: 0 },
+    { item: { name: 'Thunder', source: undefined }, score: 0 },
+    { item: { name: 'Bell', source: undefined }, score: 0 },
+    { item: { name: 'Wolf howl', source: 'syrinscape' }, score: 2 },
+  ];
+  assert.deepEqual([...rows].sort(compareRanked).map((r) => r.item.name), ['Wolf howl', 'Bell', 'Thunder', '"A healer"']);
+  const items = rows.map((r) => ({ ...r.item, kind: 'sfx', tags: [], search: r.item.name.toLowerCase() }));
+  assert.deepEqual(filterItems(items, { source: 'playlist' }).map((i) => i.name), ['Thunder', 'Bell']);
+  assert.equal(filterItems(items, { source: 'syrinscape', kinds: ['sfx'] }).length, 2);
+});
+
+test('explainMatch lists matched tags by weight and judges strength', async () => {
+  const { explainMatch, hasStrongContext } = await import('../scripts/director.js');
+  const ctx = contextTags({ sceneName: 'Swamp', darkness: 0 });
+  const swamp = explainMatch({ tags: ['day', 'swamp', 'bird'], playlistId: null }, ctx, 0);
+  assert.deepEqual(swamp.tags, ['swamp', 'day']);
+  assert.equal(swamp.strong, true);
+  const day = explainMatch({ tags: ['day'], playlistId: null }, ctx, 3);
+  assert.equal(day.strong, false);
+  assert.equal(day.learned, true);
+  assert.equal(hasStrongContext(contextTags({ darkness: 0 })), false);
+  assert.equal(hasStrongContext(ctx), true);
+});
+
+test('title-like folders add places but not moods; label folders add everything', async () => {
+  const { isLabelName, tagTrack } = await import('../scripts/tagger.js');
+  assert.equal(isLabelName('8. War of the River Kings'), false);
+  assert.equal(isLabelName('Combat Music'), true);
+  assert.equal(isLabelName('Boss Fights'), true);
+  const chapter = tagTrack({ own: ['Pitax', 'Boasting'], folders: ['8. War of the River Kings', 'The Battle for Tatzlford'] });
+  assert.deepEqual([...chapter].sort(), ['city']);
+  const labelled = tagTrack({ own: ['Track 01'], folders: ['Combat', 'Kingmaker'] });
+  assert.ok(labelled.has('combat'));
+  assert.equal(isLabelName('The Battle for Tatzlford'), false);
+  assert.equal(isLabelName('Seeds of Ruin'), false);
+  assert.ok(tagTrack({ own: ['Theme'], folders: ['Swamp Ambience'] }).has('swamp'));
+  assert.ok(tagTrack({ own: ['Armag\'s Tomb Combat'] }).has('combat'), 'own names always count');
+});
+
+test('broad keywords no longer misfire', async () => {
+  const { tagText } = await import('../scripts/tagger.js');
+  assert.ok(!tagText('Red Dragon Roost').has('boss'));
+  assert.ok(!tagText('Final Approach').has('boss'));
+  assert.ok(!tagText('Forest Path').has('travel'));
+  assert.ok(tagText('Grand Finale').has('boss'));
+});
+
+test('hand-picked tags replace the automatic ones', async () => {
+  const { withTagOverride } = await import('../scripts/tagger.js');
+  const item = { uuid: 'u1', tags: ['combat'], search: 'x combat' };
+  assert.equal(withTagOverride(item, {}), item);
+  const edited = withTagOverride(item, { u1: ['tavern', 'calm'] });
+  assert.deepEqual(edited.tags, ['tavern', 'calm']);
+  assert.deepEqual(edited.autoTags, ['combat']);
+  assert.equal(edited.customTags, true);
+  assert.ok(edited.search.includes('tavern'));
+});
+
+test('combat picks spread across playlists and rotate', async () => {
+  const { spreadPicks, nextPick } = await import('../scripts/director.js');
+  const r = (name, playlistName, score) => ({ item: { uuid: name, name, playlistName }, score });
+  const ranked = [r('a1', 'Combat', 9), r('a2', 'Combat', 8), r('a3', 'Combat', 7), r('b1', 'Boss', 6), r('a4', 'Combat', 5), r('c1', 'Kingmaker', 4)];
+  const names = spreadPicks(ranked, { limit: 4 }).map((p) => p.item.name);
+  assert.deepEqual(names, ['a1', 'a2', 'b1', 'c1']);
+  // Fewer sources than places: the rest fill in ranked order.
+  assert.deepEqual(spreadPicks(ranked, { limit: 6 }).map((p) => p.item.name), ['a1', 'a2', 'a3', 'b1', 'a4', 'c1']);
+  const picks = spreadPicks(ranked, { limit: 4 });
+  assert.equal(nextPick(picks, []).item.name, 'a1');
+  assert.equal(nextPick(picks, ['a1']).item.name, 'a2');
+  assert.equal(nextPick(picks, ['a1', 'a2', 'b1', 'c1']).item.name, 'a1');
+  assert.equal(nextPick([], ['x']), null);
+});

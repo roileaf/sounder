@@ -1,0 +1,188 @@
+import { SounderApp } from './apps/sounder-app.js';
+import { SounderMini } from './apps/sounder-mini.js';
+import { SoundscapeEditor } from './apps/soundscape-editor.js';
+import { currentSuggestion, registerAutomation } from './automation.js';
+import { MODULE_ID, SOCKET } from './constants.js';
+import { getLibrary, invalidateLibrary } from './library.js';
+import { installFadePatch, isActiveGM, startCrossfadeMonitor } from './music.js';
+import { onTrackUpdate } from './now-playing.js';
+import { installPlaylistSidebarDeferral, onDeferralSettingChange } from './perf.js';
+import { runner } from './runner.js';
+import * as service from './service.js';
+import { SETTINGS, getActiveState, getSoundscapes, getSetting, onSettingChange, registerSettings } from './settings.js';
+import * as syr from './syrinscape.js';
+import { startSyrinscapePlayer } from './syrinscape-player.js';
+import { restartSpotEffects, stopSpotEffects, triggerSpotEffect } from './spot-effects.js';
+
+Hooks.once('init', () => {
+  registerSettings();
+  foundry.applications.handlebars.loadTemplates([`modules/${MODULE_ID}/templates/parts/pad.hbs`]);
+  game.keybindings.register(MODULE_ID, 'open', {
+    name: 'SOUNDER.Keybinding.Open',
+    editable: [],
+    restricted: true,
+    onDown: () => {
+      SounderApp.toggle();
+      return true;
+    },
+  });
+  game.keybindings.register(MODULE_ID, 'mini', {
+    name: 'SOUNDER.Keybinding.Mini',
+    editable: [],
+    restricted: true,
+    onDown: () => {
+      SounderMini.toggle();
+      return true;
+    },
+  });
+});
+
+Hooks.once('setup', () => {
+  installFadePatch();
+});
+
+Hooks.once('ready', () => {
+  installPlaylistSidebarDeferral();
+  onSettingChange(SETTINGS.deferPlaylistSidebar, onDeferralSettingChange);
+  onSettingChange(SETTINGS.miniPlayer, (on) => {
+    if (on) SounderMini.restore();
+    else foundry.applications.instances.get('sounder-mini')?.close({ keepOpenState: true });
+  });
+  SounderMini.restore();
+  game.socket.on(SOCKET, (msg) => {
+    if (msg?.action === 'oneShot') runner.playOneShot(msg);
+  });
+
+  // Every client follows the world's ambience state. The window only re-renders the deck for
+  // level changes, so a slider being dragged in the mixer isn't replaced mid-drag.
+  let last = getActiveState();
+  onSettingChange(SETTINGS.activeState, () => {
+    runner.reconcile();
+    const now = getActiveState();
+    const idChanged = now.id !== last.id;
+    const layersChanged = now.extra.map((l) => l.id).join() !== last.extra.map((l) => l.id).join();
+    const shapeChanged = idChanged || layersChanged || !!now.combat !== !!last.combat
+      || (Object.keys(now.mix).length > 0) !== (Object.keys(last.mix).length > 0);
+    last = now;
+    if (idChanged) restartSpotEffects();
+    if (shapeChanged) SounderApp.refresh();
+  });
+  onSettingChange(SETTINGS.soundscapes, () => {
+    runner.reconcile();
+    restartSpotEffects();
+    SounderApp.refresh();
+  });
+  onSettingChange(SETTINGS.combatSoundscape, () => SounderApp.refresh(['deck', 'body']));
+  onSettingChange(SETTINGS.favorites, () => SounderApp.refresh(['body']));
+  onSettingChange(SETTINGS.directorMode, () => SounderApp.refresh(['director']));
+  onSettingChange(SETTINGS.spotEffects, () => {
+    restartSpotEffects();
+    SounderApp.refresh(['body']);
+  });
+  runner.reconcile();
+
+  // The active GM drives timed parts; hand them over if a different GM becomes active.
+  restartSpotEffects();
+  Hooks.on('userConnected', () => (isActiveGM() ? restartSpotEffects() : stopSpotEffects()));
+  if (game.user.isGM) startCrossfadeMonitor();
+
+  registerAutomation();
+
+  // Library index follows playlist edits.
+  const libraryChanged = () => {
+    invalidateLibrary();
+    SounderApp.refresh();
+  };
+  for (const hook of ['createPlaylist', 'deletePlaylist', 'createPlaylistSound', 'deletePlaylistSound']) Hooks.on(hook, libraryChanged);
+  Hooks.on('updatePlaylist', (_doc, changed, options) => {
+    if ('name' in changed || 'folder' in changed || 'mode' in changed || 'channel' in changed) return libraryChanged();
+    if (options?.render !== false) SounderApp.refresh(['deck', 'body']);
+  });
+  Hooks.on('updatePlaylistSound', (track, changed, options) => {
+    onTrackUpdate(track, changed);
+    if ('name' in changed || 'path' in changed || 'channel' in changed || 'repeat' in changed) return libraryChanged();
+    if (options?.render !== false && ('playing' in changed || 'pausedTime' in changed)) SounderApp.refresh(['deck', 'body']);
+  });
+  // The director reads the scene, its darkness and combat.
+  Hooks.on('canvasReady', () => SounderApp.refresh(['director', 'body']));
+  Hooks.on('updateScene', (scene, changed) => {
+    if ('active' in changed || 'name' in changed || 'environment' in changed || 'weather' in changed || 'flags' in changed) {
+      SounderApp.refresh(['director', 'body']);
+    }
+  });
+  for (const hook of ['combatStart', 'deleteCombat']) Hooks.on(hook, () => SounderApp.refresh(['director', 'body']));
+
+  // Syrinscape: catalog joins the library once loaded; live state shows on the deck.
+  Hooks.on(`${MODULE_ID}.libraryChanged`, libraryChanged);
+  onSettingChange(SETTINGS.tagOverrides, libraryChanged);
+  onSettingChange(SETTINGS.combatPlaylist, () => SounderApp.refresh(['deck']));
+  onSettingChange(SETTINGS.syrinscapeLive, () => SounderApp.refresh(['deck', 'body']));
+  onSettingChange(SETTINGS.syrinscapeGenres, () => {
+    syr.resetSyrinscapeItems();
+    libraryChanged();
+  });
+  onSettingChange(SETTINGS.syrinscapeInDirector, () => SounderApp.refresh(['director', 'body']));
+  if (syr.canControlSyrinscape()) {
+    syr.loadCatalog();
+  }
+  startSyrinscapePlayer();
+
+  game.modules.get(MODULE_ID).api = {
+    open: () => SounderApp.instance.render({ force: true }),
+    toggle: () => SounderApp.toggle(),
+    mini: () => SounderMini.toggle(),
+    list: () => getSoundscapes(),
+    active: () => getActiveState(),
+    activate: (idOrName) => service.activateSoundscape(resolveId(idOrName)),
+    stop: (options) => service.stopSoundscape(options),
+    stopEverything: () => service.stopEverything(),
+    edit: (idOrName) => new SoundscapeEditor({ soundscapeId: resolveId(idOrName) }).render({ force: true }),
+    fireSpotEffect: (idOrName, shotIdOrName) => {
+      const scape = getSoundscapes().find((s) => s.id === resolveId(idOrName));
+      const shot = scape?.oneShots.find((o) => o.id === shotIdOrName || o.name === shotIdOrName);
+      return shot ? triggerSpotEffect(scape.id, shot.id) : undefined;
+    },
+    library: () => getLibrary(),
+    suggest: () => currentSuggestion(),
+    playSuggestion: () => {
+      const pick = currentSuggestion();
+      return service.applySuggestion({ musicUuid: pick.music?.item.uuid ?? null, ambienceUuids: pick.ambience.map((a) => a.item.uuid) });
+    },
+    playMusic: (uuid) => service.playMusic(uuid),
+    addLayer: (uuid) => service.toggleLayer(uuid),
+    syrinscape: {
+      reload: () => syr.loadCatalog({ force: true }),
+      live: () => syr.getSyrinscapeLive(),
+      stopAll: () => syr.stopAllSyrinscape(),
+      toggleMood: (uuid) => service.toggleMood(uuid),
+    },
+  };
+});
+
+function resolveId(idOrName) {
+  const list = getSoundscapes();
+  return (list.find((s) => s.id === idOrName) ?? list.find((s) => s.name === idOrName))?.id ?? idOrName;
+}
+
+/** A "Sounder" button at the top of the Playlists sidebar. */
+Hooks.on('renderPlaylistDirectory', (app, html) => {
+  if (!game.user.isGM || !getSetting(SETTINGS.sidebarButton)) return;
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  if (!root || root.querySelector('.sounder-open')) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'sounder-open';
+  button.innerHTML = `<i class="fa-solid fa-music"></i> ${game.i18n.localize('SOUNDER.Open')}`;
+  button.dataset.tooltip = game.i18n.localize('SOUNDER.OpenHint');
+  button.addEventListener('click', () => SounderApp.toggle());
+  // Right-click: the mini player.
+  button.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (SounderMini.enabled()) SounderMini.toggle();
+    else SounderApp.toggle();
+  });
+  const header = root.querySelector('.header-actions') ?? root.querySelector('.directory-header');
+  if (header) header.append(button);
+  else root.prepend(button);
+});

@@ -1,0 +1,55 @@
+<div class="sounder-mini-body">
+  <div class="sounder-mini-row music {{#unless music}}idle{{/unless}}" {{#if music.uuid}}data-uuid="{{music.uuid}}"{{/if}}>
+    <i class="fa-solid fa-music sounder-mini-icon"></i>
+    {{#if music}}
+      <div class="sounder-mini-title">
+        <strong title="{{music.name}}">{{music.name}}</strong>
+        <small>{{#if music.paused}}{{localize "SOUNDER.Paused"}} · {{/if}}{{music.source}}</small>
+      </div>
+      {{#if music.syrinscape}}
+        <input type="range" min="0" max="1" step="0.05" value="{{music.volume}}" data-syr-element="{{music.sid}}" aria-label="{{localize 'SOUNDER.Volume'}}">
+        <button type="button" class="icon small" data-action="syrStop" data-sid="{{music.sid}}" data-tooltip="SOUNDER.StopMusic"><i class="fa-solid fa-stop"></i></button>
+      {{else}}
+        <button type="button" class="icon primary small" data-action="pause" data-tooltip="{{#if music.paused}}SOUNDER.Resume{{else}}SOUNDER.Pause{{/if}}"><i class="fa-solid {{#if music.paused}}fa-play{{else}}fa-pause{{/if}}"></i></button>
+        {{#if music.canSkip}}<button type="button" class="icon small" data-action="next" data-tooltip="SOUNDER.Next"><i class="fa-solid fa-forward-step"></i></button>{{/if}}
+        <input type="range" min="0" max="1" step="0.01" value="{{music.volume}}" data-track-volume="{{music.uuid}}" aria-label="{{localize 'SOUNDER.Volume'}}">
+      {{/if}}
+    {{else}}
+      <small class="sounder-mini-idle">{{localize "SOUNDER.NoMusic"}}</small>
+    {{/if}}
+  </div>
+
+  <div class="sounder-mini-row ambience {{#unless ambience}}idle{{/unless}}">
+    <i class="{{#if ambience}}{{ambience.icon}}{{else}}fa-solid fa-wind{{/if}} sounder-mini-icon"></i>
+    {{#if ambience}}
+      <div class="sounder-mini-title">
+        <strong title="{{ambience.name}}">{{ambience.name}}</strong>
+        <small>{{ambience.layers}} {{localize "SOUNDER.Layers"}}</small>
+      </div>
+      {{#if ambience.showMaster}}<input type="range" min="0" max="1" step="0.01" value="{{ambience.master}}" data-master-level aria-label="{{localize 'SOUNDER.Master'}}">{{/if}}
+      <button type="button" class="icon small" data-action="stopAmbience" data-tooltip="SOUNDER.StopAmbience"><i class="fa-solid fa-stop"></i></button>
+    {{else}}
+      <small class="sounder-mini-idle">{{localize "SOUNDER.Mini.NoAmbience"}}</small>
+    {{/if}}
+  </div>
+
+  {{#if suggestion}}
+    <div class="sounder-mini-row suggest">
+      <i class="fa-solid fa-wand-magic-sparkles sounder-mini-icon"></i>
+      <span class="sounder-mini-title"><small>{{localize "SOUNDER.Director.Suggested"}}</small> <strong title="{{suggestion.names}}">{{suggestion.names}}</strong></span>
+      <button type="button" class="sounder-go small" data-action="applySuggestion" data-music="{{suggestion.music}}" data-ambience="{{suggestion.ambience}}">{{localize "SOUNDER.Mini.Play"}}</button>
+    </div>
+  {{/if}}
+
+  <div class="sounder-mini-row pads">
+    {{#each pads}}
+      <button type="button" class="sounder-mini-pad" {{#if shotId}}data-action="fireShot" data-shot-id="{{shotId}}"{{else}}data-action="fireEffect" data-uuid="{{uuid}}"{{/if}} data-tooltip="{{name}}"><i class="{{icon}}"></i> <span>{{name}}</span></button>
+    {{else}}
+      <small class="sounder-mini-idle sounder-mini-nopads" data-tooltip="SOUNDER.Mini.NoPadsHint">{{localize "SOUNDER.Mini.NoPads"}}</small>
+    {{/each}}
+    <span class="sounder-mini-spacer"></span>
+    {{#if combat}}<span class="sounder-mini-combat {{#if combat.active}}on{{/if}}" data-tooltip="{{combat.tooltip}}"><i class="fa-solid fa-khanda"></i></span>{{/if}}
+    <button type="button" class="icon small" data-action="openFull" data-tooltip="SOUNDER.Mini.OpenFull"><i class="fa-solid fa-up-right-from-square"></i></button>
+    <button type="button" class="icon small danger" data-action="stopEverything" data-tooltip="SOUNDER.StopEverythingHint"><i class="fa-solid fa-volume-xmark"></i></button>
+  </div>
+</div>

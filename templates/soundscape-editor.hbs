@@ -1,0 +1,110 @@
+<div class="sounder-editor-body">
+  <fieldset>
+    <legend>{{localize "SOUNDER.Editor.General"}}</legend>
+    <div class="form-group">
+      <label>{{localize "SOUNDER.Editor.Name"}}</label>
+      <input type="text" name="name" value="{{scape.name}}" required>
+    </div>
+    <div class="form-group">
+      <label>{{localize "SOUNDER.Editor.Icon"}}</label>
+      <div class="sounder-icons">
+        {{#each icons}}
+          <button type="button" class="icon {{#if selected}}on{{/if}}" data-action="pickIcon" data-icon="{{icon}}"><i class="{{icon}}"></i></button>
+        {{/each}}
+      </div>
+    </div>
+    <div class="form-group">
+      <label>{{localize "SOUNDER.Editor.Music"}}</label>
+      <select name="music.playlistId">
+        <option value="">{{#if trackName}}{{localize "SOUNDER.Editor.Track"}}: {{trackName}}{{else}}{{localize "SOUNDER.Editor.NoMusic"}}{{/if}}</option>
+        {{#each playlists}}
+          <option value="{{id}}" {{#if (eq id ../scape.music.playlistId)}}selected{{/if}}>{{name}} ({{count}})</option>
+        {{/each}}
+      </select>
+      <p class="hint">{{localize "SOUNDER.Editor.MusicHint"}}</p>
+    </div>
+    <div class="form-group">
+      <label>{{localize "SOUNDER.Editor.Fade"}}</label>
+      <input type="number" name="fade" value="{{scape.fade}}" min="0" max="30" step="0.5">
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>{{localize "SOUNDER.Editor.Layers"}}</legend>
+    <p class="hint">{{localize "SOUNDER.Editor.LayersHint"}}</p>
+    <ol class="sounder-edit-list">
+      {{#each layers}}
+        <li class="sounder-edit-item {{#unless enabled}}disabled{{/unless}}">
+          <input type="hidden" name="layers.{{index}}.id" value="{{id}}">
+          <div class="row">
+            <input type="checkbox" name="layers.{{index}}.enabled" {{#if enabled}}checked{{/if}} data-tooltip="SOUNDER.Editor.Enabled">
+            <input type="text" name="layers.{{index}}.name" value="{{name}}" placeholder="{{localize 'SOUNDER.Editor.Name'}}">
+            <button type="button" class="icon {{#if previewing}}on{{/if}}" data-action="preview" data-kind="layer" data-index="{{index}}" data-tooltip="SOUNDER.Editor.Preview">
+              <i class="fa-solid {{#if previewing}}fa-stop{{else}}fa-headphones{{/if}}"></i>
+            </button>
+            <button type="button" class="icon" data-action="remove" data-kind="layer" data-index="{{index}}" data-tooltip="SOUNDER.Delete"><i class="fa-solid fa-trash"></i></button>
+          </div>
+          <div class="row">
+            <input type="text" name="layers.{{index}}.src" value="{{src}}" placeholder="{{localize 'SOUNDER.Editor.File'}}">
+            <button type="button" class="icon" data-action="browse" data-kind="layer" data-index="{{index}}" data-tooltip="SOUNDER.Editor.Browse"><i class="fa-solid fa-file-audio"></i></button>
+          </div>
+          <div class="row">
+            <i class="fa-solid fa-volume-low"></i>
+            <input type="range" name="layers.{{index}}.volume" value="{{volume}}" min="0" max="1" step="0.01">
+          </div>
+        </li>
+      {{/each}}
+    </ol>
+    <div class="sounder-edit-actions">
+      <button type="button" data-action="addLayer"><i class="fa-solid fa-plus"></i> {{localize "SOUNDER.Editor.AddLayer"}}</button>
+      <select name="importPlaylistId">
+        {{#each playlists}}<option value="{{id}}">{{name}} ({{count}})</option>{{/each}}
+      </select>
+      <button type="button" data-action="importPlaylist" data-tooltip="SOUNDER.Editor.ImportHint"><i class="fa-solid fa-file-import"></i> {{localize "SOUNDER.Editor.Import"}}</button>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>{{localize "SOUNDER.Editor.SpotEffects"}}</legend>
+    <p class="hint">{{localize "SOUNDER.Editor.SpotEffectsHint"}}</p>
+    <ol class="sounder-edit-list">
+      {{#each shots}}
+        <li class="sounder-edit-item {{#unless enabled}}disabled{{/unless}}">
+          <input type="hidden" name="oneShots.{{index}}.id" value="{{id}}">
+          <div class="row">
+            <input type="checkbox" name="oneShots.{{index}}.enabled" {{#if enabled}}checked{{/if}} data-tooltip="SOUNDER.Editor.Enabled">
+            <input type="text" name="oneShots.{{index}}.name" value="{{name}}" placeholder="{{localize 'SOUNDER.Editor.Name'}}">
+            <button type="button" class="icon {{#if previewing}}on{{/if}}" data-action="preview" data-kind="shot" data-index="{{index}}" data-tooltip="SOUNDER.Editor.Preview">
+              <i class="fa-solid {{#if previewing}}fa-stop{{else}}fa-headphones{{/if}}"></i>
+            </button>
+            <button type="button" class="icon" data-action="remove" data-kind="shot" data-index="{{index}}" data-tooltip="SOUNDER.Delete"><i class="fa-solid fa-trash"></i></button>
+          </div>
+          <div class="row">
+            <textarea name="oneShots.{{index}}.srcs" rows="2" placeholder="{{localize 'SOUNDER.Editor.FilesPlaceholder'}}">{{srcText}}</textarea>
+            <button type="button" class="icon" data-action="browse" data-kind="shot" data-index="{{index}}" data-tooltip="SOUNDER.Editor.Browse"><i class="fa-solid fa-file-audio"></i></button>
+          </div>
+          {{#if syrNames}}<p class="sounder-edit-syr"><i class="fa-solid fa-dragon"></i> {{syrNames}}</p>{{/if}}
+          <div class="row numbers">
+            <label>{{localize "SOUNDER.Editor.Every"}}
+              <input type="number" name="oneShots.{{index}}.minDelay" value="{{minDelay}}" min="1" max="3600">
+            </label>
+            <label>{{localize "SOUNDER.Editor.To"}}
+              <input type="number" name="oneShots.{{index}}.maxDelay" value="{{maxDelay}}" min="1" max="3600">
+              {{localize "SOUNDER.Editor.Seconds"}}
+            </label>
+          </div>
+          <div class="row">
+            <i class="fa-solid fa-volume-low" data-tooltip="SOUNDER.Volume"></i>
+            <input type="range" name="oneShots.{{index}}.volume" value="{{volume}}" min="0" max="1" step="0.01">
+            <i class="fa-solid fa-arrows-left-right" data-tooltip="SOUNDER.Editor.Spread"></i>
+            <input type="range" name="oneShots.{{index}}.pan" value="{{pan}}" min="0" max="1" step="0.05">
+          </div>
+        </li>
+      {{/each}}
+    </ol>
+    <div class="sounder-edit-actions">
+      <button type="button" data-action="addShot"><i class="fa-solid fa-plus"></i> {{localize "SOUNDER.Editor.AddSpot"}}</button>
+      <button type="button" data-action="suggestShots" data-tooltip="SOUNDER.Editor.SuggestHint"><i class="fa-solid fa-wand-magic-sparkles"></i> {{localize "SOUNDER.Editor.Suggest"}}</button>
+    </div>
+  </fieldset>
+</div>

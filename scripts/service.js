@@ -1,0 +1,418 @@
+import { MODULE_ID } from './constants.js';
+import { recordPlay } from './director.js';
+import { getItem, getLibrary } from './library.js';
+import { normalizeActiveState, normalizeLayer, normalizeOneShot, normalizeSoundscape } from './model.js';
+import { soundscapeTagWeights, suggestSpotEffects } from './spot-suggest.js';
+import { playPlaylist } from './music.js';
+import * as syr from './syrinscape.js';
+import { isSyrinscapeUuid } from './syrinscape-catalog.js';
+import { SETTINGS, getActiveState, getSetting, getSoundscape, getSoundscapes, setSetting } from './settings.js';
+
+/**
+ * GM-side actions. Changing the world setting is what makes every client
+ * fade layers in and out (see runner.js), so the ambience functions only write state.
+ * Music goes through Foundry's playlist documents, which sync themselves.
+ */
+
+function requireGM() {
+  if (!game.user.isGM) throw new Error(`${MODULE_ID} | only a GM can control Sounder`);
+}
+
+async function writeState(patch) {
+  const state = normalizeActiveState({ ...getActiveState(), ...patch });
+  await setSetting(SETTINGS.activeState, state);
+  return state;
+}
+
+/* -------------------------------------------- */
+/*  Music                                       */
+/* -------------------------------------------- */
+
+const isMusicKind = (kind) => kind === 'music';
+
+/** Playing tracks the library classifies as music (not ambience loops or effects). */
+export function playingMusicTracks() {
+  const out = [];
+  for (const playlist of game.playlists) {
+    for (const track of playlist.sounds) {
+      if (!track.playing) continue;
+      const item = getItem(track.uuid);
+      if (item ? isMusicKind(item.kind) : (track.channel || playlist.channel) === 'music') out.push(track);
+    }
+  }
+  return out;
+}
+
+/** A paused music track, so the player can offer to resume it. */
+export function pausedMusicTrack() {
+  for (const playlist of game.playlists) {
+    for (const track of playlist.sounds) {
+      if (track.playing || !track.pausedTime) continue;
+      const item = getItem(track.uuid);
+      if (item ? isMusicKind(item.kind) : (track.channel || playlist.channel) === 'music') return track;
+    }
+  }
+  return null;
+}
+
+/** Uuids of all music playing, playlist tracks and Syrinscape music alike. */
+export function playingMusicUuids() {
+  const out = playingMusicTracks().map((t) => t.uuid);
+  const live = syr.getSyrinscapeLive();
+  if (live.music) out.push(`syrinscape:${live.music.sid}`);
+  return out;
+}
+
+/** Make one track the music. Other music fades out while it fades in. */
+export async function playMusic(uuid, { remember = true } = {}) {
+  requireGM();
+  if (isSyrinscapeUuid(uuid)) {
+    const item = getItem(uuid);
+    if (!item) return null;
+    await Promise.all(playingMusicTracks().map((t) => t.parent.stopSound(t)));
+    await syr.playMusicElement(item);
+    if (remember) await rememberPlay(uuid);
+    return item;
+  }
+  await syr.stopMusicElement();
+  const track = fromUuidSync(uuid);
+  if (!track?.parent) return null;
+  const others = playingMusicTracks().filter((t) => t.uuid !== uuid);
+  await Promise.all(others.map((t) => t.parent.stopSound(t)));
+  if (!track.playing) await track.parent.playSound(track);
+  if (remember) await rememberPlay(uuid);
+  return track;
+}
+
+export async function stopMusic() {
+  requireGM();
+  await Promise.all(playingMusicTracks().map((t) => t.parent.stopSound(t)));
+  await syr.stopMusicElement();
+}
+
+/* -------------------------------------------- */
+/*  Live ambience layers                        */
+/* -------------------------------------------- */
+
+function layerFromItem(item) {
+  return normalizeLayer({ name: item.name, src: item.path, volume: item.volume || 0.5, ref: item.uuid });
+}
+
+export function isLiveLayer(uuid) {
+  if (isSyrinscapeUuid(uuid)) return syr.isSyrinscapeLive(getItem(uuid)?.sid);
+  const state = getActiveState();
+  return state.extra.some((l) => l.ref === uuid) || !!getSoundscape(state.id)?.layers.some((l) => l.ref === uuid);
+}
+
+/** Add or remove a library track as a looping layer on top of whatever is playing. */
+export async function toggleLayer(uuid) {
+  requireGM();
+  const item = getItem(uuid);
+  if (!item) return;
+  if (item.source === 'syrinscape') {
+    const wasLive = syr.isSyrinscapeLive(item.sid);
+    await syr.toggleLayerElement(item);
+    if (!wasLive) await rememberPlay(uuid);
+    return;
+  }
+  const state = getActiveState();
+  const has = state.extra.some((l) => l.ref === uuid);
+  const extra = has ? state.extra.filter((l) => l.ref !== uuid) : [...state.extra, layerFromItem(item)];
+  await writeState({ extra });
+  if (!has) await rememberPlay(uuid);
+}
+
+export async function removeLayer(layerId) {
+  requireGM();
+  const state = getActiveState();
+  await writeState({ extra: state.extra.filter((l) => l.id !== layerId) });
+}
+
+/** Apply a director suggestion: its music and its ambience layers, replacing the live mix. */
+export async function applySuggestion({ musicUuid = null, ambienceUuids = [] }) {
+  requireGM();
+  const items = ambienceUuids.map(getItem).filter(Boolean);
+  const layers = items.filter((i) => i.source !== 'syrinscape').map(layerFromItem);
+  const syrLayers = items.filter((i) => i.source === 'syrinscape').map((i) => ({ sid: i.sid, name: i.name }));
+  await writeState({ id: null, mix: {}, extra: layers });
+  // Syrinscape keeps only what the suggestion asks for (its music is handled by playMusic).
+  if (syr.canControlSyrinscape()) {
+    const live = syr.getSyrinscapeLive();
+    const keepMusic = isSyrinscapeUuid(musicUuid) ? live.music : null;
+    await syr.applySet({ mood: null, music: keepMusic, layers: syrLayers });
+  }
+  for (const uuid of ambienceUuids) await rememberPlay(uuid);
+  if (musicUuid) await playMusic(musicUuid);
+}
+
+/** Mark the start of director-picked combat music; live ambience keeps playing under it. */
+export async function activateCombatMemory(remember) {
+  requireGM();
+  await writeState({ combat: remember });
+}
+
+/** Fade out everything Sounder knows about: music, soundscape and live layers. */
+export async function stopEverything() {
+  requireGM();
+  await writeState({ id: null, mix: {}, extra: [] });
+  await stopMusic();
+  await syr.stopAllSyrinscape();
+}
+
+/** Turn what is playing now into a saved soundscape. */
+/**
+ * Spot effects that fit a soundscape, ready to add to it (skipping files it already uses).
+ * @returns {object[]} normalized one-shots
+ */
+export function spotEffectsFor(scape, limit = 4) {
+  const exclude = (scape.oneShots ?? []).flatMap((o) => o.srcs);
+  const weights = soundscapeTagWeights(scape, getItem);
+  return suggestSpotEffects(getLibrary(), weights, { limit, exclude }).map((s) => normalizeOneShot({ name: s.name, srcs: s.srcs }));
+}
+
+export async function saveLiveMix(name) {
+  requireGM();
+  const state = getActiveState();
+  const base = getSoundscape(state.id);
+  const music = playingMusicUuids()[0];
+  const live = syr.getSyrinscapeLive();
+  const layers = [
+    ...(base?.layers ?? []).map((l) => ({ ...l, volume: state.mix[l.id] ?? l.volume })),
+    ...state.extra.map((l) => ({ ...l, id: null, volume: state.mix[l.id] ?? l.volume })),
+  ];
+  const draft = normalizeSoundscape({
+    ...(base ?? {}),
+    id: null,
+    name: name || base?.name || game.i18n.localize('SOUNDER.NewSoundscape'),
+    layers,
+    music: { playlistId: null, trackUuid: music ?? base?.music.trackUuid ?? null },
+    syrinscape: { mood: live.mood, layers: live.layers },
+  });
+  // A new soundscape comes with a few fitting spot effects, to review in the editor.
+  if (!draft.oneShots.length && getSetting(SETTINGS.autoSpotEffects)) draft.oneShots = spotEffectsFor(draft);
+  const scape = await saveSoundscape(draft);
+  await writeState({ id: scape.id, mix: {}, extra: [] });
+  return scape;
+}
+
+/* -------------------------------------------- */
+/*  Soundscapes                                 */
+/* -------------------------------------------- */
+
+export async function saveSoundscape(raw) {
+  requireGM();
+  const scape = normalizeSoundscape(raw);
+  const list = getSoundscapes();
+  const index = list.findIndex((s) => s.id === scape.id);
+  if (index >= 0) list[index] = scape;
+  else list.push(scape);
+  await setSetting(SETTINGS.soundscapes, list);
+  return scape;
+}
+
+export async function deleteSoundscape(id) {
+  requireGM();
+  if (getActiveState().id === id) await stopSoundscape();
+  await setSetting(
+    SETTINGS.soundscapes,
+    getSoundscapes().filter((s) => s.id !== id),
+  );
+  if (getSetting(SETTINGS.combatSoundscape) === id) await setSetting(SETTINGS.combatSoundscape, '');
+  for (const scene of game.scenes.filter((s) => s.getFlag(MODULE_ID, 'soundscape') === id)) {
+    await scene.unsetFlag(MODULE_ID, 'soundscape');
+  }
+}
+
+export async function duplicateSoundscape(id) {
+  const source = getSoundscape(id);
+  if (!source) return null;
+  const copy = foundry.utils.deepClone(source);
+  copy.id = foundry.utils.randomID(16);
+  copy.name = `${source.name} (${game.i18n.localize('SOUNDER.Copy')})`;
+  return saveSoundscape(copy);
+}
+
+/**
+ * Make a soundscape the one playing. Its music (a track or a playlist) takes over the music.
+ * @param {string} id
+ * @param {{combat?:object|null, extra?:object[]}} [options]
+ */
+export async function activateSoundscape(id, { combat, extra = [], skipMusic = false } = {}) {
+  requireGM();
+  const scape = getSoundscape(id);
+  if (!scape) throw new Error(`${MODULE_ID} | unknown soundscape ${id}`);
+  const prev = getActiveState();
+  await writeState({ id, mix: {}, extra, combat: combat === undefined ? prev.combat : combat });
+
+  if (syr.canControlSyrinscape()) {
+    const live = syr.getSyrinscapeLive();
+    // A soundscape without music leaves the current music alone, Syrinscape's included.
+    const hasMusic = !skipMusic && !!(scape.music.trackUuid || scape.music.playlistId);
+    const music = !hasMusic || isSyrinscapeUuid(scape.music.trackUuid) ? live.music : null;
+    await syr.applySet({ mood: scape.syrinscape.mood, music, layers: scape.syrinscape.layers });
+  }
+  if (skipMusic) return scape;
+  if (isSyrinscapeUuid(scape.music.trackUuid) || (scape.music.trackUuid && fromUuidSync(scape.music.trackUuid))) {
+    await playMusic(scape.music.trackUuid, { remember: false });
+  } else if (scape.music.playlistId) {
+    const playlist = game.playlists.get(scape.music.playlistId);
+    if (playlist && !playlist.playing) {
+      await stopMusic();
+      await playPlaylist(playlist, { exclusive: false });
+    }
+  }
+  return scape;
+}
+
+/** Stop the soundscape's ambience. Its music stops too when `withMusic` is set. */
+export async function stopSoundscape({ withMusic = true, combat = null, extra = [] } = {}) {
+  requireGM();
+  const scape = getSoundscape(getActiveState().id);
+  await writeState({ id: null, mix: {}, extra, combat });
+  // Syrinscape loops and moods are ambience too, whether a soundscape started them or not.
+  const live = syr.getSyrinscapeLive();
+  if (syr.canControlSyrinscape() && (live.mood || live.layers.length)) {
+    await syr.applySet({ mood: null, music: live.music, layers: [] });
+  }
+  if (!scape || !withMusic) return;
+  if (isSyrinscapeUuid(scape.music.trackUuid)) {
+    await syr.stopMusicElement();
+  } else if (scape.music.trackUuid) {
+    const track = fromUuidSync(scape.music.trackUuid);
+    if (track?.playing) await track.parent.stopSound(track);
+  } else if (scape.music.playlistId) {
+    const playlist = game.playlists.get(scape.music.playlistId);
+    if (playlist?.playing) await playlist.stopAll();
+  }
+}
+
+export async function toggleSoundscape(id) {
+  if (getActiveState().id === id) return stopSoundscape();
+  return activateSoundscape(id);
+}
+
+/* -------------------------------------------- */
+/*  Live levels                                 */
+/* -------------------------------------------- */
+
+let pendingMix = null;
+const flushMix = foundry.utils.debounce(async () => {
+  const next = pendingMix;
+  pendingMix = null;
+  if (next) await setSetting(SETTINGS.activeState, next);
+}, 250);
+
+/** Live layer level for the active mix (does not change the saved soundscape). */
+export function setLayerLevel(layerId, level) {
+  requireGM();
+  const state = pendingMix ?? getActiveState();
+  state.mix = { ...state.mix, [layerId]: Math.max(0, Math.min(1, Number(level))) };
+  pendingMix = state;
+  flushMix();
+}
+
+export function setMasterLevel(level) {
+  requireGM();
+  const state = pendingMix ?? getActiveState();
+  state.master = Math.max(0, Math.min(1, Number(level)));
+  pendingMix = state;
+  flushMix();
+}
+
+/** Write the live levels back into the soundscape so they become its defaults. */
+export async function saveMixAsDefault() {
+  const state = getActiveState();
+  const scape = getSoundscape(state.id);
+  if (!scape) return;
+  for (const layer of scape.layers) {
+    if (layer.id in state.mix) layer.volume = state.mix[layer.id];
+  }
+  await saveSoundscape(scape);
+  const mix = Object.fromEntries(Object.entries(state.mix).filter(([id]) => !scape.layers.some((l) => l.id === id)));
+  await writeState({ mix });
+}
+
+/* -------------------------------------------- */
+/*  Scenes, combat, favourites, learning        */
+/* -------------------------------------------- */
+
+export async function linkScene(scene, id) {
+  requireGM();
+  if (!scene) return;
+  if (!id || scene.getFlag(MODULE_ID, 'soundscape') === id) return scene.unsetFlag(MODULE_ID, 'soundscape');
+  return scene.setFlag(MODULE_ID, 'soundscape', id);
+}
+
+export async function setCombatSoundscape(id) {
+  requireGM();
+  const current = getSetting(SETTINGS.combatSoundscape);
+  return setSetting(SETTINGS.combatSoundscape, current === id ? '' : id);
+}
+
+export function isFavorite(uuid) {
+  return getSetting(SETTINGS.favorites).includes(uuid);
+}
+
+export async function toggleFavorite(uuid) {
+  requireGM();
+  const list = getSetting(SETTINGS.favorites);
+  const next = list.includes(uuid) ? list.filter((u) => u !== uuid) : [...list, uuid];
+  return setSetting(SETTINGS.favorites, next);
+}
+
+/** Remember what was played on the active scene, so the director ranks it higher next time. */
+export async function rememberPlay(uuid) {
+  if (!getSetting(SETTINGS.learnHistory)) return;
+  const scene = game.scenes.active ?? canvas?.scene;
+  if (!scene || !uuid) return;
+  await setSetting(SETTINGS.history, recordPlay(getSetting(SETTINGS.history), scene.id, uuid));
+}
+
+export function sceneHistory(sceneId) {
+  return getSetting(SETTINGS.history)?.[sceneId] ?? {};
+}
+
+/** Play a sound effect once for everyone. */
+export function fireEffect(uuid) {
+  const item = getItem(uuid);
+  if (!item) return;
+  if (item.source === 'syrinscape') return syr.fireElement(item);
+  foundry.audio.AudioHelper.play({ src: item.path, volume: item.volume ?? 0.8, channel: 'environment' }, true);
+}
+
+/** Start or stop a Syrinscape mood. */
+export async function toggleMood(uuid) {
+  requireGM();
+  const item = getItem(uuid);
+  if (!item || item.kind !== 'mood') return;
+  const wasLive = syr.isSyrinscapeLive(item.sid);
+  await syr.toggleMood(item);
+  if (!wasLive) await rememberPlay(uuid);
+}
+
+export { getLibrary };
+
+/* -------------------------------------------- */
+/*  Combat music                                */
+/* -------------------------------------------- */
+
+/** The playlist chosen as combat music, if it still exists. */
+export function combatPlaylist() {
+  const id = getSetting(SETTINGS.combatPlaylist);
+  return id ? (game.playlists.get(id) ?? null) : null;
+}
+
+/** Start the combat playlist, fading out whatever music plays now. */
+export async function playCombatPlaylist(playlist = combatPlaylist()) {
+  requireGM();
+  if (!playlist || playlist.playing) return;
+  await syr.stopMusicElement();
+  await playPlaylist(playlist, { exclusive: true });
+}
+
+/** Choose the combat playlist ('' lets the director pick). During a fight the new choice starts at once. */
+export async function setCombatPlaylist(id) {
+  requireGM();
+  await setSetting(SETTINGS.combatPlaylist, id || '');
+  if (id && getActiveState().combat) await playCombatPlaylist(game.playlists.get(id));
+}

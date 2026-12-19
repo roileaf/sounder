@@ -1,0 +1,356 @@
+{
+  "SOUNDER": {
+    "Title": "Sounder",
+    "Open": "Sounder",
+    "Copy": "copy",
+    "Play": "Play",
+    "Pause": "Pause",
+    "Stop": "Stop",
+    "Next": "Next track",
+    "Prev": "Previous track",
+    "Seek": "Click to jump",
+    "Volume": "Volume",
+    "Ambience": "Ambience",
+    "CombatAudio": "Combat",
+    "LiveMix": "Live mix",
+    "Search": "Search…",
+    "Clear": "Clear",
+    "Results": "sounds",
+    "RankedForScene": "best for this scene first",
+    "NoResults": "Nothing matches.",
+    "ShowMore": "Show more",
+    "Favorites": "Favourites",
+    "Favorite": "Favourite",
+    "EffectsForScene": "Effects for this scene",
+    "FitsScene": "fits this scene",
+    "NoMusic": "No music playing.",
+    "NoAmbience": "No ambience yet. Add sounds from the library, or take the suggestion below.",
+    "AlsoPlaying": "Also playing from playlists",
+    "StopEverything": "Fade out everything",
+    "StopMusic": "Stop music",
+    "StopAmbience": "Stop ambience",
+    "RemoveLayer": "Remove this layer",
+    "SaveLive": "Save as soundscape",
+    "LinkTo": "Play it whenever {scene} is activated",
+    "NewSoundscape": "New soundscape",
+    "NoSoundscapes": "No soundscapes yet. Play a suggestion or add layers from the library, then save it from the Ambience bar.",
+    "Layers": "layers",
+    "SpotEffects": "spot effects",
+    "SpotEffectsOff": "Spot effects are turned off in the module settings.",
+    "LinkScene": "Link to the scene you are viewing (plays when that scene is activated)",
+    "CombatToggle": "Use for combat (plays when combat starts, previous audio returns when it ends)",
+    "Edit": "Edit",
+    "Duplicate": "Duplicate",
+    "Delete": "Delete",
+    "DeleteConfirm": "Delete the soundscape <strong>{name}</strong>? Scenes linked to it lose the link.",
+    "NoScene": "There is no scene to link.",
+    "Master": "Master",
+    "FireNow": "Play now for everyone",
+    "SaveMix": "Keep these levels",
+    "Save": "Save",
+    "Saved": "Saved soundscape {name}.",
+    "EditorTitle": "Soundscape",
+    "Slot": {
+      "Music": "Music",
+      "Ambience": "Ambience"
+    },
+    "Tabs": {
+      "library": "Library",
+      "scapes": "Soundscapes",
+      "effects": "Soundboard"
+    },
+    "Kind": {
+      "all": "All",
+      "music": "Music",
+      "ambience": "Ambience",
+      "sfx": "Effects",
+      "mood": "Moods"
+    },
+    "PlayHint": {
+      "music": "Play as the music (the current music fades out)",
+      "ambience": "Add to the ambience (✓ = playing; click again to remove)",
+      "sfx": "Play once for everyone",
+      "sting": "Play once for everyone",
+      "mood": "Start this Syrinscape mood, or stop it"
+    },
+    "Director": {
+      "Title": "Director",
+      "NoScene": "No active scene",
+      "Linked": "This scene's soundscape:",
+      "OrMusic": "Or:",
+      "PlayThis": "Play this",
+      "LearnedHint": "Includes what you played here before",
+      "Off": "The director is off. Turn it to Suggest to see what fits this scene.",
+      "Nothing": "Nothing in your library clearly fits this scene yet. Name scenes or folders after places (forest, tavern, cave) to help.",
+      "ScenePlaylist": "This scene has its own Foundry playlist, which Foundry plays when the scene is activated:",
+      "Mode": {
+        "off": "Off",
+        "suggest": "Suggest",
+        "auto": "Autopilot"
+      },
+      "ModeHint": {
+        "off": "No suggestions.",
+        "suggest": "Show what fits the scene; you decide what plays.",
+        "auto": "Play what fits when a scene is activated or combat starts, unless the scene has its own soundscape or playlist."
+      },
+      "Fits": "Fits {tags}",
+      "FromScenePlaylist": "from this scene’s playlist",
+      "PlayedBefore": "you played it here before",
+      "PlayBoth": "Play music + ambience",
+      "PlayMusic": "Play this music",
+      "PlayAmbience": "Set this ambience",
+      "ApplyHint": "Replaces the current ambience; music changes only if a track is suggested",
+      "AutopilotNote": "Autopilot plays this by itself when this scene is activated.",
+      "AutopilotBlocked": "Autopilot stays out of this scene because it has its own Foundry playlist.",
+      "Suggested": "Suggested",
+      "NothingShort": "Nothing stands out for this scene.",
+      "Details": "Show why and alternatives",
+      "Less": "Show less"
+    },
+    "Tag": {
+      "forest": "Forest",
+      "swamp": "Swamp",
+      "plains": "Plains",
+      "hills": "Hills",
+      "mountain": "Mountain",
+      "cave": "Cave",
+      "dungeon": "Dungeon",
+      "ruins": "Ruins",
+      "city": "City",
+      "village": "Village",
+      "tavern": "Tavern",
+      "castle": "Castle",
+      "temple": "Temple",
+      "water": "Water",
+      "camp": "Camp",
+      "snow": "Snow",
+      "desert": "Desert",
+      "fey": "Fey",
+      "interior": "Indoors",
+      "rain": "Rain",
+      "wind": "Wind",
+      "night": "Night",
+      "day": "Day",
+      "fire": "Fire",
+      "combat": "Combat",
+      "boss": "Boss",
+      "tension": "Tension",
+      "calm": "Calm",
+      "dark": "Dark",
+      "mystery": "Mystery",
+      "sad": "Sad",
+      "heroic": "Heroic",
+      "festive": "Festive",
+      "travel": "Travel"
+    },
+    "Editor": {
+      "General": "General",
+      "Name": "Name",
+      "Icon": "Icon",
+      "Music": "Music",
+      "Track": "Track",
+      "NoMusic": "No music (ambience only)",
+      "MusicHint": "This plays with the soundscape and fades out whatever music was playing.",
+      "Fade": "Fade in/out (seconds)",
+      "Layers": "Ambience layers",
+      "LayersHint": "Looping sounds that play together, such as wind, rain and a crackling fire. Everyone hears them on their Ambient volume.",
+      "Enabled": "On",
+      "File": "Audio file",
+      "Browse": "Pick a file",
+      "Preview": "Listen (only you)",
+      "AddLayer": "Add layer",
+      "Import": "Add tracks from playlist",
+      "ImportHint": "Adds every track of the chosen playlist as a layer, switched off, so you can turn on the ones you want.",
+      "SpotEffects": "Spot effects",
+      "SpotEffectsHint": "Short sounds that play at random times, each from a random side, such as a bird call, a wolf howl or distant thunder. List one file per line. Wildcards like sounds/birds/*.ogg work. Syrinscape one-shots are listed by id (syrinscape:e:…) and play through Syrinscape at its own volume.",
+      "FilesPlaceholder": "One file per line, or a wildcard like sounds/birds/*.ogg",
+      "Every": "Every",
+      "To": "to",
+      "Seconds": "seconds",
+      "Spread": "How far left or right it can come from",
+      "AddSpot": "Add spot effect",
+      "Suggest": "Suggest effects",
+      "SuggestHint": "Add a few short effects from your library and Syrinscape that fit this soundscape name, layers and Syrinscape sounds.",
+      "NoSuggestions": "No fitting effects found. Give the soundscape a place in its name (Swamp, Cave, Tavern…) or add ambience layers first.",
+      "Suggested": "Added {count} suggested spot effects. Listen with the headphones and remove what you do not want."
+    },
+    "Keybinding": {
+      "Open": "Open or close Sounder",
+      "Mini": "Open or close the mini player"
+    },
+    "Settings": {
+      "directorMode": {
+        "Name": "Director",
+        "Hint": "Suggest shows the music and ambience that fit the active scene. Autopilot also plays them when a scene is activated or combat starts."
+      },
+      "learnHistory": {
+        "Name": "Learn from what I play",
+        "Hint": "Remember what you play on each scene and suggest it first next time."
+      },
+      "crossfadeEnabled": {
+        "Name": "True crossfade",
+        "Hint": "Start the next track while the current one fades out, so playlists blend without a gap."
+      },
+      "defaultCrossfade": {
+        "Name": "Default fade (seconds)",
+        "Hint": "Fade used when music or ambience without its own fade starts, stops or changes. Soundboard playlists never fade. 0 turns it off."
+      },
+      "nowPlayingWorld": {
+        "Name": "Show what's playing",
+        "Hint": "Briefly show the track name to everyone when a new music track starts."
+      },
+      "nowPlayingClient": {
+        "Name": "Show what's playing (this device)",
+        "Hint": "Turn off to hide the track name card on this device only."
+      },
+      "sidebarButton": {
+        "Name": "Sounder button in Playlists",
+        "Hint": "Add a button that opens Sounder to the top of the Playlists sidebar."
+      },
+      "spotEffects": {
+        "Name": "Spot effects",
+        "Hint": "Play each soundscape's random spot effects."
+      },
+      "stereoPan": {
+        "Name": "Place spot effects left and right",
+        "Hint": "Play each spot effect from a random side, so the scene sounds wider."
+      },
+      "sceneAutomation": {
+        "Name": "Soundscapes follow the scene",
+        "Hint": "When a scene is activated, play the soundscape linked to it."
+      },
+      "sceneStopUnlinked": {
+        "Name": "Silence scenes without a soundscape",
+        "Hint": "When a scene with no linked soundscape is activated (and the director doesn't pick something), stop the current ambience."
+      },
+      "combatAutomation": {
+        "Name": "Combat audio",
+        "Hint": "When combat starts, switch to the soundscape marked for combat (or, with the director on, the best combat music), and bring the previous audio back when it ends."
+      },
+      "syrinscapeEnabled": {
+        "Name": "Syrinscape",
+        "Hint": "Browse and play your Syrinscape Online moods and elements from Sounder. Talks to Syrinscape directly; no other module needed."
+      },
+      "syrinscapeToken": {
+        "Name": "Syrinscape auth token",
+        "Hint": "From syrinscape.com/account/auth-token. Stored only in this browser, never sent to players."
+      },
+      "syrinscapePlayer": {
+        "Name": "Play Syrinscape inside Foundry",
+        "Hint": "Loads Syrinscape’s official web player from syrinscape.com so everyone hears Syrinscape in Foundry. Turn off if your table uses the Syrinscape app. Skipped when another Syrinscape module is active."
+      },
+      "syrinscapeInDirector": {
+        "Name": "Let the director pick Syrinscape sounds",
+        "Hint": "The director may suggest Syrinscape music and ambience alongside your playlists."
+      },
+      "syrinscapeGenres": {
+        "Name": "Syrinscape genres",
+        "Hint": "Which parts of the Syrinscape library show up in Sounder."
+      },
+      "deferPlaylistSidebar": {
+        "Name": "Faster playlist sidebar",
+        "Hint": "Foundry redraws the whole playlist sidebar on every play, stop and fade, even when you are looking at another tab. With many playlists that causes stutter. When on, the redraw waits until the Playlists tab is opened."
+      },
+      "autoSpotEffects": {
+        "Name": "Suggest spot effects for new soundscapes",
+        "Hint": "When you save the live mix as a soundscape, add a few short effects from your library that fit it (frogs for a swamp, drips for a cave). You can review or remove them in the editor."
+      },
+      "miniPlayer": {
+        "Name": "Mini player",
+        "Hint": "A small floating player for running sessions: what plays, quick effects and a fade-out button. Open it from the Sounder window or with a keybinding."
+      }
+    },
+    "Syrinscape": {
+      "Loading": "Sounder: loading your Syrinscape library…",
+      "LoadingShort": "Loading the Syrinscape library…",
+      "Loaded": "Sounder: {count} Syrinscape moods and elements ready.",
+      "LoadFailed": "Sounder could not load your Syrinscape library. Check the auth token in the module settings.",
+      "NoToken": "Add your Syrinscape auth token in Sounder settings to control Syrinscape.",
+      "NoTokenShort": "Add your auth token in Sounder settings to control Syrinscape.",
+      "CommandFailed": "Syrinscape did not accept the command. Is your auth token still valid?",
+      "Idle": "Nothing playing · {count} sounds in the library",
+      "StopAll": "Stop everything in Syrinscape",
+      "Refresh": "Reload the Syrinscape library",
+      "Genre": {
+        "all": "Everything",
+        "fantasy": "Fantasy (general, Pathfinder, D&D)",
+        "pathfinder": "General fantasy and Pathfinder",
+        "dnd": "General fantasy and D&D",
+        "scifi": "Sci-fi"
+      },
+      "Master": "Master",
+      "OneShots": "One-shots",
+      "Volumes": "Syrinscape session volumes",
+      "Other": "more in Syrinscape",
+      "OtherHint": "Sounds started outside Sounder (for example in the Syrinscape app). Stop everything in Syrinscape stops them too.",
+      "PreviewFailed": "Could not preview this Syrinscape sound.",
+      "Mood": "Mood",
+      "NotConnected": "Syrinscape not connected",
+      "InLibrary": "{count} Syrinscape sounds in the library",
+      "OtherCount": "{count} started outside Sounder"
+    },
+    "StopEverythingHint": "Fade out all music, ambience and Syrinscape for everyone",
+    "Source": {
+      "all": "All sources",
+      "playlist": "My playlists",
+      "syrinscape": "Syrinscape",
+      "hint": "Where sounds come from"
+    },
+    "NothingPlaying": "Silence. Play the suggestion below or pick something from the library.",
+    "Paused": "Paused",
+    "Resume": "Resume",
+    "StopEverythingShort": "Fade out all",
+    "SceneTag": "Describes this scene",
+    "Less": "Less",
+    "RankedAZ": "A–Z, played here before first",
+    "AllEffects": "All effects",
+    "Tracks": "tracks",
+    "CombatMusic": {
+      "Title": "Combat music",
+      "Director": "Director picks",
+      "DirectorHint": "the best fight music for this scene, taking turns so fights sound different",
+      "Hint": "Plays when an encounter starts and fades back to what was playing when it ends. It also replaces the music of a combat soundscape.",
+      "Use": "Use for combat",
+      "Off": "Combat audio off",
+      "OffHint": "Combat automation is turned off in the module settings, so nothing changes when a fight starts.",
+      "PlusScape": "The combat soundscape {scape} sets the ambience.",
+      "WillPlay": "When combat starts: {music} plays.",
+      "Restore": "When it ends, the previous music and ambience come back.",
+      "ScapeDecides": "When combat starts: the combat soundscape {scape} plays, with {music}.",
+      "KeepsMusic": "the current music kept",
+      "Nothing": "No combat music",
+      "NothingHint": "The director has no combat track for this scene (or is off). Pick a playlist to be sure.",
+      "DirectorWillPlay": "At the next fight the director plays {music} ({source}), then rotates through its other picks.",
+      "ScapeOverridesDirector": "Your combat soundscape {scape} decides the music, so these are not used. Pick a playlist to override it.",
+      "Prefix": "Combat:",
+      "NextUp": "Plays at the next fight"
+    },
+    "TagGroup": {
+      "place": "Place",
+      "weather": "Weather & time",
+      "mood": "Mood"
+    },
+    "Tags": {
+      "Title": "Edit tags",
+      "Edit": "Edit tags",
+      "EditedHint": "Tags edited by hand. Click to change or reset.",
+      "Hint": "Tags decide where this sound is suggested and how filters find it. Highlighted tags were found automatically.",
+      "AutoHint": "Found automatically from the name or folder",
+      "Save": "Save tags",
+      "Reset": "Back to automatic"
+    },
+    "SavedWithEffects": "Saved {name} with {count} spot effects that fit it. Edit it to review them.",
+    "Mini": {
+      "Title": "Sounder",
+      "Open": "Mini player",
+      "OpenFull": "Open the full Sounder window",
+      "NoAmbience": "No ambience",
+      "NoPads": "No quick effects",
+      "Play": "Play",
+      "CombatReady": "Combat music ready: {music}",
+      "CombatOn": "In combat: {music}",
+      "NoPadsHint": "Spot effects of the playing soundscape and your starred effects show up here as one-tap buttons."
+    },
+    "OpenHint": "Click: Sounder window · Right-click: mini player"
+  }
+}

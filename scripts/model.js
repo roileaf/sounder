@@ -1,0 +1,146 @@
+import { normalizeSyrinscapeLive } from './syrinscape-catalog.js';
+import { LIMITS } from './constants.js';
+
+/**
+ * Soundscape data model. Plain objects, stored in a world setting.
+ *
+ * Soundscape {
+ *   id, name, icon,
+ *   fade: seconds used when the soundscape starts or stops,
+ *   music: { playlistId: string|null },
+ *   layers:   [{ id, name, src, volume, enabled }]                       looped ambience
+ *   oneShots: [{ id, name, srcs[], volume, minDelay, maxDelay, enabled, pan }]  random spot effects
+ * }
+ */
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+function num(value, fallback) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function str(value, fallback = '') {
+  return typeof value === 'string' ? value.trim() : fallback;
+}
+
+export function makeId(random = Math.random) {
+  const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let id = '';
+  for (let i = 0; i < 16; i++) id += chars[Math.floor(random() * chars.length)];
+  return id;
+}
+
+/** Turn "a.ogg\n  b.ogg\n\n" (or an array) into a clean list of paths. */
+export function parseSrcList(value) {
+  const list = Array.isArray(value) ? value : String(value ?? '').split(/\r?\n/);
+  return [...new Set(list.map((s) => str(s)).filter(Boolean))];
+}
+
+/** Derive a readable name from a file path: "sounds/forest_birds-01.ogg" -> "forest birds 01". */
+export function nameFromSrc(src) {
+  const file = String(src ?? '').split('/').pop() ?? '';
+  const base = decodeURIComponent(file.replace(/\.[^.]+$/, ''));
+  return base.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Sound';
+}
+
+export function normalizeLayer(raw = {}, random = Math.random) {
+  const src = str(raw.src);
+  return {
+    id: str(raw.id) || makeId(random),
+    name: str(raw.name) || (src ? nameFromSrc(src) : 'Layer'),
+    src,
+    volume: clamp(num(raw.volume, 0.5), 0, 1),
+    enabled: raw.enabled !== false,
+    // The library track this layer came from, when it came from one.
+    ref: str(raw.ref) || null,
+  };
+}
+
+export function normalizeOneShot(raw = {}, random = Math.random) {
+  const srcs = parseSrcList(raw.srcs);
+  let minDelay = clamp(num(raw.minDelay, 20), LIMITS.minOneShotDelay, LIMITS.maxOneShotDelay);
+  let maxDelay = clamp(num(raw.maxDelay, 60), LIMITS.minOneShotDelay, LIMITS.maxOneShotDelay);
+  if (maxDelay < minDelay) [minDelay, maxDelay] = [maxDelay, minDelay];
+  return {
+    id: str(raw.id) || makeId(random),
+    name: str(raw.name) || (srcs[0] ? nameFromSrc(srcs[0]) : 'Spot effect'),
+    srcs,
+    volume: clamp(num(raw.volume, 0.6), 0, 1),
+    minDelay,
+    maxDelay,
+    pan: clamp(num(raw.pan, 0.7), 0, 1),
+    enabled: raw.enabled !== false,
+  };
+}
+
+export function normalizeSoundscape(raw = {}, random = Math.random) {
+  return {
+    id: str(raw.id) || makeId(random),
+    name: str(raw.name) || 'New Soundscape',
+    icon: str(raw.icon) || 'fa-solid fa-tree',
+    fade: clamp(num(raw.fade, 3), 0, LIMITS.maxFadeSeconds),
+    music: {
+      playlistId: str(raw.music?.playlistId) || null,
+      // A single track instead of a whole playlist (picked by the director or saved from a live mix).
+      trackUuid: str(raw.music?.trackUuid) || null,
+    },
+    tags: parseSrcList(raw.tags),
+    layers: (Array.isArray(raw.layers) ? raw.layers : []).map((l) => normalizeLayer(l, random)),
+    oneShots: (Array.isArray(raw.oneShots) ? raw.oneShots : []).map((o) => normalizeOneShot(o, random)),
+    // Syrinscape mood and looping elements started with the soundscape (its music lives in music.trackUuid).
+    syrinscape: (({ mood, layers }) => ({ mood, layers }))(normalizeSyrinscapeLive(raw.syrinscape)),
+  };
+}
+
+export function normalizeSoundscapes(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue;
+    const scape = normalizeSoundscape(raw);
+    if (seen.has(scape.id)) continue;
+    seen.add(scape.id);
+    out.push(scape);
+  }
+  return out;
+}
+
+/** Shape of the world-level "what is playing" state every client reconciles against. */
+export function normalizeActiveState(raw = {}) {
+  const mix = {};
+  for (const [key, value] of Object.entries(raw?.mix ?? {})) {
+    const n = Number(value);
+    if (Number.isFinite(n)) mix[key] = clamp(n, 0, 1);
+  }
+  return {
+    id: str(raw?.id) || null,
+    master: clamp(num(raw?.master, 1), 0, 1),
+    mix,
+    // Layers added on the fly from the library or a suggestion, on top of the soundscape (if any).
+    extra: (Array.isArray(raw?.extra) ? raw.extra : []).map((l) => normalizeLayer(l)).filter((l) => l.src),
+    combat: raw?.combat
+      ? {
+          previousId: str(raw.combat.previousId) || null,
+          previousTracks: parseSrcList(raw.combat.previousTracks),
+          previousExtra: (Array.isArray(raw.combat.previousExtra) ? raw.combat.previousExtra : [])
+            .map((l) => normalizeLayer(l))
+            .filter((l) => l.src),
+        }
+      : null,
+  };
+}
+
+/**
+ * Convert expanded form data (objects keyed "0","1",…) back into ordered arrays.
+ * FormDataExtended + expandObject gives `{layers: {0: {...}, 1: {...}}}`.
+ */
+export function indexedToArray(value) {
+  if (Array.isArray(value)) return value;
+  if (!value || typeof value !== 'object') return [];
+  return Object.keys(value)
+    .filter((k) => /^\d+$/.test(k))
+    .sort((a, b) => Number(a) - Number(b))
+    .map((k) => value[k]);
+}

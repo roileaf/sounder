@@ -1,0 +1,123 @@
+import { tagTrack } from './tagger.js';
+
+/**
+ * Turns Syrinscape's remote-control catalog into Sounder library items.
+ * Pure: no Foundry, no network. The catalog rows look like
+ * { id: "m:123" | "e:456", type: "mood" | "element", sub_type: "music" | "sfx" | "oneshot", name, soundset, subcategory }.
+ */
+
+export const SYRINSCAPE_PREFIX = 'syrinscape:';
+
+export const isSyrinscapeUuid = (uuid) => typeof uuid === 'string' && uuid.startsWith(SYRINSCAPE_PREFIX);
+
+/** Syrinscape element sub-types mapped onto Sounder's kinds. Moods are whole scenes. */
+export function syrinscapeKind(row) {
+  if (row?.type === 'mood' || String(row?.id ?? '').startsWith('m:')) return 'mood';
+  switch (row?.sub_type) {
+    case 'music':
+      return 'music';
+    case 'oneshot':
+      return 'sfx';
+    default:
+      return 'ambience';
+  }
+}
+
+/** Parse "m:123" into { type: 'mood', id: '123' }. */
+export function parseSid(sid) {
+  const match = /^([me]):(\d+)$/.exec(String(sid ?? ''));
+  if (!match) return null;
+  return { type: match[1] === 'm' ? 'mood' : 'element', id: match[2] };
+}
+
+/** Keep only what Sounder needs from a catalog row: [sid, kind, name, soundset, subcategory]. */
+export function compactCatalog(rows) {
+  const out = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!parseSid(row?.id) || !row.name) continue;
+    out.push([row.id, syrinscapeKind(row), String(row.name), String(row.soundset ?? ''), String(row.subcategory ?? '')]);
+  }
+  return out;
+}
+
+/** Library items from a compact catalog, tagged like playlist tracks so the director can rank them. */
+export function catalogItems(compact, { subcategories = null } = {}) {
+  const allowed = subcategories ? new Set(subcategories) : null;
+  const items = [];
+  for (const [sid, kind, name, soundset, subcategory] of Array.isArray(compact) ? compact : []) {
+    if (allowed && !allowed.has(subcategory)) continue;
+    // Soundsets are written to describe their sounds ("Environment: Forest Rain", "Town: Tavern"), so they count fully.
+    const tags = [...tagTrack({ own: [name, soundset] })];
+    items.push({
+      uuid: `${SYRINSCAPE_PREFIX}${sid}`,
+      sid,
+      id: sid,
+      source: 'syrinscape',
+      name,
+      playlistName: soundset,
+      playlistId: null,
+      path: null,
+      kind,
+      tags,
+      repeat: kind !== 'sfx',
+      volume: 1,
+      subcategory,
+      search: `${name} ${soundset} syrinscape ${tags.join(' ')} ${kind}`.toLowerCase(),
+    });
+  }
+  return items;
+}
+
+/** What Syrinscape is playing for us, as Sounder tracks it (Syrinscape has no "now playing" endpoint). */
+export function normalizeSyrinscapeLive(raw) {
+  const entry = (e) => (e && parseSid(e.sid) ? { sid: e.sid, name: String(e.name ?? '') } : null);
+  const layers = Array.isArray(raw?.layers) ? raw.layers.map(entry).filter(Boolean) : [];
+  return {
+    mood: entry(raw?.mood),
+    music: entry(raw?.music),
+    layers: layers.filter((l, i) => layers.findIndex((o) => o.sid === l.sid) === i),
+  };
+}
+
+export const syrinscapeLiveEmpty = (live) => !live.mood && !live.music && !live.layers.length;
+
+const vol = (v, max) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(max, Number(v))) : null);
+
+/**
+ * Read Syrinscape's /state/ reply: the session's three master volumes and the ids playing now.
+ * Shape: { global: { volume, music_volume, oneshot_volume }, mood: { "<id>": { is_playing } }, element: { ... } }.
+ */
+export function parseSyrinscapeState(raw) {
+  const g = raw?.global ?? {};
+  const playing = new Set();
+  for (const [kind, prefix] of [['mood', 'm'], ['element', 'e']]) {
+    for (const [id, entry] of Object.entries(raw?.[kind] ?? {})) {
+      if (entry?.is_playing && /^\d+$/.test(id)) playing.add(`${prefix}:${id}`);
+    }
+  }
+  return {
+    volumes: { global: vol(g.volume, 1.5), music: vol(g.music_volume, 1.5), oneshot: vol(g.oneshot_volume, 1.5) },
+    playing,
+    stopped: g.stopped === true,
+  };
+}
+
+/**
+ * Drop what Sounder thinks is playing but Syrinscape says is not (stopped in the Syrinscape app,
+ * or a mood that replaced it). Entries started a moment ago are kept: Syrinscape's state can lag.
+ */
+export function reconcileLive(live, playing, recentSids = new Set()) {
+  const keep = (e) => !!e && (playing.has(e.sid) || recentSids.has(e.sid));
+  return {
+    mood: keep(live.mood) ? live.mood : null,
+    music: keep(live.music) ? live.music : null,
+    layers: live.layers.filter(keep),
+  };
+}
+
+/** Pick the sample to preview from an element's playlist: a random one, so repeated previews vary. */
+export function previewSampleUrl(element, random = Math.random) {
+  const list = Array.isArray(element?.playlist) ? element.playlist.filter((p) => p?.sample) : [];
+  if (!list.length) return null;
+  return list[Math.floor(random() * list.length)].sample;
+}

@@ -1,0 +1,38 @@
+<nav class="sounder-nav">
+  <div class="sounder-tabs">
+    {{#each nav.tabs}}
+      <button type="button" class="{{#if active}}active{{/if}}" data-action="switchTab" data-tab="{{id}}">{{label}}</button>
+    {{/each}}
+    <label class="sounder-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="search" data-sounder-search value="{{nav.query}}" placeholder="{{localize 'SOUNDER.Search'}}">
+    </label>
+  </div>
+  {{#if nav.showFilters}}
+    <div class="sounder-filters">
+      {{#if nav.kinds}}
+        <div class="sounder-segment">
+          {{#each nav.kinds}}
+            <button type="button" class="{{#if active}}active{{/if}}" data-action="kind" data-kind="{{id}}"><i class="{{icon}}"></i> {{label}}</button>
+          {{/each}}
+        </div>
+      {{/if}}
+      {{#if nav.sources}}
+        <label class="sounder-select" data-tooltip="SOUNDER.Source.hint">
+          <select data-sounder-source aria-label="{{localize 'SOUNDER.Source.hint'}}">
+            {{#each nav.sources}}<option value="{{id}}" {{#if active}}selected{{/if}}>{{label}}</option>{{/each}}
+          </select>
+          <i class="fa-solid fa-chevron-down"></i>
+        </label>
+      {{/if}}
+      {{#if nav.filtered}}<button type="button" class="sounder-clear" data-action="clearFilters"><i class="fa-solid fa-xmark"></i> {{localize "SOUNDER.Clear"}}</button>{{/if}}
+    </div>
+    <div class="sounder-chips">
+      {{#each nav.chips}}
+        <button type="button" class="sounder-chip {{#if active}}active{{/if}} {{#if scene}}scene{{/if}}" data-action="tag" data-tag="{{tag}}" {{#if scene}}data-tooltip="SOUNDER.SceneTag"{{/if}}>{{label}}</button>
+      {{/each}}
+      {{#if nav.moreTags}}<button type="button" class="sounder-chip more" data-action="moreTags">+{{nav.moreTags}}</button>{{/if}}
+      {{#if nav.lessTags}}<button type="button" class="sounder-chip more" data-action="moreTags">{{localize "SOUNDER.Less"}}</button>{{/if}}
+    </div>
+  {{/if}}
+</nav>

@@ -1,0 +1,107 @@
+import { contextTags } from './director.js';
+import { SETTINGS, getSetting } from './settings.js';
+import { syrinscapeItems } from './syrinscape.js';
+import { classifyKind, tagTrack, withTagOverride } from './tagger.js';
+
+/**
+ * Index of every playlist track in the world, tagged and classified.
+ * Built lazily and rebuilt when playlists change.
+ */
+
+let cache = null;
+let byUuid = null;
+let version = 0;
+
+export function invalidateLibrary() {
+  cache = null;
+  byUuid = null;
+  version += 1;
+}
+
+/** Bumps whenever the library is rebuilt, so callers can cache work derived from it. */
+export const libraryVersion = () => version;
+
+function folderChain(doc) {
+  const names = [];
+  let folder = doc?.folder;
+  while (folder) {
+    names.push(folder.name);
+    folder = folder.folder;
+  }
+  return names;
+}
+
+export function getLibrary() {
+  if (cache) return cache;
+  const items = [];
+  for (const playlist of game.playlists) {
+    const folders = folderChain(playlist);
+    const soundboard = playlist.mode === CONST.PLAYLIST_MODES.DISABLED;
+    for (const sound of playlist.sounds) {
+      if (!sound.path) continue;
+      const channel = sound.channel || playlist.channel || 'music';
+      const segments = decodeURIComponent(sound.path).split('/');
+      const fileName = segments.at(-1).replace(/\.[a-z0-9]+$/i, '');
+      const dirs = segments.slice(-4, -1);
+      const kind = classifyKind({
+        path: sound.path,
+        name: sound.name,
+        playlistName: playlist.name,
+        channel,
+        repeat: sound.repeat,
+        soundboard,
+      });
+      const tags = [
+        ...tagTrack({ own: [sound.name, fileName, playlist.name, sound.description ?? ''], folders: [...folders, ...dirs] }),
+      ];
+      items.push({
+        uuid: sound.uuid,
+        id: sound.id,
+        name: sound.name,
+        playlistId: playlist.id,
+        playlistName: playlist.name,
+        path: sound.path,
+        kind,
+        tags,
+        repeat: sound.repeat,
+        volume: sound.volume,
+        search: `${sound.name} ${playlist.name} ${folders.join(' ')} ${tags.join(' ')} ${kind}`.toLowerCase(),
+      });
+    }
+  }
+  const overrides = getSetting(SETTINGS.tagOverrides) ?? {};
+  cache = [...items, ...syrinscapeItems()].map((item) => withTagOverride(item, overrides));
+  return cache;
+}
+
+/** What the director may pick from: everything, or only playlist tracks if Syrinscape is kept out of it. */
+export function directorPool() {
+  const all = getLibrary();
+  return getSetting(SETTINGS.syrinscapeInDirector) ? all : all.filter((i) => i.source !== 'syrinscape');
+}
+
+export function getItem(uuid) {
+  if (!uuid) return null;
+  byUuid ??= new Map(getLibrary().map((i) => [i.uuid, i]));
+  return byUuid.get(uuid) ?? null;
+}
+
+/** The situation the director reasons about: the scene everyone is on, combat, darkness. */
+export function currentContext({ extraTags = [] } = {}) {
+  const scene = game.scenes.active ?? canvas?.scene ?? null;
+  const combat = game.combats.find((c) => c.started && (!c.scene || c.scene.id === scene?.id));
+  return {
+    scene,
+    ...contextTags({
+      sceneName: scene?.name ?? '',
+      folderNames: folderChain(scene),
+      backgroundSrc: scene?.background?.src ?? '',
+      playlistName: scene?.playlist?.name ?? '',
+      playlistId: scene?.playlist?.id ?? null,
+      darkness: scene?.environment?.darknessLevel ?? scene?.darkness ?? 0,
+      weather: scene?.weather ?? '',
+      inCombat: !!combat,
+      extraTags,
+    }),
+  };
+}

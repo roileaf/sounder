@@ -1,0 +1,190 @@
+import { MODULE_ID } from './constants.js';
+import { effectiveFadeMs, isSequentialMode, shouldAdvance } from './crossfade.js';
+import { getItem } from './library.js';
+import { SETTINGS, getSetting } from './settings.js';
+
+/**
+ * Music player built on Foundry's own Playlist documents, so playback stays in sync
+ * for every client through normal document updates.
+ */
+
+const MONITOR_MS = 200;
+let monitorHandle = null;
+/** Sound instances we already advanced past, so one track never triggers twice. */
+const advanced = new WeakSet();
+
+export const isActiveGM = () => game.user.isGM && (game.users.activeGM?.isSelf ?? true);
+
+/**
+ * Give music playlists without their own fade Sounder's default crossfade.
+ * Foundry uses fadeDuration for both the fade-in on start and the fade-out on stop,
+ * so starting the next track early produces a true overlap.
+ */
+export function installFadePatch() {
+  const cls = CONFIG.PlaylistSound.documentClass;
+  const proto = cls.prototype;
+  const original = Object.getOwnPropertyDescriptor(proto, 'fadeDuration')
+    ?? Object.getOwnPropertyDescriptor(Object.getPrototypeOf(proto), 'fadeDuration');
+  if (!original?.get || proto.__sounderFadePatched) return;
+  Object.defineProperty(proto, 'fadeDuration', {
+    configurable: true,
+    get() {
+      const own = original.get.call(this);
+      if (own > 0) return own;
+      if (!getSetting(SETTINGS.crossfadeEnabled)) return 0;
+      return effectiveFadeMs({
+        ownFadeMs: 0,
+        defaultSeconds: getSetting(SETTINGS.defaultCrossfade),
+        channel: this.channel || this.parent?.channel,
+        mode: this.parent?.mode,
+        duration: this.sound?.duration,
+        kind: getItem(this.uuid)?.kind ?? null,
+      });
+    },
+  });
+  proto.__sounderFadePatched = true;
+}
+
+/** GM-side loop that starts the next track while the current one fades out. */
+export function startCrossfadeMonitor() {
+  stopCrossfadeMonitor();
+  monitorHandle = setInterval(tickCrossfade, MONITOR_MS);
+}
+
+export function stopCrossfadeMonitor() {
+  if (monitorHandle) clearInterval(monitorHandle);
+  monitorHandle = null;
+}
+
+function tickCrossfade() {
+  if (!isActiveGM() || game.audio.locked || !getSetting(SETTINGS.crossfadeEnabled)) return;
+  for (const playlist of game.playlists) {
+    // A single track has nothing to crossfade into; Foundry's own end handling covers it.
+    if (!playlist.playing || !isSequentialMode(playlist.mode) || playlist.sounds.size < 2) continue;
+    for (const track of playlist.sounds) {
+      const sound = track.sound;
+      if (!track.playing || !sound?.playing) continue;
+      const go = shouldAdvance({
+        playing: true,
+        repeat: track.repeat,
+        mode: playlist.mode,
+        duration: sound.duration,
+        currentTime: sound.currentTime,
+        fadeMs: track.fadeDuration,
+      });
+      // Sound objects are reused when a track plays again, so clear the mark outside the tail.
+      if (!go) {
+        advanced.delete(sound);
+        continue;
+      }
+      if (advanced.has(sound)) continue;
+      advanced.add(sound);
+      playlist.playNext(track.id).catch((err) => console.error(`${MODULE_ID} | crossfade failed`, err));
+    }
+  }
+}
+
+/* -------------------------------------------- */
+/*  Player actions                              */
+/* -------------------------------------------- */
+
+export function getPlayingTracks() {
+  const out = [];
+  for (const playlist of game.playlists) {
+    for (const track of playlist.sounds) {
+      if (track.playing || track.pausedTime) out.push(track);
+    }
+  }
+  return out;
+}
+
+export function playingMusicPlaylistIds() {
+  return game.playlists
+    .filter((p) => p.playing && (p.channel || 'music') === 'music')
+    .map((p) => p.id);
+}
+
+/** Start a playlist, fading out any other music playlist so the two overlap. */
+export async function playPlaylist(playlist, { exclusive = true } = {}) {
+  if (!playlist) return;
+  if (exclusive) await stopOtherMusic(playlist.id);
+  return playlist.playAll();
+}
+
+export async function stopOtherMusic(keepId = null) {
+  const others = game.playlists.filter(
+    (p) => p.id !== keepId && p.playing && (p.channel || 'music') === 'music',
+  );
+  await Promise.all(others.map((p) => p.stopAll()));
+}
+
+export async function playTrack(track, { exclusive = true } = {}) {
+  if (!track?.parent) return;
+  if (exclusive && (track.parent.channel || 'music') === 'music') await stopOtherMusic(track.parent.id);
+  return track.parent.playSound(track);
+}
+
+export async function togglePause(track) {
+  if (!track) return;
+  if (track.playing) {
+    const time = track.sound?.currentTime ?? 0;
+    return track.update({ playing: false, pausedTime: time });
+  }
+  return track.parent.playSound(track);
+}
+
+export async function stopTrack(track) {
+  if (!track) return;
+  return track.parent.stopSound(track);
+}
+
+export async function skip(track, direction = 1) {
+  const playlist = track?.parent;
+  if (!playlist) return;
+  if (isSequentialMode(playlist.mode)) return playlist.playNext(track.id, { direction });
+  // Soundboard-style playlists: walk the sorted list by hand.
+  const order = playlist.playbackOrder;
+  const index = order.indexOf(track.id);
+  const nextId = order[(index + direction + order.length) % order.length];
+  const next = playlist.sounds.get(nextId);
+  if (next) {
+    await stopTrack(track);
+    return playlist.playSound(next);
+  }
+}
+
+/** Seek every client: stop with a resume point, then start again from it. */
+export async function seek(track, seconds) {
+  if (!track?.parent) return;
+  const duration = track.sound?.duration;
+  const time = Math.max(0, Number.isFinite(duration) ? Math.min(seconds, duration - 0.5) : seconds);
+  await track.update({ playing: false, pausedTime: time });
+  return track.parent.playSound(track);
+}
+
+export function setTrackVolume(track, volume) {
+  if (!track) return;
+  const v = Math.max(0, Math.min(1, Number(volume)));
+  if (track.sound) track.sound.fade(v, { duration: 150 });
+  track.debounceVolume(v);
+}
+
+export async function toggleRepeat(track) {
+  if (!track) return;
+  return track.update({ repeat: !track.repeat });
+}
+
+export async function cycleMode(playlist) {
+  if (!playlist) return;
+  const M = CONST.PLAYLIST_MODES;
+  // Simple player-facing cycle: in order -> shuffle -> all at once -> soundboard.
+  const order = [M.SEQUENTIAL, M.SHUFFLE, M.SIMULTANEOUS, M.DISABLED];
+  const next = order[(order.indexOf(playlist.mode) + 1) % order.length];
+  return playlist.update({ mode: next });
+}
+
+export async function setPlaylistFade(playlist, seconds) {
+  if (!playlist) return;
+  const ms = Math.round(Math.max(0, Number(seconds) || 0) * 1000);
+  return playlist.update({ fade: ms || null });
+}

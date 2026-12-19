@@ -1,0 +1,210 @@
+import { tagText } from './tagger.js';
+
+/**
+ * Pure "what fits right now" logic. Turns the game's situation into weighted tags,
+ * then ranks library items against them, boosted by what the GM played here before.
+ */
+
+/**
+ * @param {object} ctx
+ * @param {string} [ctx.sceneName]
+ * @param {string[]} [ctx.folderNames]
+ * @param {string} [ctx.backgroundSrc]
+ * @param {string} [ctx.playlistName]   the scene's own linked playlist, if any
+ * @param {string} [ctx.playlistId]
+ * @param {number} [ctx.darkness]       0..1
+ * @param {string} [ctx.weather]
+ * @param {boolean} [ctx.inCombat]
+ * @param {string[]} [ctx.extraTags]   tags the GM pinned by hand
+ */
+export function contextTags(ctx = {}) {
+  const tags = new Map();
+  const add = (tag, weight) => tags.set(tag, Math.max(tags.get(tag) ?? 0, weight));
+
+  for (const tag of tagText(ctx.sceneName)) add(tag, 2);
+  for (const tag of tagText(...(ctx.folderNames ?? []))) add(tag, 1.5);
+  for (const tag of tagText(ctx.playlistName)) add(tag, 1.5);
+  const file = String(ctx.backgroundSrc ?? '').split('/').slice(-2).join(' ');
+  for (const tag of tagText(file)) add(tag, 1);
+  for (const tag of tagText(ctx.weather)) add(tag, 1.5);
+
+  const darkness = Number(ctx.darkness) || 0;
+  if (darkness >= 0.6) add('night', 1.5);
+  else if (darkness <= 0.2 && !tags.has('cave') && !tags.has('dungeon') && !tags.has('interior')) add('day', 0.5);
+
+  if (ctx.inCombat) add('combat', 4);
+  for (const tag of ctx.extraTags ?? []) add(tag, 3);
+
+  return {
+    tags,
+    combat: !!ctx.inCombat,
+    playlistId: ctx.playlistId ?? null,
+  };
+}
+
+/** Score one library item. Items are {uuid, kind, tags[], playlistId}. */
+export function scoreItem(item, context, playCount = 0) {
+  let score = 0;
+  for (const tag of item.tags) score += context.tags.get(tag) ?? 0;
+  const combatTrack = item.tags.includes('combat') || item.tags.includes('boss');
+  if (item.kind === 'music') {
+    if (context.combat && !combatTrack) score -= 2;
+    if (!context.combat && combatTrack) score -= 3;
+  }
+  if (context.playlistId && item.playlistId === context.playlistId) score += 2;
+  if (playCount > 0) score += 2 * Math.log2(1 + playCount);
+  return Math.round(score * 100) / 100;
+}
+
+/**
+ * Rank items of one kind (or all) for the context.
+ * @returns {Array<{item:object, score:number}>}
+ */
+export function rank(items, context, { kind = null, history = {}, limit = 20, minScore = 0.5 } = {}) {
+  const ranked = items
+    .filter((item) => !kind || item.kind === kind)
+    .map((item) => ({ item, score: scoreItem(item, context, history[item.uuid] ?? 0) }))
+    .filter((r) => r.score >= minScore)
+    .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name));
+  // The same file often sits in several playlists; keep only its best-scoring copy.
+  const seen = new Set();
+  const out = [];
+  for (const r of ranked) {
+    const key = r.item.path || r.item.uuid;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(r);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * Best-first picks that don't all come from one playlist: each source gets `perSource` places
+ * before any source gets more. Keeps the ranked order.
+ * @param {{item: object, score: number}[]} ranked best first
+ */
+export function spreadPicks(ranked, { limit = 8, perSource = 2 } = {}) {
+  const taken = new Set();
+  const counts = new Map();
+  for (let i = 0; i < ranked.length && taken.size < limit; i++) {
+    const source = ranked[i].item.playlistName ?? ranked[i].item.soundset ?? '';
+    if ((counts.get(source) ?? 0) >= perSource) continue;
+    counts.set(source, (counts.get(source) ?? 0) + 1);
+    taken.add(i);
+  }
+  for (let i = 0; i < ranked.length && taken.size < limit; i++) taken.add(i);
+  return [...taken].sort((a, b) => a - b).map((i) => ranked[i]);
+}
+
+/** The pick to play next: the best one not heard in the last few fights. */
+export function nextPick(picks, recent = []) {
+  return picks.find((p) => !recent.includes(p.item.uuid)) ?? picks[0] ?? null;
+}
+
+/**
+ * One music track plus up to `maxAmbience` ambience layers that complement each other:
+ * a second layer only joins if it brings a tag the first lacks (rain on top of forest).
+ */
+export function suggestMix(items, context, { history = {}, maxAmbience = 2 } = {}) {
+  // A weak hint like "it's daytime" alone isn't enough to suggest anything.
+  const music = rank(items, context, { kind: 'music', history, limit: 5, minScore: 1 });
+  const ambience = rank(items, context, { kind: 'ambience', history, limit: 30, minScore: 1 });
+  const chosen = [];
+  const covered = new Set();
+  for (const candidate of ambience) {
+    if (chosen.length >= maxAmbience) break;
+    if (!chosen.length) {
+      chosen.push(candidate);
+      candidate.item.tags.forEach((t) => covered.add(t));
+      continue;
+    }
+    const adds = candidate.item.tags.some((t) => context.tags.has(t) && !covered.has(t));
+    if (adds && candidate.score >= chosen[0].score * 0.4) {
+      chosen.push(candidate);
+      candidate.item.tags.forEach((t) => covered.add(t));
+    }
+  }
+  return { music: music[0] ?? null, musicAlternatives: music.slice(1), ambience: chosen };
+}
+
+/** Most common tags across items, for filter chips. */
+export function topTags(items, limit = 14) {
+  const counts = new Map();
+  for (const item of items) for (const tag of item.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([tag, count]) => ({ tag, count }));
+}
+
+/** Free-text + tag + kind filter for the library list. */
+/** Where a sound comes from: the world's playlists or Syrinscape. */
+export const itemSource = (item) => (item.source === 'syrinscape' ? 'syrinscape' : 'playlist');
+
+export function filterItems(items, { query = '', kind = null, kinds = null, tags = [], source = null } = {}) {
+  const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+  return items.filter((item) => {
+    if (kind && item.kind !== kind) return false;
+    if (kinds && !kinds.includes(item.kind)) return false;
+    if (source && itemSource(item) !== source) return false;
+    if (tags.length && !tags.every((t) => item.tags.includes(t))) return false;
+    if (!words.length) return true;
+    const hay = item.search;
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+/** Record that something was played in a scene, keeping the table small. */
+export function recordPlay(history, sceneKey, uuid, maxPerScene = 40) {
+  const next = { ...history };
+  const scene = { ...(next[sceneKey] ?? {}) };
+  scene[uuid] = (scene[uuid] ?? 0) + 1;
+  const entries = Object.entries(scene).sort((a, b) => b[1] - a[1]).slice(0, maxPerScene);
+  next[sceneKey] = Object.fromEntries(entries);
+  return next;
+}
+
+/** Name used for sorting: ignores leading quotes and punctuation ("'A healer'" sorts as "a healer"). */
+export const sortName = (name) => String(name ?? '').replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase();
+
+/**
+ * Order for scored lists: best fit first; on a tie your own playlists before Syrinscape
+ * (they are what you set up for this campaign), then by name.
+ */
+export function compareRanked(a, b) {
+  const score = (b.score ?? 0) - (a.score ?? 0);
+  if (score) return score;
+  const own = (itemSource(a.item) === 'syrinscape') - (itemSource(b.item) === 'syrinscape');
+  if (own) return own;
+  return collator.compare(nameKey(a.item), nameKey(b.item));
+}
+
+// Sorting ~30k sounds makes ~450k comparisons: work out each name's sort key once, and compare
+// with one shared collator (much faster than String#localeCompare).
+const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+const nameKeys = new WeakMap();
+function nameKey(item) {
+  let key = nameKeys.get(item);
+  if (key === undefined) {
+    key = sortName(item.name);
+    nameKeys.set(item, key);
+  }
+  return key;
+}
+
+/**
+ * Why an item fits the context, for showing the reasoning to the GM.
+ * @returns {{tags:string[], learned:boolean, scenePlaylist:boolean, strong:boolean}}
+ */
+export function explainMatch(item, context, playCount = 0) {
+  const tags = item.tags
+    .filter((t) => context.tags.has(t))
+    .sort((a, b) => context.tags.get(b) - context.tags.get(a));
+  const weight = tags.reduce((sum, t) => sum + context.tags.get(t), 0);
+  const scenePlaylist = !!context.playlistId && item.playlistId === context.playlistId;
+  return { tags, learned: playCount > 0, scenePlaylist, strong: weight >= 1 || scenePlaylist };
+}
+
+/** Does the context carry any real signal (more than a faint "it's daytime")? */
+export const hasStrongContext = (context) => [...context.tags.values()].some((w) => w >= 1);

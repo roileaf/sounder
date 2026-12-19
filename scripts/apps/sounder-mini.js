@@ -1,0 +1,239 @@
+import { currentSuggestion } from '../automation.js';
+import { MODULE_ID } from '../constants.js';
+import { explainMatch } from '../director.js';
+import { currentContext, getItem, libraryVersion } from '../library.js';
+import * as music from '../music.js';
+import * as service from '../service.js';
+import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape, setSetting } from '../settings.js';
+import { triggerSpotEffect } from '../spot-effects.js';
+import * as syr from '../syrinscape.js';
+import { SounderApp } from './sounder-app.js';
+import { paintRanges } from './ui.js';
+
+const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+
+const PADS = 6;
+
+/**
+ * A small always-handy player for running a session: what plays, a few one-tap effects,
+ * the director's pick when a scene changes, and a way to fade everything out.
+ * The full Sounder window is for setting things up.
+ */
+export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
+  static #instance = null;
+
+  static get instance() {
+    return (this.#instance ??= new SounderMini());
+  }
+
+  static enabled() {
+    return game.user.isGM && getSetting(SETTINGS.miniPlayer);
+  }
+
+  static toggle() {
+    if (!this.enabled()) return null;
+    const app = this.instance;
+    if (app.rendered) return app.close();
+    return app.render({ force: true });
+  }
+
+  static refresh() {
+    if (this.#instance?.rendered) this.#instance.#renderSoon();
+  }
+
+  /** Reopen it after a reload if it was open. */
+  static restore() {
+    if (this.enabled() && getSetting(SETTINGS.miniState)?.open) this.instance.render({ force: true });
+  }
+
+  static DEFAULT_OPTIONS = {
+    id: 'sounder-mini',
+    classes: ['sounder', 'sounder-mini'],
+    window: { title: 'SOUNDER.Mini.Title', icon: 'fa-solid fa-music', resizable: false, minimizable: true },
+    position: { width: 380, height: 'auto' },
+    actions: {
+      pause: SounderMini.#onPause,
+      next: SounderMini.#onNext,
+      stopMusic: () => service.stopMusic(),
+      syrStop: (_event, target) => syr.stopLive(target.dataset.sid),
+      stopAmbience: () => service.stopSoundscape({ withMusic: false }),
+      stopEverything: () => service.stopEverything(),
+      openFull: () => SounderApp.instance.render({ force: true }),
+      fireShot: (_event, target) => triggerSpotEffect(getActiveState().id, target.dataset.shotId),
+      fireEffect: (_event, target) => service.fireEffect(target.dataset.uuid),
+      applySuggestion: SounderMini.#onApplySuggestion,
+    },
+  };
+
+  static PARTS = {
+    main: { template: `modules/${MODULE_ID}/templates/mini.hbs` },
+  };
+
+  #renderSoon = foundry.utils.debounce(() => {
+    if (this.rendered) this.render();
+  }, 120);
+
+  #suggestionCache = null;
+
+  _initializeApplicationOptions(options) {
+    const opts = super._initializeApplicationOptions(options);
+    const saved = getSetting(SETTINGS.miniState) ?? {};
+    // First time: bottom right, clear of the sidebar. After that, wherever the GM left it.
+    opts.position.left = Number.isFinite(saved.left) ? saved.left : Math.max(0, window.innerWidth - 380 - 340);
+    opts.position.top = Number.isFinite(saved.top) ? saved.top : Math.max(0, window.innerHeight - 260);
+    return opts;
+  }
+
+  async _prepareContext(options) {
+    const context = await super._prepareContext(options);
+    const state = getActiveState();
+    const scape = getSoundscape(state.id);
+    return Object.assign(context, {
+      music: this.#musicContext(),
+      ambience: this.#ambienceContext(state, scape),
+      pads: this.#pads(scape),
+      combat: this.#combatContext(state),
+      suggestion: this.#suggestion(state),
+    });
+  }
+
+  #musicContext() {
+    const track = service.playingMusicTracks()[0] ?? service.pausedMusicTrack();
+    if (track) {
+      return {
+        uuid: track.uuid,
+        name: track.name,
+        source: track.parent.name,
+        paused: !track.playing,
+        canSkip: track.parent.sounds.size > 1,
+        volume: foundry.audio.AudioHelper.volumeToInput(track.volume),
+      };
+    }
+    const live = syr.getSyrinscapeLive();
+    if (live.music) {
+      return { syrinscape: true, sid: live.music.sid, name: live.music.name, source: 'Syrinscape', volume: syr.elementVolume(live.music.sid) ?? 1 };
+    }
+    return null;
+  }
+
+  #ambienceContext(state, scape) {
+    const live = syr.getSyrinscapeLive();
+    const local = (scape?.layers.filter((l) => l.enabled && l.src).length ?? 0) + state.extra.length;
+    const syrCount = (live.mood ? 1 : 0) + live.layers.length;
+    if (!scape && !local && !syrCount) return null;
+    return {
+      name: scape?.name ?? game.i18n.localize('SOUNDER.LiveMix'),
+      icon: scape?.icon ?? 'fa-solid fa-wind',
+      layers: local + syrCount,
+      master: state.master,
+      showMaster: local > 0,
+    };
+  }
+
+  /** One-tap effects: the soundscape's spot effects first, then favorite effects. */
+  #pads(scape) {
+    const pads = (scape?.oneShots ?? [])
+      .filter((o) => o.enabled)
+      .slice(0, PADS)
+      .map((o) => ({ shotId: o.id, name: o.name, icon: 'fa-solid fa-bolt' }));
+    for (const uuid of getSetting(SETTINGS.favorites) ?? []) {
+      if (pads.length >= PADS) break;
+      const item = getItem(uuid);
+      if (item && (item.kind === 'sfx' || item.kind === 'sting')) pads.push({ uuid, name: item.name, icon: 'fa-solid fa-star' });
+    }
+    return pads;
+  }
+
+  #combatContext(state) {
+    if (!getSetting(SETTINGS.combatAutomation)) return null;
+    const playlist = service.combatPlaylist();
+    const label = playlist?.name ?? game.i18n.localize('SOUNDER.CombatMusic.Director');
+    return {
+      active: !!state.combat,
+      tooltip: game.i18n.format(state.combat ? 'SOUNDER.Mini.CombatOn' : 'SOUNDER.Mini.CombatReady', { music: label }),
+    };
+  }
+
+  /** The director's pick, only when it is a strong match and not already what plays. */
+  #suggestion(state) {
+    if (getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.off) return null;
+    const scene = game.scenes.active ?? canvas?.scene;
+    const key = `${libraryVersion()}|${scene?.id}|${state.id}|${state.extra.length}|${service.playingMusicUuids().join()}`;
+    if (this.#suggestionCache?.key === key) return this.#suggestionCache.value;
+    let value = null;
+    if (!scene?.getFlag(MODULE_ID, 'soundscape')) {
+      const pick = currentSuggestion();
+      const context = currentContext();
+      const picks = [pick.music, ...pick.ambience].filter(Boolean);
+      const strong = picks.some((r) => explainMatch(r.item, context).strong);
+      const playing = new Set([...service.playingMusicUuids(), ...state.extra.map((l) => l.ref)]);
+      const fresh = picks.some((r) => !playing.has(r.item.uuid));
+      if (picks.length && strong && fresh) {
+        value = {
+          names: picks.map((r) => r.item.name).join(' + '),
+          music: pick.music?.item.uuid ?? '',
+          ambience: pick.ambience.map((r) => r.item.uuid).join(','),
+        };
+      }
+    }
+    this.#suggestionCache = { key, value };
+    return value;
+  }
+
+  _onRender(context, options) {
+    super._onRender(context, options);
+    const html = this.element;
+    for (const input of html.querySelectorAll('input[data-track-volume]')) {
+      input.oninput = (ev) => {
+        const track = fromUuidSync(ev.currentTarget.dataset.trackVolume);
+        music.setTrackVolume(track, foundry.audio.AudioHelper.inputToVolume(ev.currentTarget.value));
+      };
+    }
+    for (const input of html.querySelectorAll('input[data-syr-element]')) {
+      input.oninput = (ev) => syr.setElementVolume(ev.currentTarget.dataset.syrElement, ev.currentTarget.value);
+    }
+    for (const input of html.querySelectorAll('input[data-master-level]')) {
+      input.oninput = (ev) => service.setMasterLevel(ev.currentTarget.value);
+    }
+    paintRanges(html);
+    this.#remember({ open: true });
+  }
+
+  setPosition(position) {
+    const result = super.setPosition(position);
+    this.#savePosition();
+    return result;
+  }
+
+  #savePosition = foundry.utils.debounce(() => {
+    if (!this.rendered) return;
+    const { left, top } = this.position;
+    this.#remember({ left, top });
+  }, 400);
+
+  async close(options = {}) {
+    // Closing by hand means "don't bring it back after a reload".
+    if (!options.keepOpenState) await this.#remember({ open: false });
+    return super.close(options);
+  }
+
+  #remember(patch) {
+    const current = getSetting(SETTINGS.miniState) ?? {};
+    const next = { ...current, ...patch };
+    if (JSON.stringify(next) === JSON.stringify(current)) return Promise.resolve();
+    return setSetting(SETTINGS.miniState, next);
+  }
+
+  static #onPause(_event, target) {
+    return music.togglePause(fromUuidSync(target.closest('[data-uuid]')?.dataset.uuid));
+  }
+
+  static #onNext(_event, target) {
+    return music.skip(fromUuidSync(target.closest('[data-uuid]')?.dataset.uuid), 1);
+  }
+
+  static #onApplySuggestion(_event, target) {
+    const { music: musicUuid, ambience } = target.dataset;
+    return service.applySuggestion({ musicUuid: musicUuid || null, ambienceUuids: ambience ? ambience.split(',') : [] });
+  }
+}
