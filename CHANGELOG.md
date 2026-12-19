@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Drag a soundscape card into a journal page to add its play link. Copied and dragged links use the soundscape's id.
 - Import from Playlist Plus: soundscapes, and journal links that played them, with undo for the journal changes.
 - A soundscape's music playlist now stops with the soundscape, even when its tracks are ambience.
 - The Soundscapes tab shows one page at a time and caches tags, for worlds with hundreds of soundscapes.

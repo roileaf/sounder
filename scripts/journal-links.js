@@ -22,10 +22,32 @@ export function registerJournalLinks() {
   if (!getSetting(SETTINGS.journalLinks)) return;
   CONFIG.TextEditor.enrichers.push({ pattern: PATTERN, enricher: enrichLink });
   document.addEventListener('click', onLinkClick);
+  acceptSoundscapeDrops();
 }
 
-/** The link text for a soundscape, for pasting into a journal. */
-export const soundscapeLink = (scape) => `@Sounder[${scape.name}]`;
+/** Drag data for a soundscape card; journal editors turn it into a link when dropped. */
+export const SCAPE_DRAG_TYPE = 'SounderSoundscape';
+
+/**
+ * The link text for a soundscape. It names the id, so renaming the soundscape keeps the link
+ * working; the label shows the name.
+ */
+export const soundscapeLink = (scape, label = scape.name) => `@Sounder[${scape.id}]{${String(label).replace(/[{}]/g, '')}}`;
+
+/**
+ * Journal editors (ProseMirror and the code editor) ask TextEditor.getContentLink what to write for
+ * whatever is dropped on them. Answer for soundscapes and pass everything else on. Patched on the
+ * base class, so systems that subclass TextEditor and call super still get it.
+ */
+function acceptSoundscapeDrops() {
+  const TextEditor = foundry.applications.ux.TextEditor;
+  const original = TextEditor.getContentLink;
+  TextEditor.getContentLink = async function (data, options = {}) {
+    if (data?.type !== SCAPE_DRAG_TYPE) return original.call(this, data, options);
+    const scape = getSoundscapes().find((s) => s.id === data.id);
+    return scape ? soundscapeLink(scape, options.label || scape.name) : null;
+  };
+}
 
 /** @returns {{kind: string, id?: string, uuid?: string, name: string, icon: string}|null} */
 export function resolveTarget(text) {

@@ -13,7 +13,7 @@ import * as syr from '../syrinscape.js';
 import { TAG_GROUPS, tagText } from '../tagger.js';
 import { SoundscapeEditor } from './soundscape-editor.js';
 import { SounderMini } from './sounder-mini.js';
-import { soundscapeLink } from '../journal-links.js';
+import { SCAPE_DRAG_TYPE, soundscapeLink } from '../journal-links.js';
 import * as ppImport from '../playlist-plus-import.js';
 import { paintRanges } from './ui.js';
 
@@ -636,6 +636,19 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   _onRender(context, options) {
     super._onRender(context, options);
     const html = this.element;
+
+    // Soundscape cards drag into journal pages as play links.
+    if (!html.dataset.sounderDrag) {
+      html.dataset.sounderDrag = '1';
+      html.addEventListener('dragstart', (event) => {
+        const card = event.target.closest?.('.sounder-scape[data-scape-id]');
+        if (!card) return;
+        const scape = getSoundscape(card.dataset.scapeId);
+        if (!scape) return;
+        event.dataTransfer.setData('text/plain', JSON.stringify({ type: SCAPE_DRAG_TYPE, id: scape.id, name: scape.name }));
+        event.dataTransfer.effectAllowed = 'copy';
+      });
+    }
 
     const search = html.querySelector('[data-sounder-search]');
     if (search && !search.dataset.bound) {

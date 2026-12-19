@@ -380,7 +380,7 @@
       "Play": "Play {name}",
       "GMOnly": "{name} (the GM plays this)",
       "Missing": "Sounder can't find \"{target}\"",
-      "Copy": "Copy journal link",
+      "Copy": "Copy a journal link (or drag the card into a journal page)",
       "Copied": "Copied {link}. Paste it into a journal page."
     },
     "Import": {

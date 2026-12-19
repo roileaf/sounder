@@ -49,7 +49,7 @@
     </div>
     <ol class="sounder-scapes">
       {{#each body.scapes}}
-        <li class="sounder-scape {{#if active}}active{{/if}}" data-scape-id="{{id}}">
+        <li class="sounder-scape {{#if active}}active{{/if}}" data-scape-id="{{id}}" draggable="true">
           <header>
             <button type="button" class="icon big primary" data-action="toggleScape" data-tooltip="{{#if active}}SOUNDER.Stop{{else}}SOUNDER.Play{{/if}}">
               <i class="fa-solid {{#if active}}fa-stop{{else}}fa-play{{/if}}"></i>

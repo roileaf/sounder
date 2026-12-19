@@ -73,6 +73,8 @@ Give a scene region the **Sounder: soundscape** behavior and pick a soundscape. 
 
 Write `@Sounder[Murky Swamp]` in a journal page and it becomes a play button (click again to stop). Add a label with `@Sounder[Murky Swamp]{Into the bog}`. Links can also name a track, playlist or Syrinscape id, or `@Sounder[stop]` to fade out everything. The book button on a soundscape card copies its link. Only the GM can play them; players see the link.
 
+Drag a soundscape card from the Soundscapes tab into a journal page you're editing and the link is written for you. Links name the soundscape's id, so renaming it doesn't break them.
+
 ## Moving from Playlist Plus
 
 Playlist Plus keeps its soundscapes in the world even when the module is off. Open Sounder's window menu (⋮) and choose **Import from Playlist Plus**:
