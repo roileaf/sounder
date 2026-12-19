@@ -13,6 +13,7 @@ import * as syr from '../syrinscape.js';
 import { TAG_GROUPS, tagText } from '../tagger.js';
 import { SoundscapeEditor } from './soundscape-editor.js';
 import { SounderMini } from './sounder-mini.js';
+import { soundscapeLink } from '../journal-links.js';
 import { paintRanges } from './ui.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -87,6 +88,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       kind: SounderApp.#onKind,
       moreTags: SounderApp.#onMoreTags,
       directorExpand: SounderApp.#onDirectorExpand,
+      copyScapeLink: SounderApp.#onCopyScapeLink,
       openMini: SounderApp.#onOpenMini,
       tag: SounderApp.#onTag,
       clearFilters: SounderApp.#onClearFilters,
@@ -730,6 +732,14 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.tags.clear();
     this.limit = PAGE;
     this.render({ parts: ['nav', 'body'] });
+  }
+
+  static async #onCopyScapeLink(_event, target) {
+    const scape = getSoundscape(target.closest('[data-scape-id]')?.dataset.scapeId);
+    if (!scape) return;
+    const text = soundscapeLink(scape);
+    await game.clipboard.copyPlainText(text);
+    ui.notifications.info(game.i18n.format('SOUNDER.Link.Copied', { link: text }));
   }
 
   static #onDirectorExpand() {

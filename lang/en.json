@@ -258,6 +258,18 @@
       "miniPlayer": {
         "Name": "Mini player",
         "Hint": "A small floating player for running sessions: what plays, quick effects and a fade-out button. Open it from the Sounder window or with a keybinding."
+      },
+      "combatIntensity": {
+        "Name": "Combat music follows the fight",
+        "Hint": "When the director picks the fight music, it picks lighter or heavier music by the encounter's threat, switches to boss music when a foe well above the party's level is in the fight, and to heroic music when the foes are nearly beaten. It never switches back down."
+      },
+      "areaSoundscapes": {
+        "Name": "Area soundscapes",
+        "Hint": "Scene regions with the \"Sounder: soundscape\" behavior play their soundscape while the party is inside them, and the sound from before returns when everyone leaves. Paused during combat."
+      },
+      "journalLinks": {
+        "Name": "Journal links",
+        "Hint": "Turn @Sounder[soundscape name] in journal pages into play buttons. Also works with track, playlist and Syrinscape ids, and @Sounder[stop]."
       }
     },
     "Syrinscape": {
@@ -351,6 +363,30 @@
       "CombatOn": "In combat: {music}",
       "NoPadsHint": "Spot effects of the playing soundscape and your starred effects show up here as one-tap buttons."
     },
-    "OpenHint": "Click: Sounder window · Right-click: mini player"
+    "OpenHint": "Click: Sounder window · Right-click: mini player",
+    "Region": {
+      "FIELDS": {
+        "soundscape": {
+          "label": "Soundscape",
+          "hint": "Plays while the party is in this region. If regions overlap, the one entered last wins."
+        },
+        "playersOnly": {
+          "label": "Only player tokens",
+          "hint": "Ignore tokens no player owns, so a wandering NPC doesn't change the sound."
+        }
+      }
+    },
+    "Link": {
+      "Play": "Play {name}",
+      "GMOnly": "{name} (the GM plays this)",
+      "Missing": "Sounder can't find \"{target}\"",
+      "Copy": "Copy journal link",
+      "Copied": "Copied {link}. Paste it into a journal page."
+    }
+  },
+  "TYPES": {
+    "RegionBehavior": {
+      "sounder.soundscape": "Sounder: soundscape"
+    }
   }
 }

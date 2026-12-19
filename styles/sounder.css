@@ -1996,3 +1996,13 @@ button.sounder-open {
 .sounder-mini-combat.on { color: var(--sd-red); }
 .sounder-mini-nopads { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sounder-dialog .sounder-pick-director li.next .sounder-pick-name { color: var(--sd-amber, #f0b35a); }
+
+/* Journal links */
+a.sounder-link {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 4px;
+  background: rgb(240 179 90 / 16%); border: 1px solid rgb(240 179 90 / 45%); color: inherit;
+  white-space: nowrap; cursor: pointer;
+}
+a.sounder-link i { color: #c9822b; }
+a.sounder-link:hover { background: rgb(240 179 90 / 28%); text-shadow: none; }
+a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }

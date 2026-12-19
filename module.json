@@ -13,8 +13,12 @@
     "minimum": "13",
     "verified": "14"
   },
-  "esmodules": ["scripts/main.js"],
-  "styles": ["styles/sounder.css"],
+  "esmodules": [
+    "scripts/main.js"
+  ],
+  "styles": [
+    "styles/sounder.css"
+  ],
   "languages": [
     {
       "lang": "en",
@@ -27,5 +31,10 @@
   "bugs": "https://github.com/roileaf/sounder/issues",
   "url": "https://github.com/roileaf/sounder",
   "manifest": "https://raw.githubusercontent.com/roileaf/sounder/main/module.json",
-  "download": "https://github.com/roileaf/sounder/releases/download/0.1.0/module.zip"
+  "download": "https://github.com/roileaf/sounder/releases/download/0.1.0/module.zip",
+  "documentTypes": {
+    "RegionBehavior": {
+      "soundscape": {}
+    }
+  }
 }

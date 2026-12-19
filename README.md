@@ -55,6 +55,24 @@ To hear Syrinscape inside Foundry, keep *Play Syrinscape inside Foundry* on. It 
 
 The library is fetched once a week (Syrinscape asks integrations not to fetch it more often). The refresh button on the strip reloads it.
 
+## Combat music that follows the fight
+
+When the director picks the fight music (no combat playlist or combat soundscape is set), it reads the encounter. In PF2e that is the threat rating and the party level:
+
+- **Threat:** trivial and low fights get ordinary combat music; severe and extreme ones lean on boss tracks.
+- **Boss:** when a foe two or more levels above the party is in the fight, it switches to boss music.
+- **Turning point:** when the foes are down to a quarter of their total hit points, it switches to heroic music to carry the finish.
+
+It only ever moves forward, never back down. Each fight also takes a different pick than the last few did. Turn it off with **Combat music follows the fight**.
+
+## Area soundscapes
+
+Give a scene region the **Sounder: soundscape** behavior and pick a soundscape. While the party stands in the region, it plays; when everyone has left, the sound from before comes back. Regions can overlap or nest (a tavern inside a town): the one entered last wins. Only player tokens count unless you untick **Only player tokens**. Areas wait while a fight is on.
+
+## Journal links
+
+Write `@Sounder[Murky Swamp]` in a journal page and it becomes a play button (click again to stop). Add a label with `@Sounder[Murky Swamp]{Into the bog}`. Links can also name a track, playlist or Syrinscape id, or `@Sounder[stop]` to fade out everything. The book button on a soundscape card copies its link. Only the GM can play them; players see the link.
+
 ## Settings
 
 Every feature has its own switch in the module settings.

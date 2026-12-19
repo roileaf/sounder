@@ -6,6 +6,9 @@ export const SETTINGS = Object.freeze({
   activeState: 'activeState',
   combatSoundscape: 'combatSoundscape',
   combatPlaylist: 'combatPlaylist',
+  combatIntensity: 'combatIntensity',
+  areaSoundscapes: 'areaSoundscapes',
+  journalLinks: 'journalLinks',
   crossfadeEnabled: 'crossfadeEnabled',
   defaultCrossfade: 'defaultCrossfade',
   sceneAutomation: 'sceneAutomation',
@@ -169,6 +172,31 @@ export function registerSettings() {
     config: true,
     type: Boolean,
     default: false,
+  });
+  reg(SETTINGS.combatIntensity, {
+    name: name('combatIntensity'),
+    hint: hint('combatIntensity'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  reg(SETTINGS.areaSoundscapes, {
+    name: name('areaSoundscapes'),
+    hint: hint('areaSoundscapes'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  reg(SETTINGS.journalLinks, {
+    name: name('journalLinks'),
+    hint: hint('journalLinks'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    requiresReload: true,
   });
   reg(SETTINGS.miniPlayer, {
     name: name('miniPlayer'),

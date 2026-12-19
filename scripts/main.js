@@ -7,6 +7,8 @@ import { getLibrary, invalidateLibrary } from './library.js';
 import { installFadePatch, isActiveGM, startCrossfadeMonitor } from './music.js';
 import { onTrackUpdate } from './now-playing.js';
 import { installPlaylistSidebarDeferral, onDeferralSettingChange } from './perf.js';
+import { registerAreaSoundscapes } from './region-sounds.js';
+import { registerJournalLinks } from './journal-links.js';
 import { runner } from './runner.js';
 import * as service from './service.js';
 import { SETTINGS, getActiveState, getSoundscapes, getSetting, onSettingChange, registerSettings } from './settings.js';
@@ -16,6 +18,8 @@ import { restartSpotEffects, stopSpotEffects, triggerSpotEffect } from './spot-e
 
 Hooks.once('init', () => {
   registerSettings();
+  registerAreaSoundscapes();
+  registerJournalLinks();
   foundry.applications.handlebars.loadTemplates([`modules/${MODULE_ID}/templates/parts/pad.hbs`]);
   game.keybindings.register(MODULE_ID, 'open', {
     name: 'SOUNDER.Keybinding.Open',

@@ -1,8 +1,10 @@
 import { MODULE_ID } from './constants.js';
+import { isEscalation, readStage, stageMusic } from './combat-intensity.js';
 import { planCombatEnd, planCombatStart } from './combat-plan.js';
 import { nextPick, rank, spreadPicks, suggestMix } from './director.js';
 import { currentContext, directorPool } from './library.js';
 import { isSyrinscapeUuid } from './syrinscape-catalog.js';
+import { tagText } from './tagger.js';
 import { isActiveGM } from './music.js';
 import * as service from './service.js';
 import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape } from './settings.js';
@@ -13,6 +15,10 @@ export function registerAutomation() {
   Hooks.on('combatStart', onCombatStart);
   Hooks.on('updateCombat', onUpdateCombat);
   Hooks.on('deleteCombat', onCombatGone);
+  // The fight's music follows how it goes: a boss joins, the foes are nearly beaten.
+  for (const hook of ['updateActor', 'updateCombatant', 'createCombatant', 'deleteCombatant']) {
+    Hooks.on(hook, () => checkIntensitySoon());
+  }
 }
 
 const autopilot = () => getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.auto;
@@ -36,22 +42,70 @@ export const isFightMusic = (item) => item.tags.includes('combat') || item.tags.
 const recentCombat = [];
 export const recentCombatPicks = () => [...recentCombat];
 
-export function directorCombatPicks(limit = 8) {
+export function directorCombatPicks(limit = 8, { stage = 'fight', heat = 2 } = {}) {
   if (getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.off) return [];
   const context = currentContext();
   // Treat the scene as a fight even before the encounter starts.
   context.combat = true;
-  context.tags.set('combat', 4);
+  const wanted = stageMusic(stage, heat);
+  for (const [tag, weight] of wanted.weights) context.tags.set(tag, weight);
   const history = context.scene ? service.sceneHistory(context.scene.id) : {};
-  // Only real fight music: a calm track that happens to fit the scene must never win a combat slot.
-  const fightMusic = directorPool().filter((i) => i.kind === 'music' && isFightMusic(i));
+  // Only music for this stage of the fight: a calm track that happens to fit the scene must never win.
+  const fightMusic = directorPool().filter((i) => i.kind === 'music' && wanted.allow(i));
   // Rank deep, then spread across playlists so one big "Combat" playlist doesn't fill every slot.
   return spreadPicks(rank(fightMusic, context, { kind: 'music', history, limit: limit * 10 }), { limit });
 }
 
-/** The track the director plays at the next fight. */
-export function nextDirectorCombatPick() {
-  return nextPick(directorCombatPicks(), recentCombat);
+/** The track the director plays at the next fight (or the next stage of this one). */
+export function nextDirectorCombatPick(stage = {}) {
+  return nextPick(directorCombatPicks(8, stage), recentCombat);
+}
+
+function rememberCombatPick(uuid) {
+  recentCombat.unshift(uuid);
+  recentCombat.splice(3);
+}
+
+/* -------------------------------------------- */
+/*  Combat intensity                            */
+/* -------------------------------------------- */
+
+/** Fights whose music the director chose, by combat id: the stage it is playing for. */
+const directorFights = new Map();
+
+/** Where a fight stands, from PF2e's encounter metrics when there are any. */
+export function encounterStage(combat) {
+  if (!combat) return readStage();
+  const metrics = combat?.metrics ?? null;
+  const actors = metrics?.participants?.opposition ?? combat.combatants.filter((c) => c.actor && !c.actor.hasPlayerOwner).map((c) => c.actor);
+  const foes = actors.map((actor) => {
+    const combatant = combat.combatants.find((c) => c.actor === actor || c.actorId === actor.id);
+    const hp = actor.system?.attributes?.hp;
+    return {
+      level: actor.level ?? actor.system?.details?.level?.value,
+      hp: hp?.value,
+      maxHp: hp?.max,
+      defeated: !!combatant?.isDefeated,
+      boss: tagText(actor.name ?? '').has('boss'),
+    };
+  });
+  return readStage({ threat: metrics?.threat ?? null, partyLevel: metrics?.budget?.partyLevel ?? null, foes });
+}
+
+const checkIntensitySoon = foundry.utils.debounce(() => checkIntensity().catch((err) => console.error(`${MODULE_ID} | combat intensity`, err)), 800);
+
+async function checkIntensity() {
+  if (!isActiveGM() || !getSetting(SETTINGS.combatAutomation) || !getSetting(SETTINGS.combatIntensity)) return;
+  const combat = game.combats.find((c) => c.started && directorFights.has(c.id));
+  if (!combat) return;
+  const playing = directorFights.get(combat.id);
+  const now = encounterStage(combat);
+  if (!isEscalation(playing.stage, now.stage)) return;
+  const pick = nextDirectorCombatPick(now);
+  playing.stage = now.stage;
+  if (!pick || service.playingMusicUuids().includes(pick.item.uuid)) return;
+  rememberCombatPick(pick.item.uuid);
+  await service.playMusic(pick.item.uuid);
 }
 
 async function onUpdateScene(scene, changed) {
@@ -83,16 +137,18 @@ async function onUpdateScene(scene, changed) {
   }
 }
 
-async function onCombatStart() {
+async function onCombatStart(combat) {
   if (!isActiveGM() || !getSetting(SETTINGS.combatAutomation)) return;
   const combatSoundscapeId = getSoundscape(getSetting(SETTINGS.combatSoundscape))?.id ?? null;
   const combatPlaylist = service.combatPlaylist();
   let autoMusicUuid = null;
   if (!combatSoundscapeId && !combatPlaylist) {
-    autoMusicUuid = nextDirectorCombatPick()?.item.uuid ?? null;
+    // The director picks for how hard this fight is; it then follows it as it goes.
+    const stage = combat && getSetting(SETTINGS.combatIntensity) ? encounterStage(combat) : { stage: 'fight', heat: 2 };
+    autoMusicUuid = nextDirectorCombatPick(stage)?.item.uuid ?? null;
     if (autoMusicUuid) {
-      recentCombat.unshift(autoMusicUuid);
-      recentCombat.splice(3);
+      rememberCombatPick(autoMusicUuid);
+      if (combat) directorFights.set(combat.id, { stage: stage.stage });
     }
   }
   const plan = planCombatStart({
@@ -123,6 +179,7 @@ function onUpdateCombat(combat, changed) {
 }
 
 async function onCombatGone(combat) {
+  directorFights.delete(combat.id);
   if (!isActiveGM() || !getSetting(SETTINGS.combatAutomation)) return;
   const otherCombatRunning = game.combats.some((c) => c.id !== combat.id && c.started);
   const plan = planCombatEnd({ state: getActiveState(), otherCombatRunning });
