@@ -77,5 +77,6 @@
         <li class="sounder-empty">{{localize "SOUNDER.NoSoundscapes"}}</li>
       {{/each}}
     </ol>
+    {{#if body.hasMore}}<button type="button" class="sounder-more" data-action="more">{{localize "SOUNDER.ShowMore"}}</button>{{/if}}
   {{/if}}
 </section>

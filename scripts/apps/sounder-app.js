@@ -14,6 +14,7 @@ import { TAG_GROUPS, tagText } from '../tagger.js';
 import { SoundscapeEditor } from './soundscape-editor.js';
 import { SounderMini } from './sounder-mini.js';
 import { soundscapeLink } from '../journal-links.js';
+import * as ppImport from '../playlist-plus-import.js';
 import { paintRanges } from './ui.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -81,7 +82,19 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
     id: 'sounder-app',
     classes: ['sounder'],
-    window: { title: 'SOUNDER.Title', icon: 'fa-solid fa-music', resizable: true },
+    window: {
+      title: 'SOUNDER.Title',
+      icon: 'fa-solid fa-music',
+      resizable: true,
+      controls: [
+        {
+          icon: 'fa-solid fa-file-import',
+          label: 'SOUNDER.Import.Title',
+          action: 'importPlaylistPlus',
+          visible: () => game.user.isGM,
+        },
+      ],
+    },
     position: { width: 600, height: 780 },
     actions: {
       switchTab: SounderApp.#onTab,
@@ -89,6 +102,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       moreTags: SounderApp.#onMoreTags,
       directorExpand: SounderApp.#onDirectorExpand,
       copyScapeLink: SounderApp.#onCopyScapeLink,
+      importPlaylistPlus: SounderApp.#onImportPlaylistPlus,
       openMini: SounderApp.#onOpenMini,
       tag: SounderApp.#onTag,
       clearFilters: SounderApp.#onClearFilters,
@@ -560,12 +574,21 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     // Soundscapes
     const combatId = getSetting(SETTINGS.combatSoundscape);
     const viewed = canvas?.scene ?? game.scenes.viewed;
-    const scapes = getSoundscapes()
+    // Linked scenes, looked up once rather than once per soundscape (worlds can hold hundreds).
+    const scenesByScape = new Map();
+    for (const s of game.scenes) {
+      const id = s.getFlag(MODULE_ID, 'soundscape');
+      if (!id) continue;
+      if (!scenesByScape.has(id)) scenesByScape.set(id, []);
+      scenesByScape.get(id).push(s);
+    }
+    const all = getSoundscapes()
+      .filter((s) => !this.query || s.name.toLowerCase().includes(this.query.toLowerCase()))
       .map((scape) => {
         const active = state.id === scape.id;
-        const scenes = game.scenes.filter((s) => s.getFlag(MODULE_ID, 'soundscape') === scape.id);
+        const scenes = scenesByScape.get(scape.id) ?? [];
         const music = scape.music.trackUuid ? fromUuidSync(scape.music.trackUuid) : game.playlists.get(scape.music.playlistId);
-        const tags = [...new Set([...scape.tags, ...tagText(scape.name, ...scape.layers.map((l) => l.name))])];
+        const tags = this.#scapeTags(scape);
         const fit = scoreItem({ tags, kind: 'scape' }, director);
         return {
           id: scape.id,
@@ -583,9 +606,27 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
           shots: active ? scape.oneShots.filter((o) => o.enabled).map((o) => ({ id: o.id, name: o.name })) : [],
         };
       })
-      .filter((s) => !this.query || s.name.toLowerCase().includes(this.query.toLowerCase()))
       .sort((a, b) => b.active - a.active || b.fit - a.fit || a.name.localeCompare(b.name));
-    return { scapes, spotEffectsOn: getSetting(SETTINGS.spotEffects) };
+    return {
+      scapes: all.slice(0, this.limit),
+      total: all.length,
+      hasMore: all.length > this.limit,
+      spotEffectsOn: getSetting(SETTINGS.spotEffects),
+    };
+  }
+
+  #scapeTagCache = new Map();
+
+  /** A soundscape's tags, from its own tags, name and layer names; kept until those change. */
+  #scapeTags(scape) {
+    const key = `${scape.id}|${scape.name}|${scape.tags.join()}|${scape.layers.map((l) => l.name).join()}`;
+    let tags = this.#scapeTagCache.get(key);
+    if (!tags) {
+      tags = [...new Set([...scape.tags, ...tagText(scape.name, ...scape.layers.map((l) => l.name))])];
+      if (this.#scapeTagCache.size > 2000) this.#scapeTagCache.clear();
+      this.#scapeTagCache.set(key, tags);
+    }
+    return tags;
   }
 
   /* -------------------------------------------- */
@@ -732,6 +773,51 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.tags.clear();
     this.limit = PAGE;
     this.render({ parts: ['nav', 'body'] });
+  }
+
+  /** Bring Playlist Plus soundscapes over, and add Sounder buttons next to journal playlist links. */
+  static async #onImportPlaylistPlus() {
+    const esc = foundry.utils.escapeHTML;
+    const t = (k, data) => (data ? game.i18n.format(`SOUNDER.Import.${k}`, data) : game.i18n.localize(`SOUNDER.Import.${k}`));
+    const plan = ppImport.planImport({ existingIds: new Set(getSoundscapes().map((s) => s.id)), tagText });
+    const backups = game.journal.reduce((n, e) => n + e.pages.filter((p) => p.getFlag(MODULE_ID, ppImport.BACKUP_FLAG) !== undefined).length, 0);
+    if (!plan.total && !backups) return ui.notifications.info(t('NothingFound'));
+    const content = `<div class="sounder-import">
+      <p class="hint">${esc(t('Hint'))}</p>
+      <label class="checkbox"><input type="checkbox" name="scapes" ${plan.scapes.length ? 'checked' : 'disabled'}>
+        ${esc(t('Scapes', { count: plan.scapes.length, total: plan.total }))}</label>
+      ${plan.skipped ? `<p class="hint">${esc(t('Skipped', { count: plan.skipped }))}</p>` : ''}
+      <label class="checkbox"><input type="checkbox" name="links" ${plan.pages.length ? 'checked' : 'disabled'}>
+        ${esc(t('Links', { links: plan.links, pages: plan.pages.length }))}</label>
+      <p class="hint">${esc(t('LinksHint'))}</p>
+      ${backups ? `<p class="hint">${esc(t('CanUndo', { count: backups }))}</p>` : ''}
+    </div>`;
+    const buttons = [
+      {
+        action: 'import',
+        label: t('Run'),
+        icon: 'fa-solid fa-file-import',
+        default: true,
+        callback: (_e, button) => ({ scapes: button.form.elements.scapes.checked, links: button.form.elements.links.checked }),
+      },
+    ];
+    if (backups) buttons.push({ action: 'undo', label: t('Undo'), icon: 'fa-solid fa-rotate-left' });
+    const choice = await foundry.applications.api.DialogV2.wait({
+      window: { title: 'SOUNDER.Import.Title', icon: 'fa-solid fa-file-import' },
+      classes: ['sounder-dialog'],
+      position: { width: 480 },
+      content,
+      buttons,
+      rejectClose: false,
+    });
+    if (choice === 'undo') {
+      const restored = await ppImport.undoJournalLinks(MODULE_ID);
+      return ui.notifications.info(t('Undone', { count: restored }));
+    }
+    if (!choice || typeof choice !== 'object') return;
+    const added = choice.scapes ? await service.addSoundscapes(plan.scapes) : 0;
+    const pages = choice.links ? await ppImport.applyJournalLinks(plan.pages, MODULE_ID) : 0;
+    ui.notifications.info(t('Done', { scapes: added, pages }));
   }
 
   static async #onCopyScapeLink(_event, target) {

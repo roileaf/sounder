@@ -382,6 +382,20 @@
       "Missing": "Sounder can't find \"{target}\"",
       "Copy": "Copy journal link",
       "Copied": "Copied {link}. Paste it into a journal page."
+    },
+    "Import": {
+      "Title": "Import from Playlist Plus",
+      "Hint": "Playlist Plus soundscapes are still saved in this world. Sounder can bring them over (they keep their music, ambient tracks, effects and Syrinscape sounds) and turn the \"play in Playlist Plus\" links in your journals into Sounder links.",
+      "Scapes": "Import {count} soundscapes ({total} in Playlist Plus; ones already imported are skipped)",
+      "Skipped": "{count} sounds can't come along: YouTube tracks or files that no longer exist.",
+      "Links": "Change {links} Playlist Plus links in {pages} journal pages to Sounder links",
+      "LinksHint": "Each link keeps its label and plays the same soundscape in Sounder; a \"via Playlist Plus\" note next to it now says Sounder. Other macro links (traps, doors, maps) are left alone. Each page's text from before is kept so this can be undone.",
+      "CanUndo": "{count} journal pages were changed by an earlier import and can be put back.",
+      "Run": "Import",
+      "Undo": "Undo journal changes",
+      "Undone": "Put {count} journal pages back the way they were.",
+      "Done": "Imported {scapes} soundscapes and updated links in {pages} journal pages.",
+      "NothingFound": "No Playlist Plus soundscapes were found in this world."
     }
   },
   "TYPES": {

@@ -154,7 +154,9 @@ export async function activateCombatMemory(remember) {
 /** Fade out everything Sounder knows about: music, soundscape and live layers. */
 export async function stopEverything() {
   requireGM();
+  const scape = getSoundscape(getActiveState().id);
   await writeState({ id: null, mix: {}, extra: [] });
+  await stopScapeMusic(scape);
   await stopMusic();
   await syr.stopAllSyrinscape();
 }
@@ -210,6 +212,16 @@ export async function saveSoundscape(raw) {
   return scape;
 }
 
+/** Add many soundscapes in one write (imports). Existing ids are left as they are. */
+export async function addSoundscapes(raws) {
+  requireGM();
+  const list = getSoundscapes();
+  const known = new Set(list.map((s) => s.id));
+  const added = raws.map((raw) => normalizeSoundscape(raw)).filter((s) => !known.has(s.id) && known.add(s.id));
+  if (added.length) await setSetting(SETTINGS.soundscapes, [...list, ...added]);
+  return added.length;
+}
+
 export async function deleteSoundscape(id) {
   requireGM();
   if (getActiveState().id === id) await stopSoundscape();
@@ -257,6 +269,9 @@ export async function activateSoundscape(id, { combat, extra = [], skipMusic = f
   } else if (scape.music.playlistId) {
     const playlist = game.playlists.get(scape.music.playlistId);
     if (playlist && !playlist.playing) {
+      // The last soundscape's playlist may hold ambience tracks that stopMusic() leaves alone.
+      const before = getSoundscape(prev.id);
+      if (before?.music.playlistId !== scape.music.playlistId) await stopScapeMusic(before);
       await stopMusic();
       await playPlaylist(playlist, { exclusive: false });
     }
@@ -275,6 +290,12 @@ export async function stopSoundscape({ withMusic = true, combat = null, extra = 
     await syr.applySet({ mood: null, music: live.music, layers: [] });
   }
   if (!scape || !withMusic) return;
+  await stopScapeMusic(scape);
+}
+
+/** Stop the music a soundscape started: its track, or its whole playlist (whatever the tracks are tagged). */
+async function stopScapeMusic(scape) {
+  if (!scape) return;
   if (isSyrinscapeUuid(scape.music.trackUuid)) {
     await syr.stopMusicElement();
   } else if (scape.music.trackUuid) {

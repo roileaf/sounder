@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Import from Playlist Plus: soundscapes, and journal links that played them, with undo for the journal changes.
+- A soundscape's music playlist now stops with the soundscape, even when its tracks are ambience.
+- The Soundscapes tab shows one page at a time and caches tags, for worlds with hundreds of soundscapes.
 - Combat music follows the fight: the director picks by the encounter's threat, switches to boss music when a much stronger foe is in the fight and to heroic music when the foes are nearly beaten. Picks rotate between fights and come from more than one playlist.
 - Area soundscapes: a "Sounder: soundscape" region behavior plays a soundscape while the party is inside the region.
 - Journal links: `@Sounder[name]` in a journal page becomes a play button; soundscape cards can copy their link.
