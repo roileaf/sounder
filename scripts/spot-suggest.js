@@ -281,6 +281,7 @@ export const CREATURE_KIN = Object.freeze({
   undead: ['zombie', 'skeleton', 'ghoul', 'ghost', 'wraith', 'specter', 'spectre', 'lich', 'mummy', 'vampire', 'banshee', 'undead'],
   zombie: ['zombie', 'undead'],
   skeleton: ['skeleton', 'bone', 'undead'],
+  skeletal: ['skeleton', 'bone', 'undead'],
   ghost: ['ghost', 'spirit', 'specter', 'spectre', 'wraith', 'banshee', 'phantom'],
   incorporeal: ['ghost', 'wraith', 'specter', 'spectre', 'phantom'],
   fiend: ['demon', 'devil', 'fiend', 'imp'],
@@ -409,15 +410,22 @@ export const creatureStem = (word) => {
  */
 export function creatureWords(creatures, kin = CREATURE_KIN) {
   const words = new Map();
-  const add = (word, trait = false, weight = 1) => {
+  // `family`: the word came only through a link naming a whole family of creatures (undead: zombie,
+  // vampire, mummy...). It still fits general sounds, but not another member's own voice.
+  const add = (word, trait = false, weight = 1, family = false) => {
     const stem = creatureStem(word);
     const had = words.get(stem);
-    if (!had) words.set(stem, { label: titleCase(stem), trait, weight });
+    if (!had) words.set(stem, { label: titleCase(stem), trait, weight, family });
     else {
       had.trait ||= trait;
       had.weight = Math.max(had.weight, weight);
+      had.family &&= family;
     }
   };
+  // A family lists several creatures that have rows of their own (undead: zombie, skeleton, ghoul, ghost...);
+  // a boggard's row (frog, toad, croak) only says what one creature sounds like.
+  const rows = new Set(Object.keys(kin).map(creatureStem));
+  const isFamily = (list, key) => new Set(list.map(creatureStem).filter((w) => rows.has(w) && w !== creatureStem(key ?? ''))).size >= 3;
   // Implied words count less the more of them a row lists.
   const kinWeight = (list, trait) => (trait ? 1 : 0.5) * (list.length <= 6 ? 1.5 : 1);
   for (const creature of creatures) {
@@ -437,18 +445,18 @@ export function creatureWords(creatures, kin = CREATURE_KIN) {
       const key = String(phrase ?? '').trim().toLowerCase();
       const list = key ? (kin[key] ?? []) : [];
       // Still below the creature's own word: a Wolf's howl, before any howl.
-      list.forEach((w) => add(w, trait, Math.min(kinWeight(list, trait) + 0.5, trait ? 1.9 : 0.9)));
+      list.forEach((w) => add(w, trait, Math.min(kinWeight(list, trait) + 0.5, trait ? 1.9 : 0.9), isFamily(list, key)));
     }
     for (const word of nameWords) {
       // In a name, "giant" is a size ("Giant Rat"); as a trait it's what the creature is.
       if (vague(word)) continue;
       add(word, false, 1);
       const list = kinOf(word);
-      list.forEach((w) => add(w, false, kinWeight(list, false)));
+      list.forEach((w) => add(w, false, kinWeight(list, false), isFamily(list, word)));
     }
     for (const word of traitWords) {
       const list = kinOf(word);
-      list.forEach((w) => add(w, true, kinWeight(list, true)));
+      list.forEach((w) => add(w, true, kinWeight(list, true), isFamily(list, word)));
       // A trait the name says too ("Kobold Warrior", kobold) is what the creature is above its other traits.
       if (!vague(word)) add(word, true, nameWords.includes(word) ? 2.5 : 2);
     }
@@ -506,7 +514,8 @@ export function suggestCreatureEffects(items, words, { limit = 2, exclude = [], 
         .sort((a, b) => words.get(b).weight + 3 * words.get(b).trait - (words.get(a).weight + 3 * words.get(a).trait))[0];
     const own = best(tokens);
     // A sound that names another creature is that creature's: a Shadow (undead) gets no "Undead Dragon Roar".
-    if (tokens.some((t) => nouns.has(creatureStem(t)) && !words.has(creatureStem(t)))) continue;
+    // A family link (undead) doesn't make another member's voice ("Vampire Taunt") a Bog Mummy's.
+    if (tokens.some((t) => nouns.has(creatureStem(t)) && (!words.has(creatureStem(t)) || words.get(creatureStem(t)).family))) continue;
     const vocal = tokens.some((t) => VOCAL_WORDS.has(t));
     const fromSet = !own && vocal ? best(tokenize(item.playlistName ?? '')) : null;
     const creature = own ?? fromSet;

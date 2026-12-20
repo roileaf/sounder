@@ -160,3 +160,12 @@ test('a sound naming another creature is not for this one', () => {
   const dracolich = suggestCreatureEffects(items, creatureWords([{ name: 'Dracolich', traits: ['undead', 'dragon'] }]), { limit: 4 });
   assert.ok(dracolich.some((s) => s.name === 'Undead Dragon Roar'));
 });
+
+test("a family link brings general sounds, not another member's voice", () => {
+  const items = [sfx('Vampire Taunt'), sfx('Mummy Growl'), sfx('Undead Moan'), sfx('Wolf Howl')];
+  const mummy = suggestCreatureEffects(items, creatureWords([{ name: 'Bog Mummy', traits: ['undead', 'mummy'] }]), { limit: 4 });
+  assert.deepEqual(mummy.map((s) => s.name).sort(), ['Mummy Growl', 'Undead Moan']);
+  // A tight link still counts: a worg howls like a wolf.
+  const worg = suggestCreatureEffects(items, creatureWords([{ name: 'Worg', traits: ['beast'] }]), { limit: 4 });
+  assert.ok(worg.some((s) => s.name === 'Wolf Howl'));
+});
