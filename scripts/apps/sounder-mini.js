@@ -142,14 +142,15 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     const reviewing = (uuids) => uuids.some((u) => (isSyrinscapeUuid(u) ? syr.isPreviewingSyrinscape(getItem(u)?.sid) : runner.isPreviewing(u)));
     const sounds = value.sounds.map((s) => ({ ...s, uuidList: s.uuids.join(','), reviewing: reviewing(s.uuids), tip: game.i18n.format('SOUNDER.Mini.PlayCreature', { name: s.name, creature: s.creature, variants: s.uuids.length > 1 ? ` · ${s.uuids.length}` : '' }) + (s.syrinscape ? ' · Syrinscape' : '') }));
     // Under each creature's name, so it's clear which sound is whose.
-    const groups = (value.creatures ?? []).map((creature) => ({ creature, sounds: [] }));
+    const hiddenNames = new Set(value.hidden ?? []);
+    const groups = (value.creatures ?? []).map((creature) => ({ creature, sounds: [], hidden: hiddenNames.has(creature) }));
     for (const sound of sounds) {
       const group = groups.find((g) => g.creature === sound.creature) ?? groups[groups.push({ creature: sound.creature, sounds: [] }) - 1];
       group.sounds.push(sound);
     }
     // Creatures with sounds first; the ones still waiting for a link after them.
-    groups.sort((a, b) => Number(!a.sounds.length) - Number(!b.sounds.length));
-    return { ...value, open, groups, labelled: groups.length > 1 || !value.focus };
+    groups.sort((a, b) => Number(a.hidden) - Number(b.hidden) || Number(!a.sounds.length) - Number(!b.sounds.length));
+    return { ...value, open, groups, labelled: groups.length > 1 || !value.focus || groups.some((g) => g.hidden) };
   }
 
   #musicContext() {

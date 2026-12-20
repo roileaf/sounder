@@ -436,7 +436,8 @@
       "Review": "Listen first: only you hear it",
       "NoCreatureSounds": "No sound matches yet. Click to link its words in Creature sounds.",
       "PlayCreature": "Play for everyone: {name} ({creature}){variants}",
-      "OwnSound": "Its own sound"
+      "OwnSound": "Its own sound",
+      "HiddenCreature": "Hidden from the players. Its sounds still play for everyone when you click them."
     },
     "OpenHint": "Click: Sounder window · Right-click: mini player",
     "Region": {

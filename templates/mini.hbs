@@ -85,7 +85,7 @@
       </button>
       {{#if creatures.open}}
         {{#each creatures.groups}}
-          {{#if ../creatures.labelled}}<div class="sounder-mini-creature-name" data-sounder-overflow>{{creature}}</div>{{/if}}
+          {{#if ../creatures.labelled}}<div class="sounder-mini-creature-name {{#if hidden}}concealed{{/if}}" data-sounder-overflow>{{#if hidden}}<i class="fa-solid fa-eye-slash" data-tooltip="SOUNDER.Mini.HiddenCreature"></i> {{/if}}{{creature}}</div>{{/if}}
           {{#unless sounds.length}}
             <button type="button" class="sounder-mini-idle sounder-mini-link" data-action="creatureSounds" data-tooltip="SOUNDER.Creatures.Open"><i class="fa-solid fa-paw"></i> {{localize "SOUNDER.Mini.NoCreatureSounds"}}</button>
           {{/unless}}

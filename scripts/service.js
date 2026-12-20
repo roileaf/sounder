@@ -540,19 +540,21 @@ export const creatureKin = () => mergeKin(getSetting(SETTINGS.creatureKin));
  * The creatures on a scene that players can see, as names and whatever their system calls their
  * type or traits. Hidden tokens stay out, so a sound never gives an ambush away.
  */
-export function sceneCreatures(scene) {
-  const out = [];
-  const seen = new Set();
+export function sceneCreatures(scene, { hidden = false } = {}) {
+  const byName = new Map();
   for (const token of scene?.tokens ?? []) {
     const actor = token.actor;
-    if (token.hidden || !actor || actor.hasPlayerOwner) continue;
+    if (!actor || actor.hasPlayerOwner) continue;
+    if (token.hidden && !hidden) continue;
     if (['loot', 'vehicle', 'party', 'army', 'hazard', 'group'].includes(actor.type)) continue;
     const name = actor.name ?? token.name ?? '';
-    if (seen.has(name)) continue;
-    seen.add(name);
-    out.push({ name, traits: systemTraits(actor.system ?? {}) });
+    const had = byName.get(name);
+    // Hidden only while every token of that creature is.
+    if (had) had.hidden &&= token.hidden;
+    else byName.set(name, { name, traits: systemTraits(actor.system ?? {}), hidden: !!token.hidden });
   }
-  return out;
+  // Creatures the players can see first.
+  return [...byName.values()].sort((a, b) => Number(a.hidden) - Number(b.hidden));
 }
 
 /** Spot effects for the creatures on the scene, not already among `scape`'s. */
@@ -580,7 +582,8 @@ export function creatureSoundsNow({ perCreature = 3, limit = 8 } = {}) {
     .filter((t) => t.parent === scene && t.actor && !t.actor.hasPlayerOwner);
   const creatures = picked.length
     ? [...new Map(picked.map((t) => [t.actor.name, { name: t.actor.name, traits: systemTraits(t.actor.system ?? {}) }])).values()]
-    : sceneCreatures(scene);
+    : // The GM's own list: hidden creatures too (the soundscapes that play for everyone leave them out).
+      sceneCreatures(scene, { hidden: true });
   const fight = !!game.combats.find((c) => c.started && c.scene?.id === scene?.id);
   const kin = creatureKin();
   const sounds = [];
@@ -606,6 +609,7 @@ export function creatureSoundsNow({ perCreature = 3, limit = 8 } = {}) {
     focus: picked.length ? [...new Set(picked.map((t) => t.actor.name))].join(', ') : null,
     count: creatures.length,
     creatures: creatures.map((c) => c.name),
+    hidden: creatures.filter((c) => c.hidden).map((c) => c.name),
     sounds: sounds.slice(0, picked.length ? limit + 4 : limit),
   };
 }
