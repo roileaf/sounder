@@ -142,11 +142,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       moodPartPause: (_event, target) => syr.toggleMoodPart(target.dataset.mood, target.dataset.sid).then(() => SounderApp.refresh(['deck'])),
       saveLive: SounderApp.#onSaveLive,
       applySuggestion: SounderApp.#onApplySuggestion,
-      nextSuggestion: () => {
-        cycleSuggestion();
-        SounderApp.refresh(['director']);
-        SounderMini.refresh();
-      },
+      nextSuggestion: SounderApp.#onNextSuggestion,
+      previewSuggestion: SounderApp.#onPreviewSuggestion,
       altMusic: SounderApp.#onAltMusic,
       directorMode: SounderApp.#onDirectorMode,
       newScape: SounderApp.#onNewScape,
@@ -594,6 +591,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
         ambienceUuids: pick.ambience.map((r) => r.item.uuid).join(','),
         names: [pick.music?.item.name, ...pick.ambience.map((r) => r.item.name)].filter(Boolean).join(' + '),
         canCycle: pick.variants > 1 && getSetting(SETTINGS.suggestionCycle),
+        canPreview: getSetting(SETTINGS.suggestionPreview) && picks.some((r) => r.item.source !== 'mgs'),
+        previewing: SounderApp.#previewingMix(picks.map((r) => r.item)),
       };
     }
     return finish();
@@ -1221,8 +1220,56 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     );
   }
 
-  static #onApplySuggestion(_event, target) {
+  /** The suggestion's sounds (music first) as library items. */
+  static #suggestionItems({ music: musicUuid, ambience } = {}) {
+    return [musicUuid, ...(ambience ? ambience.split(',') : [])].filter(Boolean).map(getItem).filter(Boolean);
+  }
+
+  /** Is any sound of this suggestion being previewed? */
+  static #previewingMix(items) {
+    return items.some((i) => (i.source === 'syrinscape' ? syr.isPreviewingSyrinscape(i.sid) : runner.isPreviewing(i.uuid)));
+  }
+
+  /** Hear the suggestion's music and ambience together, only here, before playing it for the table. */
+  static async #previewMix(items) {
+    await SounderApp.#stopAllPreviews();
+    const playable = items.filter((i) => i.source !== 'mgs');
+    if (!playable.length) return items.length ? mgsNoPreview() : null;
+    // Syrinscape previews one element at a time: the first one joins the local files.
+    const syrItem = playable.find((i) => i.source === 'syrinscape');
+    const redraw = () => SounderApp.refresh(['director']);
+    await Promise.all([
+      ...playable
+        .filter((i) => i.source !== 'syrinscape')
+        .map((i) => runner.togglePreview(i.uuid, i.path, { volume: i.volume || 0.8, loop: i.kind === 'ambience' })),
+      syrItem ? syr.toggleSyrinscapePreview(syrItem, { onEnd: redraw }) : null,
+    ]);
+  }
+
+  static async #onPreviewSuggestion(_event, target) {
+    const items = SounderApp.#suggestionItems(target.dataset);
+    if (SounderApp.#previewingMix(items)) await SounderApp.#stopAllPreviews();
+    else await SounderApp.#previewMix(items);
+    SounderApp.refresh(['director']);
+  }
+
+  /** Step to the next suggestion; a preview going on moves to the new one. */
+  static async #onNextSuggestion(_event, target) {
+    const current = target.closest('.sounder-suggest')?.querySelector('[data-action="previewSuggestion"]');
+    const wasPreviewing = !!current && SounderApp.#previewingMix(SounderApp.#suggestionItems(current.dataset));
+    cycleSuggestion();
+    if (wasPreviewing) {
+      const pick = currentSuggestion({ cycled: true });
+      await SounderApp.#previewMix([pick.music, ...pick.ambience].filter(Boolean).map((r) => r.item));
+    }
+    SounderApp.refresh(['director']);
+    SounderMini.refresh();
+  }
+
+  static async #onApplySuggestion(_event, target) {
     const { music: musicUuid, ambience } = target.dataset;
+    // The table hears it now: the private preview stops.
+    if (SounderApp.#previewingMix(SounderApp.#suggestionItems(target.dataset))) await SounderApp.#stopAllPreviews();
     return service.applySuggestion({ musicUuid: musicUuid || null, ambienceUuids: ambience ? ambience.split(',') : [] });
   }
 

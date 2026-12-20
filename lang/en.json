@@ -98,6 +98,8 @@
       "PlayedBefore": "you played it here before",
       "PlayBoth": "Play music + ambience",
       "Another": "Another suggestion",
+      "Preview": "Listen first (only you hear it)",
+      "StopPreview": "Stop listening",
       "PlayMusic": "Play this music",
       "PlayAmbience": "Set this ambience",
       "ApplyHint": "Replaces the current ambience; music changes only if a track is suggested",
@@ -316,6 +318,10 @@
       "directorContinues": {
         "Name": "The director keeps the music going",
         "Hint": "When music the director picked ends, the director plays the next best fit for the scene (not one heard lately) instead of the next track in its playlist. Music you start yourself follows its playlist."
+      },
+      "suggestionPreview": {
+        "Name": "Preview suggestions",
+        "Hint": "A headphones button beside the director's Play: hear its music and ambience together, only on your computer, before playing them for the table. The shuffle moves the preview to the next suggestion."
       },
       "suggestionCycle": {
         "Name": "Another suggestion button",

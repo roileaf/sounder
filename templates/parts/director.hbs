@@ -75,6 +75,7 @@
           <button type="button" class="sounder-go" data-action="applySuggestion" data-music="{{music.uuid}}" data-ambience="{{ambienceUuids}}" data-tooltip="SOUNDER.Director.ApplyHint">
             <i class="fa-solid fa-play"></i> {{verb}}
           </button>
+          {{#if canPreview}}<button type="button" class="icon sounder-listen {{#if previewing}}on{{/if}}" data-action="previewSuggestion" data-music="{{music.uuid}}" data-ambience="{{ambienceUuids}}" aria-pressed="{{#if previewing}}true{{else}}false{{/if}}" data-tooltip="SOUNDER.Director.{{#if previewing}}StopPreview{{else}}Preview{{/if}}" aria-label="{{localize 'SOUNDER.Director.Preview'}}"><i class="fa-solid {{#if previewing}}fa-stop{{else}}fa-headphones{{/if}}"></i></button>{{/if}}
           {{#if canCycle}}<button type="button" class="icon sounder-cycle" data-action="nextSuggestion" data-tooltip="SOUNDER.Director.Another" aria-label="{{localize 'SOUNDER.Director.Another'}}"><i class="fa-solid fa-shuffle"></i></button>{{/if}}
         </div>
       </div>

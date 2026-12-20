@@ -51,6 +51,7 @@ export const SETTINGS = Object.freeze({
   libraryColumns: 'libraryColumns',
   loopButton: 'loopButton',
   suggestionCycle: 'suggestionCycle',
+  suggestionPreview: 'suggestionPreview',
   directorContinues: 'directorContinues',
   compendiumPlaylists: 'compendiumPlaylists',
   mgsSounds: 'mgsSounds',
@@ -330,6 +331,15 @@ export function registerSettings() {
     config: true,
     type: Boolean,
     default: true,
+  });
+  reg(SETTINGS.suggestionPreview, {
+    name: name('suggestionPreview'),
+    hint: hint('suggestionPreview'),
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => foundry.applications.instances.get('sounder-app')?.render({ parts: ['director'] }),
   });
   reg(SETTINGS.suggestionCycle, {
     name: name('suggestionCycle'),

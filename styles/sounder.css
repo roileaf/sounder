@@ -2482,3 +2482,10 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 .sounder .sounder-loop:not(.on):hover {
   color: var(--sd-text);
 }
+
+/* Listening to a suggestion before playing it. */
+.sounder .sounder-listen.on {
+  color: var(--sd-teal);
+  background: var(--sd-teal-soft);
+  box-shadow: inset 0 0 0 1px var(--sd-teal);
+}

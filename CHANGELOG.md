@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preview a suggestion: a headphones button beside the director's Play plays its music and ambience together, only for you, before the table hears them. The shuffle moves the preview to the next suggestion; Play stops it. Setting: "Preview suggestions".
 - Another suggestion: a shuffle button beside the director's Play (and in the mini player) steps to its next suggestion for the scene, another track and ambience, and wraps back to the best. Autopilot still plays the best. Setting: "Another suggestion button".
 - Loop button beside skip in the music card and the mini player: the playing track plays again from the start instead of moving on (Foundry's own repeat), and the director leaves it alone. Setting: "Loop button".
 
