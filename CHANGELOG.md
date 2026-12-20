@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.8
 
 - The director keeps the music going: when music it picked ends, it plays the next best fit for the scene, skipping what was heard lately, instead of the next track in that playlist. Music you start yourself still follows its playlist. Setting: "The director keeps the music going".
 
