@@ -211,8 +211,38 @@ export function topTags(items, limit = 14) {
 }
 
 /** Free-text + tag + kind filter for the library list. */
-/** Where a sound comes from: the world's playlists or Syrinscape. */
-export const itemSource = (item) => (item.source === 'syrinscape' ? 'syrinscape' : 'playlist');
+/**
+ * Where a sound comes from: the world's playlists, a module (its compendiums or its folder), a
+ * sound folder, or a service (Syrinscape, MGS, dScryb).
+ */
+export function itemSource(item) {
+  switch (item?.source) {
+    case 'syrinscape':
+    case 'mgs':
+    case 'dscryb':
+      return item.source;
+    case 'compendium':
+    case 'folder':
+      return item.origin ? `from:${item.origin}` : item.source;
+    default:
+      return 'playlist';
+  }
+}
+
+const SOURCE_ORDER = ['playlist', 'syrinscape', 'mgs', 'dscryb'];
+
+/** The sources the items come from, with how many each: own playlists and services first, then A–Z. */
+export function sourceOptions(items) {
+  const counts = new Map();
+  for (const item of items) {
+    const id = itemSource(item);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  const rank = (id) => (SOURCE_ORDER.includes(id) ? SOURCE_ORDER.indexOf(id) : SOURCE_ORDER.length);
+  return [...counts]
+    .map(([id, count]) => ({ id, count, label: id.startsWith('from:') ? id.slice(5) : null }))
+    .sort((a, b) => rank(a.id) - rank(b.id) || collator.compare(a.label ?? a.id, b.label ?? b.id));
+}
 
 export function filterItems(items, { query = '', kind = null, kinds = null, tags = [], source = null } = {}) {
   const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);

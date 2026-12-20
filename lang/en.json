@@ -403,6 +403,10 @@
       "all": "All sources",
       "playlist": "My playlists",
       "syrinscape": "Syrinscape",
+      "mgs": "Michael Ghelfi Studios",
+      "dscryb": "dScryb",
+      "compendium": "Compendiums",
+      "folder": "Sound folders",
       "hint": "Where sounds come from"
     },
     "NothingPlaying": "Silence. Play the suggestion below or pick something from the library.",

@@ -2,7 +2,7 @@ import { currentSuggestion, directorCombatPicks, recentCombatPicks } from '../au
 import { combatPlaylistChoices } from '../combat-plan.js';
 import { MODULE_ID } from '../constants.js';
 import { formatTime } from '../crossfade.js';
-import { compareRanked, explainMatch, filterItems, hasStrongContext, nextPick, scoreItem, topTags } from '../director.js';
+import { compareRanked, explainMatch, filterItems, hasStrongContext, nextPick, scoreItem, sourceOptions, topTags } from '../director.js';
 import { currentContext, getItem, getLibrary, libraryVersion } from '../library.js';
 import * as music from '../music.js';
 import { runner } from '../runner.js';
@@ -184,6 +184,24 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #bodyKey(tab = this.tab) {
     return [tab, this.#bodyEpoch, this.query, this.kind, this.source, [...this.tags].sort().join(), this.showAllTags].join('|');
+  }
+
+  #sourceCache = new Map();
+
+  /** Every source the shown kind of sound comes from, for the sources menu (none when there's only one). */
+  #sourceOptions(effects) {
+    if (this.kind === 'mood') return null;
+    const key = `${libraryVersion()}|${effects}|${effects ? '' : this.kind}`;
+    let options = this.#sourceCache.get(key);
+    if (!options) {
+      const pool = filterItems(getLibrary(), { kind: effects ? null : this.kind, kinds: effects ? EFFECT_KINDS : null });
+      options = SounderApp.#remember(this.#sourceCache, key, sourceOptions(pool));
+    }
+    if (options.length < 2 && !this.source) return null;
+    const label = (o) => o.label ?? game.i18n.localize(`SOUNDER.Source.${o.id}`);
+    const rows = options.map((o) => ({ id: o.id, label: `${label(o)} (${o.count})`, active: this.source === o.id }));
+    if (this.source && !options.some((o) => o.id === this.source)) rows.push({ id: this.source, label: this.source.replace(/^from:/, ''), active: true });
+    return [{ id: '', label: game.i18n.localize('SOUNDER.Source.all'), active: !this.source }, ...rows];
   }
 
   static #remember(cache, key, value, size = 8) {
@@ -562,13 +580,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       tabs: ['library', 'scapes', 'effects'].map((t) => ({ id: t, label: game.i18n.localize(`SOUNDER.Tabs.${t}`), active: this.tab === t })),
       showFilters: this.tab === 'library' || effects,
       kinds: effects ? null : kinds,
-      sources: syr.syrinscapeItems().length && this.kind !== 'mood'
-        ? [null, 'playlist', 'syrinscape'].map((src) => ({
-            id: src ?? '',
-            label: game.i18n.localize(`SOUNDER.Source.${src ?? 'all'}`),
-            active: this.source === src,
-          }))
-        : null,
+      sources: this.#sourceOptions(effects),
       chips,
       moreTags: !this.showAllTags && ordered.length > shown.length ? ordered.length - shown.length : 0,
       lessTags: this.showAllTags && ordered.length > TAG_CHIPS,

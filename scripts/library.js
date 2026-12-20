@@ -113,6 +113,7 @@ export function getLibrary() {
       repeat: row.repeat,
       volume: row.volume,
       source: 'compendium',
+      origin: row.source || row.packTitle,
       packTitle: row.packTitle,
       search: `${row.name} ${row.playlistName} ${row.packTitle} ${row.source} ${tags.join(' ')} ${kind}`.toLowerCase(),
     });

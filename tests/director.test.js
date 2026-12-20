@@ -252,3 +252,24 @@ test('after a director track, the next best fit plays: not the same file, not Sy
   assert.equal(continuePick(ranked, { uuid: 'a', path: 'a.ogg' }, ['b', 'c']).item.uuid, 'b', 'all heard lately: still the best fit');
   assert.equal(continuePick([r('a', 'a.ogg')], { uuid: 'a', path: 'a.ogg' }), null);
 });
+
+test('sources: own playlists, services, then each module A-Z', async () => {
+  const { itemSource, sourceOptions, filterItems } = await import('../scripts/director.js');
+  const items = [
+    { name: 'a', kind: 'music', tags: [], search: 'a' },
+    { name: 'b', kind: 'music', tags: [], search: 'b', source: 'compendium', origin: 'Tavern Music' },
+    { name: 'c', kind: 'music', tags: [], search: 'c', source: 'folder', origin: 'Baileywiki Maps Towns' },
+    { name: 'd', kind: 'music', tags: [], search: 'd', source: 'compendium', origin: 'Tavern Music' },
+    { name: 'e', kind: 'music', tags: [], search: 'e', source: 'syrinscape' },
+    { name: 'f', kind: 'sfx', tags: [], search: 'f', source: 'mgs' },
+    { name: 'g', kind: 'sfx', tags: [], search: 'g', source: 'folder' },
+  ];
+  assert.equal(itemSource(items[1]), 'from:Tavern Music');
+  assert.equal(itemSource(items[6]), 'folder');
+  assert.deepEqual(
+    sourceOptions(items).map((o) => [o.id, o.count]),
+    [['playlist', 1], ['syrinscape', 1], ['mgs', 1], ['from:Baileywiki Maps Towns', 1], ['folder', 1], ['from:Tavern Music', 2]],
+  );
+  assert.deepEqual(filterItems(items, { source: 'from:Tavern Music' }).map((i) => i.name), ['b', 'd']);
+  assert.deepEqual(filterItems(items, { source: 'playlist' }).map((i) => i.name), ['a']);
+});

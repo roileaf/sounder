@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The sources menu lists every source in the library, with counts: your playlists, Syrinscape, MGS, dScryb, and each module by name (from its compendiums or its folder) or sound folder. It shows whenever there's more than one.
+
 ## 0.1.10
 
 - Music modules you installed but didn't enable in this world still join the library: Foundry hides their playlist compendiums, so Sounder lists the files in their folders (music unless the folder says effects). Tabletop RPG Music packs get their titles and tags this way too. Setting: "Music modules that are off".

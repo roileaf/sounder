@@ -176,6 +176,7 @@ export function folderItems(files, { folderOf = () => null, config = {} } = {}) 
       repeat,
       volume: own?.volume ?? 0.8,
       source: 'folder',
+      origin: folder?.source ?? null,
       search: `${name} ${file} ${playlistName} ${dirs.join(' ')} ${tags.join(' ')} ${kind}`.toLowerCase(),
     };
   });
