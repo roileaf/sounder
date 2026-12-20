@@ -1,5 +1,6 @@
 import { ANALYSIS_VERSION, FEATURES, analyzeSamples, audioTags, combinePieces, detectScale, features, levelGain, similarity, soundsLikeMusic } from './audio-features.js';
 import { MODULE_ID } from './constants.js';
+import { KEY_BYTES, contentKey } from './content-key.js';
 import { getLibrary, invalidateLibrary } from './library.js';
 import { isActiveGM } from './music.js';
 import { SETTINGS, getSetting } from './settings.js';
@@ -389,6 +390,49 @@ async function sizeOf(path) {
   }
 }
 
+/** Shipped results by content key ("size:hash"), for files copied or renamed out of a pack. */
+let byKey = null;
+async function shippedByKey() {
+  byKey ??= knownTracks().then((tracks) => {
+    const map = new Map();
+    for (const [size, row, hash] of Object.values(tracks)) if (hash && isCurrent(row)) map.set(`${size}:${hash}`, row);
+    return map;
+  });
+  return byKey;
+}
+
+/** A file's first KEY_BYTES and its full size, from one small ranged request. */
+async function headOf(path) {
+  try {
+    const response = await fetch(path, { headers: { Range: `bytes=0-${KEY_BYTES - 1}` } });
+    if (!response.ok || !response.body) return null;
+    // "bytes 0-65535/2484024" on a ranged answer; a server that ignores ranges sends the whole file.
+    const size = Number(response.headers.get('content-range')?.split('/')[1] ?? (response.status === 200 ? response.headers.get('content-length') : NaN));
+    const head = new Uint8Array(KEY_BYTES);
+    let got = 0;
+    const reader = response.body.getReader();
+    while (got < KEY_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const take = Math.min(value.length, KEY_BYTES - got);
+      head.set(value.subarray(0, take), got);
+      got += take;
+    }
+    reader.cancel().catch(() => {});
+    return size > 0 ? { head: head.subarray(0, got), size } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The shipped result for a copy of a known file under another name: same size and same first 64 KB. */
+async function shippedByContent(path) {
+  const known = await shippedByKey();
+  if (!known.size) return null;
+  const file = await headOf(path);
+  return file ? (known.get(contentKey(file.head, file.size)) ?? null) : null;
+}
+
 /** The shipped result for this file, when it is the same file (same path and size) and current. */
 export async function shippedResult(path, { tracks, size } = {}) {
   const entry = (tracks ?? (await knownTracks()))[path];
@@ -433,7 +477,8 @@ export async function analyzeLibrary({ force = false, manual = false } = {}) {
     for (const path of queue) {
       if (stopRequested || (!getSetting(SETTINGS.audioAnalysis) && !force && !manual)) break;
       // A file Sounder ships results for needs no listening: a size check is enough.
-      const shipped = await shippedResult(path);
+      // Then by content, for a copy under another name; only a truly unknown file is listened to.
+      const shipped = (await shippedResult(path)) ?? (await shippedByContent(path));
       if (shipped) data.tracks[path] = shipped;
       else
         try {
