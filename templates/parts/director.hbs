@@ -18,6 +18,7 @@
       {{#unless director.linked.active}}<button type="button" class="sounder-go small" data-action="toggleScape" data-scape-id="{{director.linked.id}}"><i class="fa-solid fa-play"></i> {{localize "SOUNDER.Play"}}</button>{{/unless}}
     {{else if director.suggestion}}
       <button type="button" class="sounder-go small" data-action="applySuggestion" data-music="{{director.suggestion.music.uuid}}" data-ambience="{{director.suggestion.ambienceUuids}}" data-tooltip="SOUNDER.Director.ApplyHint">{{director.suggestion.verb}}</button>
+      {{#if director.suggestion.canCycle}}<button type="button" class="icon small sounder-cycle" data-action="nextSuggestion" data-tooltip="SOUNDER.Director.Another" aria-label="{{localize 'SOUNDER.Director.Another'}}"><i class="fa-solid fa-shuffle"></i></button>{{/if}}
     {{/if}}
     {{#if director.build}}<button type="button" class="icon small sounder-build" data-action="buildScape" data-tooltip="{{director.build.tip}}" aria-label="{{director.build.label}}"><i class="fa-solid {{director.build.icon}}"></i></button>{{/if}}
     {{#if director.creatureLink}}<button type="button" class="icon small" data-action="creatureSounds" data-tooltip="SOUNDER.Creatures.Open" aria-label="{{localize 'SOUNDER.Creatures.Open'}}"><i class="fa-solid fa-paw"></i></button>{{/if}}
@@ -74,6 +75,7 @@
           <button type="button" class="sounder-go" data-action="applySuggestion" data-music="{{music.uuid}}" data-ambience="{{ambienceUuids}}" data-tooltip="SOUNDER.Director.ApplyHint">
             <i class="fa-solid fa-play"></i> {{verb}}
           </button>
+          {{#if canCycle}}<button type="button" class="icon sounder-cycle" data-action="nextSuggestion" data-tooltip="SOUNDER.Director.Another" aria-label="{{localize 'SOUNDER.Director.Another'}}"><i class="fa-solid fa-shuffle"></i></button>{{/if}}
         </div>
       </div>
       {{#if autopilot}}

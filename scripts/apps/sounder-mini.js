@@ -1,4 +1,4 @@
-import { currentSuggestion } from '../automation.js';
+import { currentSuggestion, cycleSuggestion, suggestionStep } from '../automation.js';
 import { MODULE_ID } from '../constants.js';
 import { explainMatch } from '../director.js';
 import { currentContext, getItem, isLongSound, libraryVersion } from '../library.js';
@@ -76,6 +76,11 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       pause: SounderMini.#onPause,
       next: SounderMini.#onNext,
       loop: SounderMini.#onLoop,
+      nextSuggestion: () => {
+        cycleSuggestion();
+        SounderMini.refresh();
+        SounderApp.refresh(['director']);
+      },
       stopMusic: () => service.stopMusic(),
       syrStop: (_event, target) => syr.stopLive(target.dataset.sid),
       stopAmbience: async () => {
@@ -285,11 +290,11 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
   #suggestion(state) {
     if (getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.off) return null;
     const scene = game.scenes.active ?? canvas?.scene;
-    const key = `${libraryVersion()}|${scene?.id}|${state.id}|${state.extra.length}|${service.playingMusicUuids().join()}`;
+    const key = `${libraryVersion()}|${scene?.id}|${state.id}|${state.extra.length}|${service.playingMusicUuids().join()}|${suggestionStep()}`;
     if (this.#suggestionCache?.key === key) return this.#suggestionCache.value;
     let value = null;
     if (!scene?.getFlag(MODULE_ID, 'soundscape')) {
-      const pick = currentSuggestion();
+      const pick = currentSuggestion({ cycled: true });
       const context = currentContext();
       const picks = [pick.music, ...pick.ambience].filter(Boolean);
       const strong = picks.some((r) => explainMatch(r.item, context).strong);
@@ -300,6 +305,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
           names: picks.map((r) => r.item.name).join(' + '),
           music: pick.music?.item.uuid ?? '',
           ambience: pick.ambience.map((r) => r.item.uuid).join(','),
+          canCycle: pick.variants > 1 && getSetting(SETTINGS.suggestionCycle),
         };
       }
     }

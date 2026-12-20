@@ -151,9 +151,9 @@ export function continuePick(ranked, current, recent = []) {
  * One music track plus up to `maxAmbience` ambience layers that complement each other:
  * a second layer only joins if it brings a tag the first lacks (rain on top of forest).
  */
-export function suggestMix(items, context, { history = {}, maxAmbience = 2 } = {}) {
+export function suggestMix(items, context, { history = {}, maxAmbience = 2, variant = 0 } = {}) {
   // A weak hint like "it's daytime" alone isn't enough to suggest anything.
-  const music = rank(items, context, { kind: 'music', history, limit: 5, minScore: 1 });
+  const music = rank(items, context, { kind: 'music', history, limit: 8, minScore: 1 });
   // Ambience has to fit the place or weather: "it's night" alone would offer a city ship deck
   // for an underground tunnel.
   const telling = [...context.tags.keys()].filter((t) => t !== 'night' && t !== 'day' && t !== 'combat');
@@ -161,9 +161,15 @@ export function suggestMix(items, context, { history = {}, maxAmbience = 2 } = {
   const ambience = rank(items, context, { kind: 'ambience', history, limit: 30, minScore: 1 }).filter(
     (r) => !r.item.hasMusic && r.item.tags.some((t) => telling.includes(t)),
   );
+  // Another suggestion (variant 1, 2, …) starts from the next music track and the next first
+  // ambience layer, so the GM can step through several good mixes.
+  const n = Math.max(0, Math.floor(Number(variant) || 0));
+  const firsts = Math.min(ambience.length, 5);
+  const start = firsts ? n % firsts : 0;
+  const order = [...ambience.slice(start), ...ambience.slice(0, start)];
   const chosen = [];
   const covered = new Set();
-  for (const candidate of ambience) {
+  for (const candidate of order) {
     if (chosen.length >= maxAmbience) break;
     if (!chosen.length) {
       chosen.push(candidate);
@@ -176,7 +182,14 @@ export function suggestMix(items, context, { history = {}, maxAmbience = 2 } = {
       candidate.item.tags.forEach((t) => covered.add(t));
     }
   }
-  return { music: music[0] ?? null, musicAlternatives: music.slice(1), ambience: chosen };
+  const mi = music.length ? n % music.length : 0;
+  return {
+    music: music[mi] ?? null,
+    musicAlternatives: music.filter((_, i) => i !== mi),
+    ambience: chosen,
+    // How many different mixes there are to step through.
+    variants: Math.max(1, music.length, firsts),
+  };
 }
 
 const PLACES = new Set(TAG_GROUPS.place);

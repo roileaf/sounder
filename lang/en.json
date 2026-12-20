@@ -97,6 +97,7 @@
       "FromScenePlaylist": "from this scene’s playlist",
       "PlayedBefore": "you played it here before",
       "PlayBoth": "Play music + ambience",
+      "Another": "Another suggestion",
       "PlayMusic": "Play this music",
       "PlayAmbience": "Set this ambience",
       "ApplyHint": "Replaces the current ambience; music changes only if a track is suggested",
@@ -315,6 +316,10 @@
       "directorContinues": {
         "Name": "The director keeps the music going",
         "Hint": "When music the director picked ends, the director plays the next best fit for the scene (not one heard lately) instead of the next track in its playlist. Music you start yourself follows its playlist."
+      },
+      "suggestionCycle": {
+        "Name": "Another suggestion button",
+        "Hint": "A shuffle button beside the director's Play steps to its next suggestion for the scene (another track and ambience), so you can look through several before playing one. Autopilot still plays the best."
       },
       "loopButton": {
         "Name": "Loop button",

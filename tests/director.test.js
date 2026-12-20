@@ -302,3 +302,14 @@ test('chants are temple music, gardens are calm', async () => {
   assert.ok(tagTrack({ own: ['Nihon Buddhist Chant 01'] }).has('temple'));
   assert.ok(tagTrack({ own: ['Nihon Kyoto Garden 01'] }).has('calm'));
 });
+
+test('suggestMix steps through other mixes, then wraps around', () => {
+  const ctx = contextTags({ sceneName: 'Forest', weather: 'rain', darkness: 0 });
+  const first = suggestMix(lib, ctx);
+  const second = suggestMix(lib, ctx, { variant: 1 });
+  assert.ok(first.variants > 1);
+  const pickOf = (m) => [m.music?.item.uuid, ...m.ambience.map((a) => a.item.uuid)].join();
+  assert.notEqual(pickOf(second), pickOf(first), 'the next suggestion differs');
+  assert.equal(pickOf(suggestMix(lib, ctx, { variant: first.variants * 60 })), pickOf(first), 'wraps back to the best');
+  assert.ok(!second.musicAlternatives.some((a) => a.item.uuid === second.music?.item.uuid), 'alternatives never repeat the pick');
+});

@@ -1,4 +1,4 @@
-import { currentSuggestion, directorCombatPicks, recentCombatPicks } from '../automation.js';
+import { currentSuggestion, cycleSuggestion, directorCombatPicks, recentCombatPicks } from '../automation.js';
 import { combatPlaylistChoices } from '../combat-plan.js';
 import { MODULE_ID } from '../constants.js';
 import { formatTime } from '../crossfade.js';
@@ -142,6 +142,11 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       moodPartPause: (_event, target) => syr.toggleMoodPart(target.dataset.mood, target.dataset.sid).then(() => SounderApp.refresh(['deck'])),
       saveLive: SounderApp.#onSaveLive,
       applySuggestion: SounderApp.#onApplySuggestion,
+      nextSuggestion: () => {
+        cycleSuggestion();
+        SounderApp.refresh(['director']);
+        SounderMini.refresh();
+      },
       altMusic: SounderApp.#onAltMusic,
       directorMode: SounderApp.#onDirectorMode,
       newScape: SounderApp.#onNewScape,
@@ -565,7 +570,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       return ctx;
     };
     if (mode === DIRECTOR_MODES.off || linked) return finish();
-    const pick = currentSuggestion();
+    const pick = currentSuggestion({ cycled: true });
     if (pick.music || pick.ambience.length) {
       const explain = (r) => explainMatch(r.item, director, history[r.item.uuid] ?? 0);
       const picks = [pick.music, ...pick.ambience].filter(Boolean);
@@ -588,6 +593,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
         ambience: pick.ambience.map((r) => ({ uuid: r.item.uuid, name: r.item.name })),
         ambienceUuids: pick.ambience.map((r) => r.item.uuid).join(','),
         names: [pick.music?.item.name, ...pick.ambience.map((r) => r.item.name)].filter(Boolean).join(' + '),
+        canCycle: pick.variants > 1 && getSetting(SETTINGS.suggestionCycle),
       };
     }
     return finish();

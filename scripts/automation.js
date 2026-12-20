@@ -56,11 +56,31 @@ function onDirectedEnding(track) {
   return true;
 }
 
-/** The director's pick for the current situation. */
-export function currentSuggestion() {
+/** Which of the director's suggestions the GM stepped to on this scene (0 = its best). */
+let variant = 0;
+let variantScene = null;
+
+/** Step to the director's next suggestion for this scene. */
+export function cycleSuggestion() {
+  variant += 1;
+}
+
+/** How many times the GM stepped on this scene (for caches). */
+export const suggestionStep = () => variant;
+
+/**
+ * The director's pick for the current situation. `cycled` follows the GM's steps through its
+ * suggestions (the panels do); autopilot always takes the best.
+ */
+export function currentSuggestion({ cycled = false } = {}) {
   const context = currentContext();
+  const sceneId = context.scene?.id ?? null;
+  if (sceneId !== variantScene) {
+    variantScene = sceneId;
+    variant = 0;
+  }
   const history = context.scene ? service.sceneHistory(context.scene.id) : {};
-  return { context, ...suggestMix(directorPool(), context, { history }) };
+  return { context, ...suggestMix(directorPool(), context, { history, variant: cycled ? variant : 0 }) };
 }
 
 /** Fight music: tagged combat or boss (by its own name, a label folder, or the GM's hand). */

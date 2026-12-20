@@ -81,6 +81,7 @@
       <i class="fa-solid fa-wand-magic-sparkles sounder-mini-icon"></i>
       <span class="sounder-mini-title"><small>{{localize "SOUNDER.Director.Suggested"}}</small> <strong data-sounder-overflow>{{suggestion.names}}</strong></span>
       <button type="button" class="sounder-go small" data-action="applySuggestion" data-music="{{suggestion.music}}" data-ambience="{{suggestion.ambience}}">{{localize "SOUNDER.Mini.Play"}}</button>
+      {{#if suggestion.canCycle}}<button type="button" class="icon small sounder-cycle" data-action="nextSuggestion" data-tooltip="SOUNDER.Director.Another" aria-label="{{localize 'SOUNDER.Director.Another'}}"><i class="fa-solid fa-shuffle"></i></button>{{/if}}
       {{#if build}}<button type="button" class="icon small sounder-build" data-action="buildScape" data-tooltip="{{build.tip}}" aria-label="{{build.label}}"><i class="fa-solid {{build.icon}}"></i></button>{{/if}}
     </div>
   {{else if build}}
