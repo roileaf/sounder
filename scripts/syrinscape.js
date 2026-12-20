@@ -2,11 +2,13 @@ import { MODULE_ID } from './constants.js';
 import {
   catalogItems,
   compactCatalog,
+  moodElementSids,
   normalizeSyrinscapeLive,
   parseSid,
   parseSyrinscapeState,
   previewSampleUrl,
   reconcileLive,
+  scaleMood,
 } from './syrinscape-catalog.js';
 import { SETTINGS, getSetting, setSetting } from './settings.js';
 
@@ -359,6 +361,51 @@ export function setElementVolume(sid, volume) {
 }
 
 export const elementVolume = (sid) => elementVolumes.get(sid) ?? null;
+
+/** The mood slider: each element's own level at full (base), and where the slider is. */
+let moodMix = { sid: null, level: 1, base: new Map() };
+
+/** The mood slider's position (1 until it is moved, and again for each new mood). */
+export const moodVolume = (sid) => (moodMix.sid === sid ? moodMix.level : 1);
+
+/**
+ * A mood's volume: Syrinscape has none, so every element the mood plays is scaled from its
+ * own level. A quiet bird stays quieter than the rain, at any slider position.
+ */
+export function setMoodVolume(sid, level) {
+  if (!canControlSyrinscape()) return;
+  if (moodMix.sid !== sid) moodMix = { sid, level: 1, base: new Map() };
+  moodMix.level = Math.max(0, Math.min(1, Number(level) || 0));
+  debounced('mood', applyMoodVolume)();
+}
+
+async function applyMoodVolume() {
+  const mix = moodMix;
+  let state;
+  try {
+    state = parseSyrinscapeState(await request(`${API}state/`));
+  } catch (err) {
+    return console.error(err);
+  }
+  const sids = moodElementSids(state.playing, getSyrinscapeLive());
+  // Elements met for the first time play at the mood's own level for them (nothing has scaled
+  // them yet): that is their base. Read fresh; a cached level may be from before the mood.
+  await Promise.all(
+    sids
+      .filter((s) => !mix.base.has(s))
+      .map(async (s) => {
+        try {
+          const el = await request(`${API}elements/${parseSid(s).id}/`);
+          const now = Number(el?.current_volume ?? el?.initial_volume ?? 1);
+          mix.base.set(s, Math.max(0, Math.min(1, now)));
+        } catch {
+          mix.base.set(s, 1);
+        }
+      }),
+  );
+  if (mix !== moodMix) return;
+  for (const [s, v] of scaleMood(new Map(sids.map((s) => [s, mix.base.get(s)])), mix.level)) setElementVolume(s, v);
+}
 
 /** Fetch the current volume of elements the deck shows but whose level Sounder has not seen yet. */
 export async function loadElementVolumes(sids) {

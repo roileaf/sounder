@@ -91,3 +91,17 @@ test('preview picks a sample from the element playlist', async () => {
   assert.equal(previewSampleUrl({ playlist: [] }), null);
   assert.equal(previewSampleUrl(null), null);
 });
+
+test('mood elements: what plays beyond Sounder music and layers', async () => {
+  const { moodElementSids } = await import('../scripts/syrinscape-catalog.js');
+  const live = { mood: { sid: 'm:1' }, music: { sid: 'e:2' }, layers: [{ sid: 'e:3' }] };
+  assert.deepEqual(moodElementSids(new Set(['m:1', 'e:2', 'e:3', 'e:4', 'e:5']), live), ['e:4', 'e:5']);
+});
+
+test('mood volume scales each element from its own level, never flattens them', async () => {
+  const { scaleMood } = await import('../scripts/syrinscape-catalog.js');
+  const base = new Map([['e:rain', 0.8], ['e:bird', 0.2], ['e:wind', 1]]);
+  assert.deepEqual([...scaleMood(base, 0.5)], [['e:rain', 0.4], ['e:bird', 0.1], ['e:wind', 0.5]]);
+  assert.deepEqual([...scaleMood(base, 1)], [...base]);
+  assert.deepEqual([...scaleMood(base, 0)].map(([, v]) => v), [0, 0, 0]);
+});

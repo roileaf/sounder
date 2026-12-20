@@ -98,7 +98,7 @@
           {{/each}}
           {{#each deck.syrLayers}}
             <label class="sounder-mix-row syr"><span data-sounder-overflow><i class="fa-solid {{#if mood}}fa-clapperboard{{else}}fa-dragon{{/if}}"></i> {{name}}</span>
-              {{#if mood}}<small>{{localize "SOUNDER.Syrinscape.Mood"}}</small>{{else}}<input type="range" min="0" max="1" step="0.05" value="{{level}}" data-syr-element="{{sid}}">{{/if}}
+              {{#if mood}}<input type="range" min="0" max="1" step="0.05" value="{{level}}" data-syr-mood="{{sid}}" aria-label="{{localize 'SOUNDER.Syrinscape.MoodVolume'}}" data-tooltip="SOUNDER.Syrinscape.MoodVolumeHint">{{else}}<input type="range" min="0" max="1" step="0.05" value="{{level}}" data-syr-element="{{sid}}">{{/if}}
               <button type="button" class="icon small" data-action="syrStop" data-sid="{{sid}}" data-tooltip="SOUNDER.RemoveLayer"><i class="fa-solid fa-xmark"></i></button>
             </label>
           {{/each}}

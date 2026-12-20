@@ -36,7 +36,7 @@ function playlistAmbience() {
   return music.getPlayingTracks().filter((t) => {
     if (!t.playing || t.uuid === shown?.uuid) return false;
     const item = getItem(t.uuid);
-    return isPlaylistAmbience({ playlistId: t.parent.id, kind: item?.kind ?? null, channel: t.channel || t.parent.channel }, sceneId);
+    return isPlaylistAmbience({ playlistId: t.parent.id, kind: item?.kind ?? null, channel: t.channel || t.parent.channel, repeat: !!t.repeat }, sceneId);
   });
 }
 
@@ -219,7 +219,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       ...state.extra,
     ].map((l) => ({ id: l.id, name: l.name, level: state.mix[l.id] ?? l.volume }));
     const syrMix = [
-      ...(live.mood ? [{ sid: live.mood.sid, name: live.mood.name, mood: true }] : []),
+      ...(live.mood ? [{ sid: live.mood.sid, name: live.mood.name, mood: true, level: syr.moodVolume(live.mood.sid) }] : []),
       ...live.layers.map((l) => ({ sid: l.sid, name: l.name, level: syr.elementVolume(l.sid) ?? 1 })),
     ];
     return {
@@ -310,6 +310,9 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     for (const input of html.querySelectorAll('input[data-syr-element]')) {
       input.oninput = (ev) => syr.setElementVolume(ev.currentTarget.dataset.syrElement, ev.currentTarget.value);
+    }
+    for (const input of html.querySelectorAll('input[data-syr-mood]')) {
+      input.oninput = (ev) => syr.setMoodVolume(ev.currentTarget.dataset.syrMood, ev.currentTarget.value);
     }
     for (const input of html.querySelectorAll('input[data-master-level]')) {
       input.oninput = (ev) => service.setMasterLevel(ev.currentTarget.value);

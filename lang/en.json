@@ -314,7 +314,7 @@
       },
       "miniPlaylistAmbience": {
         "Name": "Playlist ambience in the mini player",
-        "Hint": "Ambience playing from a scene's own playlist (or tracks tagged ambience) shows in the mini player's Ambience block, with its volume, instead of under \"Also playing from playlists\"."
+        "Hint": "Ambience playing from a scene's own playlist (or any looping or ambience-tagged track) shows in the mini player's Ambience block, with its volume, instead of under \"Also playing from playlists\"."
       },
       "miniCreatureSounds": {
         "Name": "Creature sounds in the mini player",
@@ -366,6 +366,8 @@
       "OtherHint": "Sounds started outside Sounder (for example in the Syrinscape app). Stop everything in Syrinscape stops them too.",
       "PreviewFailed": "Could not preview this Syrinscape sound.",
       "Mood": "Mood",
+      "MoodVolume": "Mood volume",
+      "MoodVolumeHint": "Turns every sound of the mood up or down together; each keeps its own level against the others.",
       "NotConnected": "Syrinscape not connected",
       "InLibrary": "{count} Syrinscape sounds in the library",
       "OtherCount": "{count} started outside Sounder"

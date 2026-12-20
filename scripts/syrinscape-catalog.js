@@ -121,3 +121,19 @@ export function previewSampleUrl(element, random = Math.random) {
   if (!list.length) return null;
   return list[Math.floor(random() * list.length)].sample;
 }
+
+/** The elements a mood is playing: everything playing that isn't Sounder's own music or layers. */
+export function moodElementSids(playing, live) {
+  const mine = new Set([live?.music?.sid, ...(live?.layers ?? []).map((l) => l.sid)].filter(Boolean));
+  return [...playing].filter((sid) => sid.startsWith('e:') && !mine.has(sid));
+}
+
+/**
+ * Each mood element's volume at a mood level: its own level when the slider was first moved,
+ * times the slider. The mood's mix keeps its shape; nothing is flattened to one value.
+ * @param {Map<string,number>} base element sid -> its level at mood volume 1
+ */
+export function scaleMood(base, level) {
+  const l = Math.max(0, Math.min(1, Number(level) || 0));
+  return new Map([...base].map(([sid, v]) => [sid, Math.max(0, Math.min(1, v * l))]));
+}
