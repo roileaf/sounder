@@ -29,9 +29,9 @@
   "socket": true,
   "license": "LICENSE",
   "bugs": "https://github.com/roileaf/sounder/issues",
-  "url": "https://github.com/roileaf/sounder",
-  "manifest": "https://raw.githubusercontent.com/roileaf/sounder/main/module.json",
-  "download": "https://github.com/roileaf/sounder/releases/download/0.1.0/module.zip",
+  "url": "#{URL}#",
+  "manifest": "#{MANIFEST}#",
+  "download": "#{DOWNLOAD}#",
   "documentTypes": {
     "RegionBehavior": {
       "soundscape": {}

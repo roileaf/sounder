@@ -1,28 +1,89 @@
+# GitHub Actions workflow for creating a new FoundryVTT module release.
+#
+# Useful References:
+#   - https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions
+#   - https://docs.github.com/en/actions/learn-github-actions/contexts
+#   - https://docs.github.com/en/actions/learn-github-actions/environment-variables
+#
+# Troubleshooting Checklist:
+#   - Is the module's manifest file valid JSON?
+#     You can test your manifest file using https://jsonlint.com/.
+#
+#   - Does the module's manifest have all the required keys?
+#     See https://foundryvtt.com/article/module-development/#manifest for more
+#     information.
+#
+#   - Are all the proper files and directories being included in the release's
+#     module archive ("module.zip")?
+#     Check that the correct files are being passed to the `zip` command run
+#     in the "Create Module Archive" step below.
+#
+#   - Is the release tag the proper format?
+#     See the comments for the "Extract Version From Tag" step below.
+#
+#   - Is a GitHub release being published?
+#     This workflow will only run when a release is published, not when a
+#     release is updated. Furthermore, note that while a GitHub release will
+#     (by default) create a repository tag, a repository tag will not create
+#     or publish a GitHub release.
+#
+#   - Has the module's entry on FoundryVTT's module administration site
+#     (https://foundryvtt.com/admin) been updated?
+#
 name: Sounder Release Pipeline
+
+env:
+  # The URL used for the module's "Project URL" link on FoundryVTT's website.
+  project_url: 'https://github.com/${{github.repository}}'
+
+  # A URL that will always point to the latest manifest.
+  # FoundryVTT uses this URL to check whether the current module version that
+  # is installed is the latest version. This URL should NOT change,
+  # otherwise FoundryVTT won't be able to perform this check.
+  latest_manifest_url: 'https://github.com/${{github.repository}}/releases/latest/download/module.json'
+
+  # The URL to the module archive associated with the module release being
+  # processed by this workflow.
+  release_module_url: 'https://github.com/${{github.repository}}/releases/download/${{github.event.release.tag_name}}/module.zip'
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   release:
     types: [published]
-
-permissions:
-  contents: read
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish to Foundry (for example v1.2.2)'
+        required: true
+        type: string
+      dry_run:
+        description: 'Ask Foundry to validate only, without publishing'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
+  # Run tests and linting as prerequisite
   test:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
 
-      - name: Use Node.js 24
-        uses: actions/setup-node@v5
+    strategy:
+      matrix:
+        node-version: [24.x]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
         with:
-          node-version: 24.x
-          cache: npm
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
@@ -38,101 +99,140 @@ jobs:
         run: npm run check
 
       - name: Run linting
-        run: npm run lint
+        run: npm run lint --if-present
 
       - name: Run tests
         run: npm test
 
-  build-release:
-    if: github.event_name == 'release'
-    needs: test
+
+  # Build (runs on PRs and releases, but release steps only on releases)
+  build:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    needs: [test]
     permissions:
       contents: write
-    env:
-      TAG_NAME: ${{ github.event.release.tag_name }}
-      PROJECT_URL: https://github.com/${{ github.repository }}
-      # The manifest is module.json on main, so one install link always offers the newest release,
-      # pre-releases included (GitHub's releases/latest skips pre-releases).
-      MANIFEST_URL: https://raw.githubusercontent.com/${{ github.repository }}/main/module.json
-      DOWNLOAD_URL: https://github.com/${{ github.repository }}/releases/download/${{ github.event.release.tag_name }}/module.zip
+
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-      - name: Verify release version and finalize manifest
-        shell: bash
+      # Validate module.json on PRs
+      - name: Validate Module Manifest
+        if: github.event_name == 'pull_request'
         run: |
-          VERSION="${TAG_NAME#v}"
-          MANIFEST_VERSION="$(jq -r '.version' module.json)"
-          if [[ "$VERSION" != "$MANIFEST_VERSION" ]]; then
-            echo "Release tag $TAG_NAME does not match module.json version $MANIFEST_VERSION" >&2
-            exit 1
-          fi
-          # main's module.json is what Foundry reads for updates: it must point at this release's zip.
-          MAIN_MANIFEST="$(curl --fail --silent "$MANIFEST_URL")"
-          if [[ "$(jq -r '.version' <<<"$MAIN_MANIFEST")" != "$VERSION" || "$(jq -r '.download' <<<"$MAIN_MANIFEST")" != "$DOWNLOAD_URL" || "$(jq -r '.manifest' <<<"$MAIN_MANIFEST")" != "$MANIFEST_URL" ]]; then
-            echo "module.json on main must have version $VERSION, manifest $MANIFEST_URL and download $DOWNLOAD_URL" >&2
-            exit 1
-          fi
-          jq \
-            --arg url "$PROJECT_URL" \
-            --arg manifest "$MANIFEST_URL" \
-            --arg download "$DOWNLOAD_URL" \
-            '.url = $url | .manifest = $manifest | .download = $download' \
-            module.json > module.release.json
-          mv module.release.json module.json
+          echo "Validating module.json syntax..."
+          cat module.json | jq empty
+          echo "✅ Module manifest is valid JSON"
 
-      - name: Create module archive
-        run: zip --recurse-paths module.zip module.json README.md CHANGELOG.md LICENSE scripts styles lang templates
+      # Extract version embedded in the tag.
+      # This step expects the tag to be one of the following formats:
+      #   - "v<major>.<minor>.<patch>" (e.g., "v1.2.3")
+      #   - "<major>.<minor>.<patch>"  (e.g., "1.2.3")
+      #
+      # The version will be used by later steps to fill in the value for the
+      # "version" key required for a valid module manifest.
+      - name: Extract Version From Tag
+        id: get_version
+        if: github.event_name == 'release'
+        uses: battila7/get-version-action@v2
 
-      - name: Attach installable release files
+      # Modify "module.json" with values specific to the release.
+      # Since the values for the "version" and "url" keys aren't known ahead of
+      # time, the manifest file in the repository is updated with these values.
+      #
+      # While this does modify the manifest file in-place, the changes are not
+      # commited to the repository, and only exist in the action's filesystem.
+      - name: Modify Module Manifest With Release-Specific Values
+        id: sub_manifest_link_version
+        if: github.event_name == 'release'
+        uses: cschleiden/replace-tokens@v1
+        with:
+          files: 'module.json'
+        env:
+          VERSION: ${{steps.get_version.outputs.version-without-v}}
+          URL: ${{ env.project_url }}
+          MANIFEST: ${{ env.latest_manifest_url }}
+          DOWNLOAD: ${{ env.release_module_url }}
+
+      # Create a "module.zip" archive containing all the module's required files.
+      # If you have other directories or files that will need to be added to
+      # your packaged module, add them here.
+      - name: Create Module Archive
+        if: github.event_name == 'release'
+        run: |
+          # Note that `zip` will only emit warnings when a file or directory
+          # doesn't exist, it will not fail.
+          zip                                    \
+            `# Options`                          \
+            --recurse-paths                      \
+            `# The name of the output file`      \
+             ./module.zip                        \
+            `# The files that will be included.` \
+            module.json                          \
+            README.md                            \
+            CHANGELOG.md                         \
+            LICENSE                              \
+            templates/                           \
+            scripts/                             \
+            styles/                              \
+            lang/                                \
+          # Don't forget to add a backslash at the end of the line for any
+          # additional files or directories!
+      # Update the GitHub release with the manifest and module archive files.
+      - name: Update Release With Files
+        id: create_version_release
+        if: github.event_name == 'release'
         uses: ncipollo/release-action@v1
         with:
           allowUpdates: true
-          artifacts: module.json,module.zip
-          body: ${{ github.event.release.body }}
-          draft: ${{ github.event.release.unpublished }}
           name: ${{ github.event.release.name }}
+          draft: ${{ github.event.release.unpublished }}
           prerelease: ${{ github.event.release.prerelease }}
-          tag: ${{ github.event.release.tag_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
+          artifacts: './module.json, ./module.zip'
+          tag: ${{ github.event.release.tag_name }}
+          body: ${{ github.event.release.body }}
 
+  # Publish to Foundry VTT (only after successful build, excluding pre-releases)
   publish-to-foundry:
-    if: github.event_name == 'release' && github.event.release.prerelease != true
-    needs: build-release
     runs-on: ubuntu-latest
-    env:
-      FVTT_API_TOKEN: ${{ secrets.FVTT_API_TOKEN }}
-      TAG_NAME: ${{ github.event.release.tag_name }}
-      MANIFEST_URL: https://github.com/${{ github.repository }}/releases/download/${{ github.event.release.tag_name }}/module.json
-      NOTES_URL: https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md
+    needs: [build]
+    if: ${{ always() && (((github.event_name == 'release' && !github.event.release.prerelease) && needs.build.result == 'success') || github.event_name == 'workflow_dispatch') }}
+    permissions:
+      actions: read
+      contents: read
+
     steps:
-      - name: Publish stable version to Foundry VTT
-        shell: bash
+      - name: Check The Release Exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
         run: |
-          if [[ -z "$FVTT_API_TOKEN" ]]; then
-            echo "FVTT_API_TOKEN is not configured; skipping Foundry package publication."
-            exit 0
-          fi
-          VERSION="${TAG_NAME#v}"
-          PAYLOAD="$(jq -n \
-            --arg version "$VERSION" \
-            --arg manifest "$MANIFEST_URL" \
-            --arg notes "$NOTES_URL" \
-            '{
-              id: "sounder",
-              "dry-run": false,
-              release: {
-                version: $version,
-                manifest: $manifest,
-                notes: $notes,
-                compatibility: { minimum: "14", verified: "14", maximum: "" }
-              }
-            }')"
-          curl --fail-with-body \
-            --request POST \
-            --header "Authorization: $FVTT_API_TOKEN" \
-            --header "Content-Type: application/json" \
-            --data "$PAYLOAD" \
-            https://foundryvtt.com/_api/packages/release_version/
+          gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' | grep -qx module.json \
+            || { echo "::error::Release $TAG has no module.json asset; publish it on GitHub first."; exit 1; }
+
+      # Foundry revokes the API key when a package publishes too often: at most one release per 24 hours.
+      - name: Allow One Foundry Release Per 24 Hours
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
+        run: |
+          since=$(date -u -d '24 hours ago' +%s)
+          gh api "repos/${{ github.repository }}/actions/workflows/main.yml/runs?per_page=100" \
+            --jq '.workflow_runs[] | select(.id != ${{ github.run_id }}) | "\(.id) \(.created_at)"' |
+          while read -r id created; do
+            [ "$(date -u -d "$created" +%s)" -lt "$since" ] && continue
+            published=$(gh api "repos/${{ github.repository }}/actions/runs/$id/jobs" \
+              --jq '[.jobs[] | select(.name == "publish-to-foundry" and .conclusion == "success")] | length')
+            if [ "$published" -gt 0 ]; then
+              echo "::error::Foundry already received a release from run $id at $created (within 24 hours). $TAG stays on GitHub only; its update link works. Publish it later with Run workflow (Publish to Foundry)."
+              exit 1
+            fi
+          done
+
+      - name: Publish to Foundry VTT
+        uses: JamesIves/fetch-api-data-action@v2
+        with:
+          endpoint: https://foundryvtt.com/_api/packages/release_version/
+          configuration: '{ "method": "POST", "headers": { "Content-Type": "application/json", "Authorization": "${{ secrets.FVTT_API_TOKEN }}" }, "body": { "id": "sounder", "dry-run": ${{ github.event_name == ''workflow_dispatch'' && inputs.dry_run || false }}, "release": { "version": "${{ github.event_name == ''workflow_dispatch'' && inputs.tag || github.event.release.tag_name }}", "manifest": "https://github.com/${{github.repository}}/releases/download/${{ github.event_name == ''workflow_dispatch'' && inputs.tag || github.event.release.tag_name }}/module.json", "notes": "https://github.com/${{github.repository}}/blob/main/CHANGELOG.md", "compatibility": { "minimum": "13", "verified": "14", "maximum": "" } } } }'
