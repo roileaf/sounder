@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.13
 
 - The library flows into two or more columns when the Sounder window is wide; a narrow window stays one column. Setting: "Library in columns".
 - The sources menu stays inside the window instead of running off its side.
