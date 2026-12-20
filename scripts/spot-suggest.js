@@ -493,15 +493,53 @@ function creatureNouns() {
   return specificNames;
 }
 
+/**
+ * Effects with their words read once per library: a word index, so a creature looks only at the sounds
+ * that share one of its words instead of reading all of a 30,000-sound library on every refresh.
+ */
+const prepared = new WeakMap();
+function prepareEffects(items) {
+  let ready = prepared.get(items);
+  if (ready) return ready;
+  const entries = [];
+  const index = new Map();
+  const note = (stem, i) => {
+    const list = index.get(stem);
+    if (!list) index.set(stem, [i]);
+    else if (list.at(-1) !== i) list.push(i);
+  };
+  const setWords = new Map();
+  for (const item of items) {
+    if (item.kind !== 'sfx') continue;
+    const i = entries.length;
+    const tokens = tokenize(item.name);
+    const vocal = tokens.some((t) => VOCAL_WORDS.has(t));
+    entries.push({ item, tokens, vocal });
+    for (const t of tokens) if (!CREATURE_NOISE.has(t)) note(creatureStem(t), i);
+    // A voice can also belong to its soundset's creature ("Growl 2" in "Wolves of the North").
+    if (vocal && item.playlistName) {
+      const key = item.playlistName;
+      if (!setWords.has(key)) setWords.set(key, tokenize(key));
+      for (const t of setWords.get(key)) if (!CREATURE_NOISE.has(t)) note(creatureStem(t), i);
+    }
+  }
+  ready = { entries, index };
+  prepared.set(items, ready);
+  return ready;
+}
+
 export function suggestCreatureEffects(items, words, { limit = 2, exclude = [], fight = false } = {}) {
   if (!words.size) return [];
   const nouns = creatureNouns();
   const skip = new Set(exclude);
   const flies = [...words.keys()].some((w) => FLYERS.has(w) || FLYERS.has(creatureStem(w)));
   const groups = new Map();
-  for (const item of items) {
-    if (item.kind !== 'sfx') continue;
-    const tokens = tokenize(item.name);
+  const { entries, index } = prepareEffects(items);
+  // Only sounds sharing a word with the creature can match; in library order, as before.
+  const hits = new Set();
+  for (const w of words.keys()) for (const i of index.get(w) ?? []) hits.add(i);
+  for (const i of [...hits].sort((a, b) => a - b)) {
+    const { item, tokens } = entries[i];
     if (!fight && tokens.some((t) => STRIKE_WORDS.has(t))) continue;
     // A centipede doesn't buzz past: wings and flybys only for creatures that fly.
     if (!flies && tokens.some((t) => FLIGHT_WORDS.has(t))) continue;
