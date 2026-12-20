@@ -253,7 +253,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return value;
   }
   tab = 'library';
-  directorOpen = false;
+  /** The GM's choice from the expand/collapse button; null until they press it. */
+  directorOpen = null;
   showAllTags = false;
   /** null (everything), 'playlist' or 'syrinscape'. */
   /** Sources picked in the sources menu (none = all). */
@@ -562,7 +563,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     ctx.creatureLink = game.user.isGM && getSetting(SETTINGS.creatureEffects);
     // One line unless there is a strong pick to explain, or the GM opened the details.
     const finish = () => {
-      ctx.compact = !this.directorOpen && (!ctx.suggestion || ctx.suggestion.weak);
+      const auto = !ctx.suggestion || ctx.suggestion.weak;
+      ctx.compact = this.directorOpen === null ? auto : !this.directorOpen;
       ctx.canExpand = !!ctx.suggestion || !!ctx.build;
       return ctx;
     };
@@ -1013,7 +1015,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static #onDirectorExpand() {
-    this.directorOpen = !this.directorOpen;
+    // Flip what is shown now: a strong pick opens the card on its own, so "Show less" has to collapse it.
+    this.directorOpen = !!this.element?.querySelector('.sounder-director')?.classList.contains('compact');
     this.render({ parts: ['director'] });
   }
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The director no longer keeps suggesting chants as ambience. Voices (chants, prayers, whispers) are only suggested in temple scenes, and a single character's quoted line ('"Lorghoth the decayer" chant') never is. You can still play them yourself.
+- Ties between equally fitting ambience now go to your own playlists before Syrinscape. Names starting with a quote mark no longer sort first.
+- "Show less" on the director card works again: it collapses the card even when there's a strong suggestion, and the card stays how you left it.
+
 ## 0.1.15
 
 - Loop stays the way you set it: once you press the loop button, the next tracks follow your choice. Before, turning loop off didn't stick when the next track came from a pack that ships its tracks set to repeat.

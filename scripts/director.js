@@ -96,7 +96,7 @@ export function rank(items, context, { kind = null, history = {}, limit = 20, mi
     .filter((item) => !kind || item.kind === kind)
     .map((item) => ({ item, score: scoreItem(item, context, history[item.uuid] ?? 0) }))
     .filter((r) => r.score >= minScore)
-    .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name));
+    .sort(compareRanked);
   // The same file often sits in several playlists; keep only its best-scoring copy.
   const seen = new Set();
   const out = [];
@@ -147,6 +147,20 @@ export function continuePick(ranked, current, recent = []) {
   return nextPick(options, recent);
 }
 
+/** Words in a sound's name that mean people's voices rather than a place's background. */
+const VOICE = /\b(chant|chants|chanting|voice|voices|whisper|whispers|whispering|singing|prayers?|dialogue|speech|incantation)\b/i;
+
+/**
+ * A voice is a foreground sound, not a background layer. One named in quotes is a single
+ * character's line ('"Lorghoth the decayer" chant'): never a suggested layer. Other voices (monks
+ * chanting) only belong where the scene is a temple.
+ */
+export function voiceOutOfPlace(item, context) {
+  const name = String(item?.name ?? '').trim();
+  if (/^["“'‘]/.test(name)) return true;
+  return VOICE.test(name) && !context.tags.has('temple');
+}
+
 /**
  * One music track plus up to `maxAmbience` ambience layers that complement each other:
  * a second layer only joins if it brings a tag the first lacks (rain on top of forest).
@@ -159,7 +173,7 @@ export function suggestMix(items, context, { history = {}, maxAmbience = 2, vari
   const telling = [...context.tags.keys()].filter((t) => t !== 'night' && t !== 'day' && t !== 'combat');
   // An ambience file with music in it would fight the music slot.
   const ambience = rank(items, context, { kind: 'ambience', history, limit: 30, minScore: 1 }).filter(
-    (r) => !r.item.hasMusic && r.item.tags.some((t) => telling.includes(t)),
+    (r) => !r.item.hasMusic && r.item.tags.some((t) => telling.includes(t)) && !voiceOutOfPlace(r.item, context),
   );
   // Another suggestion (variant 1, 2, …) starts from the next music track and the next first
   // ambience layer, so the GM can step through several good mixes.

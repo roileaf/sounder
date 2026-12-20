@@ -313,3 +313,26 @@ test('suggestMix steps through other mixes, then wraps around', () => {
   assert.equal(pickOf(suggestMix(lib, ctx, { variant: first.variants * 60 })), pickOf(first), 'wraps back to the best');
   assert.ok(!second.musicAlternatives.some((a) => a.item.uuid === second.music?.item.uuid), 'alternatives never repeat the pick');
 });
+
+test('voices are not suggested as ambience layers outside a temple', () => {
+  const items = [
+    { uuid: 'chant', name: '"Lorghoth the decayer" chant', kind: 'ambience', tags: ['forest', 'temple', 'dark'], source: 'syrinscape' },
+    { uuid: 'monks', name: 'Monks Chanting', kind: 'ambience', tags: ['forest', 'temple'] },
+    { uuid: 'birds', name: 'Forest Birds', kind: 'ambience', tags: ['forest'] },
+  ];
+  const forest = contextTags({ sceneName: 'Dark Forest' });
+  assert.deepEqual(suggestMix(items, forest).ambience.map((r) => r.item.uuid), ['birds']);
+  const temple = contextTags({ sceneName: 'Forest Temple' });
+  const ids = suggestMix(items, temple).ambience.map((r) => r.item.uuid);
+  assert.ok(ids.includes('monks'), 'monks chanting fits a temple');
+  assert.ok(!ids.includes('chant'), 'one character\'s quoted line never does');
+});
+
+test('ties go to your own sounds, and quote marks do not jump the queue', () => {
+  const ctx = contextTags({ sceneName: 'Forest' });
+  const items = [
+    { uuid: 'syr', name: '"Aa" wind', kind: 'ambience', tags: ['forest'], source: 'syrinscape' },
+    { uuid: 'own', name: 'Zz Forest', kind: 'ambience', tags: ['forest'] },
+  ];
+  assert.equal(rank(items, ctx, { kind: 'ambience' })[0].item.uuid, 'own');
+});
