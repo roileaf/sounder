@@ -434,6 +434,7 @@ const CLASHES = Object.fromEntries([
   ...ACTIVE.map((t) => [t, QUIET.concat(['peaceful', 'tavern'])]),
   ...QUIET.map((t) => [t, ACTIVE.concat(['action', 'battle'])]),
   ['dark', ['tavern', 'peaceful', 'calm', 'festive', 'town', 'city']],
+  ['festive', ['combat', 'boss', 'battle', 'action', 'dark', 'sad', 'horror', 'tension']],
 ]);
 
 /**
@@ -526,7 +527,11 @@ export function audioTags(row, nameTags = []) {
   const tags = [];
   const busy = f.flux >= 0.185;
   const sparse = f.flux <= 0.16;
-  const driving = busy && f.pulse >= 0.3;
+  // A tavern band or a dance: bright, a lilting beat, a small ensemble's narrow range, and fewer new
+  // hits than a battle. Not a fight, even when the beat is strong.
+  const festive = f.brightness >= 0.18 && f.pulse >= 0.38 && f.range <= 9 && f.majorness > -LEANS && f.flux < 0.192;
+  const driving = busy && f.pulse >= 0.3 && !festive;
+  if (festive) tags.push('festive');
   if (driving) tags.push('combat');
   if (driving && f.majorness < 0 && f.range >= 16 && f.energy >= -21) tags.push('boss');
   if (f.majorness >= CLEARLY && f.flux >= 0.17 && f.brightness >= 0.16) tags.push('heroic');
@@ -534,7 +539,7 @@ export function audioTags(row, nameTags = []) {
   // and no lilting dance beat.
   if (f.majorness <= -CLEARLY && f.brightness <= 0.135 && f.pulse < 0.55) tags.push('dark');
   if (sparse && f.majorness <= -LEANS && f.pulse <= 0.3) tags.push('sad');
-  if (!driving && !sparse && f.majorness <= 0 && f.pulse <= 0.3) tags.push('tension');
+  if (!driving && !festive && !sparse && f.majorness <= 0 && f.pulse <= 0.3) tags.push('tension');
   if (sparse && f.majorness > -LEANS && f.energy <= -24) tags.push('calm');
   // The name is a person's word for it: what the audio suggests never contradicts it.
   const named = new Set(nameTags);

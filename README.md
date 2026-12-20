@@ -35,7 +35,7 @@ The **Effects** tab is a pad of one-shot sounds that fit the scene, with your fa
 
 ## Listening to your tracks
 
-Sounder doesn't only read track names: the GM's browser listens to each playlist file once, in the background, and measures its tempo, energy, brightness and whether it sounds major or minor. Music earns mood tags from how it sounds (combat, boss, heroic, tension, dark, sad, calm), on top of what its name says, so the director can pick a triumphant track even when it's called "Track 12". Every file also gets its real length, which keeps long loops out of the spot effects, and its musical key: when the director picks the next track, one in the same or a neighbouring key as what's playing wins a close call, so changes sound smooth. A mood heard in the audio never contradicts the name (a track called "Action" is never tagged sad).
+Sounder doesn't only read track names: the GM's browser listens to each playlist file once, in the background, and measures its tempo, energy, brightness and whether it sounds major or minor. Music earns mood tags from how it sounds (combat, boss, heroic, tension, dark, sad, calm, festive), on top of what its name says, so the director can pick a triumphant track even when it's called "Track 12". Every file also gets its real length, which keeps long loops out of the spot effects, and its musical key: when the director picks the next track, one in the same or a neighbouring key as what's playing wins a close call, so changes sound smooth. A mood heard in the audio never contradicts the name (a track called "Action" is never tagged sad).
 
 Syrinscape music can't be listened to (Syrinscape doesn't let other sites read its audio), so it keeps the tags from its name and soundset.
 

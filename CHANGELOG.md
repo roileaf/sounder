@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mood tags: festive is heard in the audio (bright, a lilting dance beat, a small band's narrow range) and is never also combat or tension; tavern dances no longer read as fights.
+- Track analyzer: the correction dialog offers all ten moods, including mystery and travel, which come only from names.
 - Even volume: music and ambience play at the library's usual loudness, by how loud Sounder heard them.
 - Skip silence: music and ambience start where the sound begins, end where it stops, and loop without dead air.
 - No music in ambience: ambience files with music in them are marked in the analyzer and library, and the director leaves them out.

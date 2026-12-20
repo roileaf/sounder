@@ -183,3 +183,15 @@ test('a long mix takes its beat from its busiest pieces', () => {
   assert.equal(f.tail, 3);
   assert.ok(audioTags(row).includes('combat'));
 });
+
+test('a tavern dance is festive, not a fight', () => {
+  // [duration, energy, range, tempo, pulse, flux, brightness, majorness, build, key, chroma, tonality, lead, tail, peak, version]
+  const jig = [180, -24, 6.9, 83, 0.51, 0.189, 0.237, 0.153, 0, 0, null, 0.8, 0, 0, 0, 7];
+  assert.deepEqual(audioTags(jig).filter((t) => t !== 'heroic'), ['festive']);
+  // Battle music is as bright and rhythmic, but busier and swings wider.
+  const battle = [180, -20, 14, 129, 0.64, 0.205, 0.19, 0.18, 0, 0, null, 0.8, 0, 0, 0, 7];
+  assert.ok(!audioTags(battle).includes('festive'));
+  assert.ok(audioTags(battle).includes('combat'));
+  // Never festive against a name that says otherwise.
+  assert.ok(!audioTags(jig, ['battle']).includes('festive'));
+});

@@ -18,6 +18,7 @@ import { MODULE_ID } from '../constants.js';
 import { formatTime } from '../crossfade.js';
 import { currentContext, getLibrary, libraryVersion } from '../library.js';
 import { runner } from '../runner.js';
+import { TAG_GROUPS } from '../tagger.js';
 import { SETTINGS, getSetting, setSetting } from '../settings.js';
 
 /** Scales that sound bright (a major third); the rest sound dark. */
@@ -28,7 +29,10 @@ const OPTIONS = ['combatFromPeak', 'levelVolume', 'trimSilence', 'ambienceMusicC
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 const PAGE = 100;
-const MOODS = ['combat', 'boss', 'heroic', 'tension', 'dark', 'sad', 'calm'];
+/** Moods Sounder can hear in the audio (the analyzer's filter chips). */
+const MOODS = ['combat', 'boss', 'heroic', 'tension', 'dark', 'sad', 'calm', 'festive'];
+/** Every mood a track can have, for correcting by hand; some only come from names. */
+const ALL_MOODS = TAG_GROUPS.mood;
 const KINDS = ['music', 'ambience', 'sfx'];
 
 /** Energy in dB as a 0-100 bar: -40 dB and quieter is empty, -10 dB and louder is full. */
@@ -131,7 +135,7 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
         peak: f ? peakOf(item.path) : 0,
         level: f ? levelFor(item.path) : 1,
         heardTags: item.heardTags ?? [],
-        nameTags: (item.tags ?? []).filter((t) => MOODS.includes(t) && !(item.heardTags ?? []).includes(t)),
+        nameTags: (item.tags ?? []).filter((t) => ALL_MOODS.includes(t) && !(item.heardTags ?? []).includes(t)),
         search: `${item.name} ${item.playlistName ?? ''} ${(item.tags ?? []).join(' ')}`.toLowerCase(),
       });
     }
@@ -326,7 +330,7 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
     const o = overrideFor(path) ?? {};
     const tags = o.tags ?? row.heardTags;
     const esc = foundry.utils.escapeHTML;
-    const moodBoxes = MOODS.map(
+    const moodBoxes = ALL_MOODS.map(
       (m) => `<label class="sounder-check"><input type="checkbox" name="mood" value="${m}" ${tags.includes(m) ? 'checked' : ''}> ${m}</label>`,
     ).join('');
     const keyOptions = [`<option value="">${i18n.localize('SOUNDER.Analyzer.AsHeard')}</option>`]
