@@ -24,8 +24,9 @@ test('the fight turns when foes are down to a quarter of their hit points', () =
   const foes = [foe(5, 10, 60), foe(5, 0, 60, { defeated: true }), foe(5, 15, 60)];
   assert.equal(readStage({ partyLevel: 5, foes }).stage, 'turning');
   assert.equal(readStage({ partyLevel: 5, foes: [foe(5, 40, 60), foe(5, 40, 60)] }).stage, 'fight');
-  // One foe alone never "turns", and a fight that is over doesn't either.
-  assert.equal(readStage({ foes: [foe(5, 5, 60)] }).stage, 'fight');
+  // A lone foe on its last hit points turns the fight; a fight that is over doesn't.
+  assert.equal(readStage({ foes: [foe(-1, 1, 8)] }).stage, 'turning');
+  assert.equal(readStage({ foes: [foe(5, 30, 60)] }).stage, 'fight');
   assert.equal(readStage({ foes: [foe(5, 0, 60), foe(5, 0, 60)] }).stage, 'fight');
 });
 

@@ -31,8 +31,8 @@ export function readStage({ threat = null, partyLevel = null, foes = [] } = {}) 
   );
   const total = foes.reduce((sum, f) => sum + Math.max(0, f.maxHp ?? 0), 0);
   const left = standing.reduce((sum, f) => sum + Math.max(0, Math.min(f.hp ?? 0, f.maxHp ?? 0)), 0);
-  // Needs at least two foes' worth of story: one goblin at low HP is not a turning point.
-  const turning = foes.length > 1 && standing.length > 0 && total > 0 && left / total <= TURNING_SHARE;
+  // A lone foe counts too: a monster down to its last few hit points is the moment to swell.
+  const turning = standing.length > 0 && total > 0 && left / total <= TURNING_SHARE;
   const stage = turning ? 'turning' : boss ? 'boss' : 'fight';
   return { stage, heat, boss, turning };
 }

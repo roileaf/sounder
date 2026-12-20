@@ -71,7 +71,13 @@ function rememberCombatPick(uuid) {
 /* -------------------------------------------- */
 
 /** Fights whose music the director chose, by combat id: the stage it is playing for. */
-const directorFights = new Map();
+/**
+ * Fights whose music the director picked, and the stage it is playing for. Kept on the combat
+ * (a flag), so a reload mid-fight keeps following it.
+ */
+const FIGHT_FLAG = 'directorStage';
+const fightStage = (combat) => combat?.getFlag(MODULE_ID, FIGHT_FLAG) ?? null;
+const setFightStage = (combat, stage) => combat.setFlag(MODULE_ID, FIGHT_FLAG, stage).catch(() => null);
 
 /** Where a fight stands, from PF2e's encounter metrics when there are any. */
 export function encounterStage(combat) {
@@ -96,13 +102,12 @@ const checkIntensitySoon = foundry.utils.debounce(() => checkIntensity().catch((
 
 async function checkIntensity() {
   if (!isActiveGM() || !getSetting(SETTINGS.combatAutomation) || !getSetting(SETTINGS.combatIntensity)) return;
-  const combat = game.combats.find((c) => c.started && directorFights.has(c.id));
+  const combat = game.combats.find((c) => c.started && fightStage(c));
   if (!combat) return;
-  const playing = directorFights.get(combat.id);
   const now = encounterStage(combat);
-  if (!isEscalation(playing.stage, now.stage)) return;
+  if (!isEscalation(fightStage(combat), now.stage)) return;
   const pick = nextDirectorCombatPick(now);
-  playing.stage = now.stage;
+  await setFightStage(combat, now.stage);
   if (!pick || service.playingMusicUuids().includes(pick.item.uuid)) return;
   rememberCombatPick(pick.item.uuid);
   await service.playMusic(pick.item.uuid);
@@ -148,7 +153,7 @@ async function onCombatStart(combat) {
     autoMusicUuid = nextDirectorCombatPick(stage)?.item.uuid ?? null;
     if (autoMusicUuid) {
       rememberCombatPick(autoMusicUuid);
-      if (combat) directorFights.set(combat.id, { stage: stage.stage });
+      if (combat) await setFightStage(combat, stage.stage);
     }
   }
   const plan = planCombatStart({
@@ -179,7 +184,6 @@ function onUpdateCombat(combat, changed) {
 }
 
 async function onCombatGone(combat) {
-  directorFights.delete(combat.id);
   if (!isActiveGM() || !getSetting(SETTINGS.combatAutomation)) return;
   const otherCombatRunning = game.combats.some((c) => c.id !== combat.id && c.started);
   const plan = planCombatEnd({ state: getActiveState(), otherCombatRunning });
