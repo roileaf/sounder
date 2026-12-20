@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mood tags: "dark" needs more than a minor key: a dull, low sound and no lilting dance beat, and never on tracks named tavern, town or peaceful. About 40% fewer dark tracks.
 - Track analyzer: a Scale column with the mode of each track (Ionian, Dorian, Phrygian, Lydian, Mixolydian, Aeolian, Locrian, harmonic minor); hover it for what the mode sounds like. Tracks are measured again once.
 - Track analyzer: when paused, the count covers the whole library, like while listening.
 - Mini player has no title bar, like a clock widget: drag it by any empty spot, close it with the × in its bottom row.

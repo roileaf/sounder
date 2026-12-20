@@ -366,6 +366,7 @@ const QUIET = ['calm', 'sad'];
 const CLASHES = Object.fromEntries([
   ...ACTIVE.map((t) => [t, QUIET.concat(['peaceful', 'tavern'])]),
   ...QUIET.map((t) => [t, ACTIVE.concat(['action', 'battle'])]),
+  ['dark', ['tavern', 'peaceful', 'calm', 'festive', 'town', 'city']],
 ]);
 
 /** Named view of a stored feature array, with the scale worked out from its pitch profile. */
@@ -399,7 +400,9 @@ export function audioTags(row, nameTags = []) {
   if (driving) tags.push('combat');
   if (driving && f.majorness < 0 && f.range >= 16 && f.energy >= -21) tags.push('boss');
   if (f.majorness >= CLEARLY && f.flux >= 0.17 && f.brightness >= 0.16) tags.push('heroic');
-  if (f.majorness <= -CLEARLY && f.brightness <= 0.17) tags.push('dark');
+  // Minor alone isn't dark (folk and tavern tunes are often minor): it also needs a dull, low sound
+  // and no lilting dance beat.
+  if (f.majorness <= -CLEARLY && f.brightness <= 0.135 && f.pulse < 0.55) tags.push('dark');
   if (sparse && f.majorness <= -LEANS && f.pulse <= 0.3) tags.push('sad');
   if (!driving && !sparse && f.majorness <= 0 && f.pulse <= 0.3) tags.push('tension');
   if (sparse && f.majorness > -LEANS && f.energy <= -24) tags.push('calm');

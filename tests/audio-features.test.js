@@ -61,7 +61,7 @@ test('mood tags come from how a track sounds, never against its name', () => {
   assert.deepEqual(audioTags(lullaby), ['calm']);
   const dirge = [200, -28, 10, 70, 0.1, 0.15, 0.12, -0.2, 0, -1, null, 6];
   assert.deepEqual(audioTags(dirge), ['dark', 'sad']);
-  const brute = [200, -18, 20, 140, 0.5, 0.2, 0.15, -0.2, 0, -1, null, 6];
+  const brute = [200, -18, 20, 140, 0.5, 0.2, 0.12, -0.2, 0, -1, null, 6];
   assert.deepEqual(audioTags(brute), ['combat', 'boss', 'dark']);
   // Silence, or too short to judge.
   assert.deepEqual(audioTags([1, -120, 0, 0, 0, 0, 0, 0, 0, -1, null, 6]), []);
@@ -69,6 +69,10 @@ test('mood tags come from how a track sounds, never against its name', () => {
   // A track whose name says combat is never heard as sad or calm, and the reverse.
   assert.deepEqual(audioTags(dirge, ['combat']), ['dark']);
   assert.deepEqual(audioTags(anthem, ['calm']), []);
+  // Minor isn't dark by itself: a minor tavern dance with a lilting beat and a bright sound isn't.
+  const jig = [200, -27, 10, 99, 0.63, 0.2, 0.166, -0.12, 0, 9, null, 6];
+  assert.ok(!audioTags(jig).includes('dark'));
+  assert.ok(!audioTags(dirge, ['tavern']).includes('dark'));
 });
 
 test('the key is found, named, and matched with its neighbours', () => {
