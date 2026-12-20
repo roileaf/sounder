@@ -47,6 +47,11 @@
           {{#if ../ambience.pausable}}<button type="button" class="icon  sounder-pause" data-action="syrPause" data-sid="{{sid}}" aria-label="{{#if paused}}{{localize 'SOUNDER.Resume'}}{{else}}{{localize 'SOUNDER.Pause'}}{{/if}}"><i class="fa-solid {{#if paused}}fa-play{{else}}fa-pause{{/if}}"></i></button>{{/if}}
           <button type="button" class="icon" data-action="syrStop" data-sid="{{sid}}" data-tooltip="SOUNDER.RemoveLayer"><i class="fa-solid fa-xmark"></i></button>
         </label>
+        {{#each parts}}
+          <label class="sounder-mini-layer syr part {{#if ../../ambience.pausable}}with-pause{{/if}}"><span data-sounder-overflow>{{name}}</span>
+            <input type="range" min="0" max="1" step="0.05" value="{{level}}" data-syr-part="{{sid}}" data-mood="{{../sid}}" aria-label="{{name}}">
+          </label>
+        {{/each}}
       {{/each}}
       {{#each ambience.playlist}}
         <label class="sounder-mini-layer"><span data-sounder-overflow><i class="fa-solid fa-list"></i> {{name}} <small>· {{source}}</small></span>

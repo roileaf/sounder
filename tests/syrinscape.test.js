@@ -115,3 +115,10 @@ test('paused Syrinscape entries survive the sync and normalizing', async () => {
   assert.equal(next.mood.sid, 'm:1');
   assert.deepEqual(next.layers.map((l) => l.sid), ['e:2']);
 });
+
+test('a mood lists its loops by name, not its music or one-shots', async () => {
+  const { moodParts } = await import('../scripts/syrinscape-catalog.js');
+  const known = new Map([['e:1', { kind: 'ambience', name: 'Rain' }], ['e:2', { kind: 'music', name: 'Theme' }], ['e:3', { kind: 'sfx', name: 'Thunder' }]]);
+  const parts = moodParts(['e:1', 'e:2', 'e:3', 'e:4', 'e:5'], known, new Map([['e:4', 'Birds']]));
+  assert.deepEqual(parts, [{ sid: 'e:4', name: 'Birds' }, { sid: 'e:5', name: 'e:5' }, { sid: 'e:1', name: 'Rain' }]);
+});

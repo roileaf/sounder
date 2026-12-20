@@ -138,3 +138,18 @@ export function scaleMood(base, level) {
   const l = Math.max(0, Math.min(1, Number(level) || 0));
   return new Map([...base].map(([sid, v]) => [sid, Math.max(0, Math.min(1, v * l))]));
 }
+
+/**
+ * The sounds a mood is made of, for listing under it: its playing elements, without music
+ * (Sounder quiets a mood's music) or one-shots (they only flash by). Named from the catalog;
+ * an element the catalog doesn't list keeps the name Syrinscape gave it, if any.
+ * @param {string[]} sids    the mood's playing elements (moodElementSids)
+ * @param {Map<string,{kind:string,name:string}>} known  catalog entries by sid
+ * @param {Map<string,string>} [names]  names fetched from Syrinscape for unknown elements
+ */
+export function moodParts(sids, known, names = new Map()) {
+  return sids
+    .filter((sid) => !['music', 'sfx'].includes(known.get(sid)?.kind))
+    .map((sid) => ({ sid, name: known.get(sid)?.name || names.get(sid) || sid }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}

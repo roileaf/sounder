@@ -3,6 +3,7 @@ import {
   catalogItems,
   compactCatalog,
   moodElementSids,
+  moodParts,
   normalizeSyrinscapeLive,
   parseSid,
   parseSyrinscapeState,
@@ -388,6 +389,69 @@ export const elementVolume = (sid) => elementVolumes.get(sid) ?? null;
 /** The mood slider: each element's own level at full (base), and where the slider is. */
 let moodMix = { sid: null, level: 1, base: new Map() };
 
+/** The sounds of the playing mood, as last read from Syrinscape: { mood, parts, at }. */
+let moodPartsCache = { mood: null, parts: [], at: 0 };
+const partNames = new Map();
+let partsLoading = null;
+const PARTS_MAX_AGE = 20000;
+
+/** The mood's sounds as last read ([] until read). */
+export const moodPartsOf = (moodSid) => (moodPartsCache.mood === moodSid ? moodPartsCache.parts : []);
+
+/** Is the list of the mood's sounds missing or old? Then refreshMoodParts. */
+export const moodPartsStale = (moodSid) => moodPartsCache.mood !== moodSid || Date.now() - moodPartsCache.at > PARTS_MAX_AGE;
+
+/**
+ * Read which sounds the mood is playing, with their names and levels.
+ * @returns {Promise<boolean>} whether the list changed (to redraw)
+ */
+export function refreshMoodParts(moodSid) {
+  if (!canControlSyrinscape() || !moodSid) return Promise.resolve(false);
+  partsLoading ??= (async () => {
+    try {
+      const state = parseSyrinscapeState(await request(`${API}state/`));
+      return await readMoodParts(moodSid, state.playing);
+    } catch (err) {
+      console.error(err);
+      return false;
+    } finally {
+      partsLoading = null;
+    }
+  })();
+  return partsLoading;
+}
+
+async function readMoodParts(moodSid, playing) {
+  const known = new Map((catalog ?? []).map(([sid, kind, name]) => [sid, { kind, name }]));
+  const sids = moodElementSids(playing, getSyrinscapeLive());
+  // Elements the catalog doesn't name, and levels not seen yet: ask Syrinscape once each.
+  await Promise.all(
+    sids
+      .filter((sid) => (!known.has(sid) && !partNames.has(sid)) || !elementVolumes.has(sid))
+      .map(async (sid) => {
+        try {
+          const el = await request(`${API}elements/${parseSid(sid).id}/`);
+          if (el?.name) partNames.set(sid, String(el.name));
+          if (!elementVolumes.has(sid)) elementVolumes.set(sid, Number(el?.current_volume ?? el?.initial_volume ?? 1));
+        } catch {
+          partNames.set(sid, partNames.get(sid) ?? sid);
+        }
+      }),
+  );
+  const parts = moodParts(sids, known, partNames);
+  const changed = moodPartsCache.mood !== moodSid || JSON.stringify(parts) !== JSON.stringify(moodPartsCache.parts);
+  moodPartsCache = { mood: moodSid, parts, at: Date.now() };
+  return changed;
+}
+
+/** One of the mood's sounds set by hand: the mood slider scales it from its new level. */
+export function setMoodPartVolume(moodSid, sid, volume) {
+  setElementVolume(sid, volume);
+  if (moodMix.sid === moodSid && moodMix.level > 0) {
+    moodMix.base.set(sid, Math.max(0, Math.min(1, Number(volume) / moodMix.level)));
+  }
+}
+
 /** The mood slider's position (1 until it is moved, and again for each new mood). */
 export const moodVolume = (sid) => (moodMix.sid === sid ? moodMix.level : 1);
 
@@ -468,6 +532,7 @@ export async function syncSyrinscape() {
   const live = getSyrinscapeLive();
   const next = reconcileLive(live, state.playing, recentSids());
   if (JSON.stringify(next) !== JSON.stringify(live) && game.user.isActiveGM) await writeLive(next);
+  if (next.mood && !next.mood.paused) await readMoodParts(next.mood.sid, state.playing).catch(() => null);
   const mine = new Set([next.mood?.sid, next.music?.sid, ...next.layers.map((l) => l.sid)].filter(Boolean));
   return { other: [...state.playing].filter((sid) => !mine.has(sid)).length };
 }
@@ -531,4 +596,17 @@ export async function toggleSyrinscapePreview(item, { onEnd } = {}) {
     ui.notifications.warn('SOUNDER.Syrinscape.PreviewFailed', { localize: true });
     return false;
   }
+}
+
+/**
+ * The playing mood as a mixer row, with its sounds under it when the setting is on.
+ * Starts reading the sounds when the list is missing or old; onChange redraws once they're in.
+ */
+export function moodRow(mood, onChange) {
+  if (!mood) return [];
+  const row = { sid: mood.sid, name: mood.name, mood: true, level: moodVolume(mood.sid), paused: !!mood.paused, parts: [] };
+  if (mood.paused || !getSetting(SETTINGS.moodParts)) return [row];
+  if (moodPartsStale(mood.sid)) refreshMoodParts(mood.sid).then((changed) => changed && onChange());
+  row.parts = moodPartsOf(mood.sid).map((p) => ({ ...p, level: elementVolume(p.sid) ?? 1 }));
+  return [row];
 }

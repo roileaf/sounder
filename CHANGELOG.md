@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.1.4
 
 - The mini player shows ambience from a scene's own playlist (and looping or ambience-tagged tracks) in its Ambience block, with volumes, instead of under "Also playing from playlists". Its stop button stops them too. Setting: "Playlist ambience in the mini player".
 - Syrinscape moods get a volume slider in the mini player and the deck. It scales every sound of the mood from its own level, so the mood keeps its mix.
 - Ambience layers can be paused: a pause button next to the × in the mini player and the mixer. A paused layer stays listed, dimmed, and play brings it back at its level. Syrinscape moods and loops are stopped and started over (Syrinscape has no pause). Setting: "Pause buttons on layers".
+- A playing Syrinscape mood lists its sounds under it in the mini player and the mixer, each with its own volume; the mood slider scales them from those levels. Setting: "Show a Syrinscape mood's sounds".
 
 ## 0.1.3
 

@@ -221,7 +221,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       ...state.extra,
     ].map((l) => ({ id: l.id, name: l.name, level: state.mix[l.id] ?? l.volume, paused: state.paused.includes(l.id) }));
     const syrMix = [
-      ...(live.mood ? [{ sid: live.mood.sid, name: live.mood.name, mood: true, level: syr.moodVolume(live.mood.sid), paused: !!live.mood.paused }] : []),
+      ...syr.moodRow(live.mood, () => this.render()),
       ...live.layers.map((l) => ({ sid: l.sid, name: l.name, level: syr.elementVolume(l.sid) ?? 1, paused: !!l.paused })),
     ];
     return {
@@ -313,6 +313,9 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     for (const input of html.querySelectorAll('input[data-syr-element]')) {
       input.oninput = (ev) => syr.setElementVolume(ev.currentTarget.dataset.syrElement, ev.currentTarget.value);
+    }
+    for (const input of html.querySelectorAll('input[data-syr-part]')) {
+      input.oninput = (ev) => syr.setMoodPartVolume(ev.currentTarget.dataset.mood, ev.currentTarget.dataset.syrPart, ev.currentTarget.value);
     }
     for (const input of html.querySelectorAll('input[data-syr-mood]')) {
       input.oninput = (ev) => syr.setMoodVolume(ev.currentTarget.dataset.syrMood, ev.currentTarget.value);

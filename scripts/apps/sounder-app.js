@@ -314,7 +314,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       ...state.extra,
     ].map((l) => ({ id: l.id, name: l.name, level: state.mix[l.id] ?? l.volume, removable: true, paused: state.paused.includes(l.id) }));
     const syrLayers = [
-      ...(syrLive.mood ? [{ sid: syrLive.mood.sid, name: syrLive.mood.name, mood: true, level: syr.moodVolume(syrLive.mood.sid), paused: !!syrLive.mood.paused }] : []),
+      ...syr.moodRow(syrLive.mood, () => SounderApp.refresh(['deck'])),
       ...syrLive.layers.map((l) => ({ sid: l.sid, name: l.name, level: syr.elementVolume(l.sid) ?? 1, paused: !!l.paused })),
     ];
     // Element levels are fetched once, then the deck redraws with them.
@@ -716,6 +716,9 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     for (const input of html.querySelectorAll('input[data-syr-element]')) {
       input.oninput = (ev) => syr.setElementVolume(ev.currentTarget.dataset.syrElement, ev.currentTarget.value);
+    }
+    for (const input of html.querySelectorAll('input[data-syr-part]')) {
+      input.oninput = (ev) => syr.setMoodPartVolume(ev.currentTarget.dataset.mood, ev.currentTarget.dataset.syrPart, ev.currentTarget.value);
     }
     for (const input of html.querySelectorAll('input[data-syr-mood]')) {
       input.oninput = (ev) => syr.setMoodVolume(ev.currentTarget.dataset.syrMood, ev.currentTarget.value);
