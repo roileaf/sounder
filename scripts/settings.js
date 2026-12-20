@@ -55,6 +55,7 @@ export const SETTINGS = Object.freeze({
   folderIndex: 'folderIndex',
   syrinscapeGenres: 'syrinscapeGenres',
   syrinscapeLive: 'syrinscapeLive',
+  syrinscapeMoodParts: 'syrinscapeMoodParts',
   syrinscapeSession: 'syrinscapeSession',
 });
 
@@ -346,6 +347,8 @@ export function registerSettings() {
 
   // Syrinscape
   reg(SETTINGS.syrinscapeLive, { scope: 'world', config: false, type: Object, default: {} });
+  // A mood's sounds as last seen, per browser: moodSid -> { seen, stopped }.
+  reg(SETTINGS.syrinscapeMoodParts, { scope: 'client', config: false, type: Object, default: {} });
   reg(SETTINGS.syrinscapeSession, { scope: 'world', config: false, type: String, default: '' });
   reg(SETTINGS.syrinscapeEnabled, {
     name: name('syrinscapeEnabled'),

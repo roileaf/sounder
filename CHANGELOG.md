@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A mood's sound stopped at 0 stays listed after a reload, so it can be raised again (each browser remembers the sounds of its last 10 moods). Starting the mood again plays them all.
+
 ## 0.1.6
 
 - A mood's sound set to 0 stops in Syrinscape and shows as not playing; raising it plays it again.

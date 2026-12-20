@@ -165,3 +165,13 @@ export function partAction(volume, stopped) {
   if (volume <= 0) return stopped ? null : 'stop';
   return stopped ? 'play' : 'volume';
 }
+
+/**
+ * Keep a mood's sounds (and the ones stopped at 0) in a small per-browser store, so a reload
+ * doesn't lose a sound that is stopped and so no longer reported as playing.
+ * The newest moods are kept, `max` of them.
+ */
+export function rememberMoodParts(store, moodSid, { seen, stopped }, max = 10) {
+  const rest = Object.entries(store ?? {}).filter(([sid]) => sid !== moodSid);
+  return Object.fromEntries([[moodSid, { seen: [...seen], stopped: [...stopped] }], ...rest].slice(0, max));
+}

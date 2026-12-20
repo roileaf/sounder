@@ -5,6 +5,7 @@ import {
   moodElementSids,
   moodParts,
   partAction,
+  rememberMoodParts,
   normalizeSyrinscapeLive,
   parseSid,
   parseSyrinscapeState,
@@ -212,6 +213,7 @@ export function toggleMood(item) {
     }
     if (live.mood) await stop(live.mood.sid).catch(() => null);
     await play(item.sid);
+    moodRestarted(item.sid);
     await writeLive({ mood: { sid: item.sid, name: item.name } });
   });
 }
@@ -274,6 +276,7 @@ export function togglePauseLive(sid) {
     const set = (e) => (e?.sid === sid ? { ...e, paused } : e);
     await writeLive({ mood: set(live.mood), layers: live.layers.map(set) });
     if (!paused && live.mood?.sid === sid) {
+      moodRestarted(sid);
       quietMoodMusic(sid);
       // The mood comes back at its own levels; put the mood slider's level back on it.
       const level = moodVolume(sid);
@@ -426,8 +429,13 @@ async function readMoodParts(moodSid, playing) {
   const known = new Map((catalog ?? []).map(([sid, kind, name]) => [sid, { kind, name }]));
   const now = moodElementSids(playing, getSyrinscapeLive());
   // Everything the mood has played since it started; a new mood starts a new list.
-  if (moodPartsCache.mood !== moodSid) stoppedParts.clear();
-  const seen = moodPartsCache.mood === moodSid ? moodPartsCache.seen : [];
+  // A new mood (or a reload): start from what this browser remembers of it.
+  const stored = moodPartsCache.mood === moodSid ? null : (getSetting(SETTINGS.syrinscapeMoodParts)?.[moodSid] ?? { seen: [], stopped: [] });
+  if (stored) {
+    stoppedParts.clear();
+    for (const sid of stored.stopped ?? []) stoppedParts.add(sid);
+  }
+  const seen = stored ? (stored.seen ?? []) : moodPartsCache.seen;
   const sids = [...new Set([...seen, ...now])];
   // Elements the catalog doesn't name, and levels not seen yet: ask Syrinscape once each.
   await Promise.all(
@@ -446,6 +454,7 @@ async function readMoodParts(moodSid, playing) {
   // Started a moment ago counts as playing: Syrinscape's state can lag a few seconds.
   const parts = moodParts(sids, known, partNames, new Set([...now, ...recentSids()].filter((s) => !stoppedParts.has(s))));
   const changed = moodPartsCache.mood !== moodSid || JSON.stringify(parts) !== JSON.stringify(moodPartsCache.parts);
+  if (stored || sids.length !== moodPartsCache.seen.length) saveMoodParts(moodSid, sids);
   moodPartsCache = { mood: moodSid, parts, at: Date.now(), seen: sids };
   return changed;
 }
@@ -465,9 +474,11 @@ export function setMoodPartVolume(moodSid, sid, volume) {
         await stop(sid);
         stoppedParts.add(sid);
         markPart(sid, false);
+        saveMoodParts(moodSid);
       } else if (action === 'play') {
         await play(sid);
         stoppedParts.delete(sid);
+        saveMoodParts(moodSid);
         await command(`elements/${parsed.id}/set-current-volume/${value.toFixed(2)}/`);
         markPart(sid, true);
       } else if (action === 'volume') {
@@ -482,6 +493,24 @@ export function setMoodPartVolume(moodSid, sid, volume) {
 
 /** Mood sounds stopped by setting them to 0 (a new mood starts with none). */
 const stoppedParts = new Set();
+
+/** Remember the mood's sounds in this browser, so a reload still lists the stopped ones. */
+function saveMoodParts(moodSid, seen = moodPartsCache.mood === moodSid ? moodPartsCache.seen : []) {
+  const store = rememberMoodParts(getSetting(SETTINGS.syrinscapeMoodParts), moodSid, { seen, stopped: [...stoppedParts] });
+  setSetting(SETTINGS.syrinscapeMoodParts, store).catch((err) => console.error(err));
+}
+
+/** A mood starting (again) plays all its sounds: none is stopped any more. */
+function moodRestarted(moodSid) {
+  const store = getSetting(SETTINGS.syrinscapeMoodParts) ?? {};
+  if (store[moodSid]?.stopped?.length) {
+    setSetting(SETTINGS.syrinscapeMoodParts, { ...store, [moodSid]: { ...store[moodSid], stopped: [] } }).catch((err) => console.error(err));
+  }
+  if (moodPartsCache.mood === moodSid) {
+    stoppedParts.clear();
+    moodPartsCache = { ...moodPartsCache, at: 0 };
+  }
+}
 
 /** Show a mood sound as playing or not right away, before the next check. */
 function markPart(sid, playing) {

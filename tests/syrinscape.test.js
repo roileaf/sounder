@@ -134,3 +134,14 @@ test('a mood sound stops at 0 and plays again above it', async () => {
   assert.equal(partAction(0.4, true), 'play');
   assert.equal(partAction(0.4, false), 'volume');
 });
+
+test('a mood\'s sounds are remembered per mood, newest first, a few moods kept', async () => {
+  const { rememberMoodParts } = await import('../scripts/syrinscape-catalog.js');
+  let store = rememberMoodParts({}, 'm:1', { seen: ['e:1', 'e:2'], stopped: new Set(['e:2']) });
+  assert.deepEqual(store, { 'm:1': { seen: ['e:1', 'e:2'], stopped: ['e:2'] } });
+  store = rememberMoodParts(store, 'm:2', { seen: ['e:3'], stopped: [] });
+  store = rememberMoodParts(store, 'm:1', { seen: ['e:1', 'e:2', 'e:4'], stopped: [] });
+  assert.deepEqual(Object.keys(store), ['m:1', 'm:2']);
+  assert.deepEqual(store['m:1'].seen, ['e:1', 'e:2', 'e:4']);
+  assert.equal(Object.keys(rememberMoodParts(store, 'm:3', { seen: [], stopped: [] }, 2)).length, 2);
+});
