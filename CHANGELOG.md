@@ -3,6 +3,7 @@
 ## 0.1.6
 
 - A mood's sound set to 0 stops in Syrinscape and shows as not playing; raising it plays it again.
+- A mood sound lights up or dims as soon as its slider moves, and one just started isn't dimmed while Syrinscape catches up.
 
 ## 0.1.5
 

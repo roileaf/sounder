@@ -443,7 +443,8 @@ async function readMoodParts(moodSid, playing) {
         }
       }),
   );
-  const parts = moodParts(sids, known, partNames, new Set(now));
+  // Started a moment ago counts as playing: Syrinscape's state can lag a few seconds.
+  const parts = moodParts(sids, known, partNames, new Set([...now, ...recentSids()].filter((s) => !stoppedParts.has(s))));
   const changed = moodPartsCache.mood !== moodSid || JSON.stringify(parts) !== JSON.stringify(moodPartsCache.parts);
   moodPartsCache = { mood: moodSid, parts, at: Date.now(), seen: sids };
   return changed;
@@ -471,6 +472,7 @@ export function setMoodPartVolume(moodSid, sid, volume) {
         markPart(sid, true);
       } else if (action === 'volume') {
         await command(`elements/${parsed.id}/set-current-volume/${value.toFixed(2)}/`);
+        markPart(sid, true);
       }
     } catch (err) {
       console.error(err);

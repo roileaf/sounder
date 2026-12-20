@@ -719,7 +719,12 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       input.oninput = (ev) => syr.setElementVolume(ev.currentTarget.dataset.syrElement, ev.currentTarget.value);
     }
     for (const input of html.querySelectorAll('input[data-syr-part]')) {
-      input.oninput = (ev) => syr.setMoodPartVolume(ev.currentTarget.dataset.mood, ev.currentTarget.dataset.syrPart, ev.currentTarget.value);
+      input.oninput = (ev) => {
+        const { mood, syrPart } = ev.currentTarget.dataset;
+        // Lit or dimmed as the slider moves: at 0 it stops, above 0 it plays.
+        ev.currentTarget.closest('.part')?.classList.toggle('quiet', Number(ev.currentTarget.value) <= 0);
+        syr.setMoodPartVolume(mood, syrPart, ev.currentTarget.value);
+      };
     }
     for (const input of html.querySelectorAll('input[data-syr-mood]')) {
       input.oninput = (ev) => syr.setMoodVolume(ev.currentTarget.dataset.syrMood, ev.currentTarget.value);
