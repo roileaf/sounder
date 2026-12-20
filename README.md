@@ -55,7 +55,7 @@ The **Track analyzer** (wave button in the Sounder window's header) shows what w
 A soundscape is a whole place in sound:
 
 - **Ambience layers**: looping sounds that play together, each at its own level.
-- **Spot effects**: short sounds at random times, each from a random side. List one file per line, or use a wildcard such as `sounds/birds/*.ogg`.
+- **Spot effects**: short sounds at random times, each from a random side. List one file per line, or use a wildcard such as `sounds/birds/*.ogg`. Or drag sounds from the Sounder library onto the editor, or click the **+** on a sound while an editor is open.
 - **Music**: a track or a playlist.
 - **Syrinscape**: a mood and looping elements, saved from the live mix.
 

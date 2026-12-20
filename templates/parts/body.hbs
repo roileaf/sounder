@@ -5,7 +5,7 @@
     </p>
     <ol class="sounder-list">
       {{#each body.items}}
-        <li class="sounder-row kind-{{kind}} {{#if playing}}playing{{/if}} {{#if syrinscape}}syr-row{{/if}}" data-uuid="{{uuid}}">
+        <li class="sounder-row kind-{{kind}} {{#if playing}}playing{{/if}} {{#if syrinscape}}syr-row{{/if}}" data-uuid="{{uuid}}" {{#if @root.isGM}}draggable="true"{{/if}}>
           <button type="button" class="icon big sounder-play" data-action="play" data-tooltip="SOUNDER.PlayHint.{{kind}}">
             <i class="fa-solid {{playIcon}}"></i>
           </button>
@@ -19,6 +19,7 @@
               <i class="fa-solid {{#if previewing}}fa-stop{{else}}fa-headphones{{/if}}"></i>
             </button>
             {{/if}}
+            {{#if @root.editingScape}}<button type="button" class="icon sounder-add-to" data-action="addToScape" data-tooltip="{{localize 'SOUNDER.Editor.AddTo' name=@root.editingScape}}"><i class="fa-solid fa-plus"></i></button>{{/if}}
             {{#if @root.isGM}}<button type="button" class="icon tags {{#if customTags}}on{{/if}}" data-action="editTags" data-tooltip="{{#if customTags}}SOUNDER.Tags.EditedHint{{else}}SOUNDER.Tags.Edit{{/if}}"><i class="fa-solid fa-tags"></i></button>{{/if}}
             <button type="button" class="icon star {{#if favorite}}on{{/if}}" data-action="favorite" data-tooltip="SOUNDER.Favorite"><i class="fa-{{#if favorite}}solid{{else}}regular{{/if}} fa-star"></i></button>
           </div>

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Soundscape editor: drag sounds from the Sounder library or soundboard (or Foundry's playlist sidebar) onto a spot effect, a layer, Add spot effect, Add layer or Music.
+- While a soundscape editor is open, library sounds and soundboard pads get a + that adds them to it: effects as spot effects, ambience as layers, music as its track.
 - Mood tags: festive is heard in the audio (bright, a lilting dance beat, a small band's narrow range) and is never also combat or tension; tavern dances no longer read as fights.
 - Track analyzer: the correction dialog offers all ten moods, including mystery and travel, which come only from names.
 - Even volume: music and ambience play at the library's usual loudness, by how loud Sounder heard them.

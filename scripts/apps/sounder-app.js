@@ -11,7 +11,7 @@ import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape, ge
 import { triggerSpotEffect } from '../spot-effects.js';
 import * as syr from '../syrinscape.js';
 import { TAG_GROUPS, tagText } from '../tagger.js';
-import { SoundscapeEditor } from './soundscape-editor.js';
+import { SOUND_DRAG_TYPE, SoundscapeEditor } from './soundscape-editor.js';
 import { SounderMini } from './sounder-mini.js';
 import { SounderAnalyzer } from './sounder-analyzer.js';
 import { SCAPE_DRAG_TYPE, soundscapeLink } from '../journal-links.js';
@@ -119,6 +119,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       play: SounderApp.#onPlay,
       preview: SounderApp.#onPreview,
       favorite: SounderApp.#onFavorite,
+      addToScape: SounderApp.#onAddToScape,
       editTags: SounderApp.#onEditTags,
       pause: SounderApp.#onPause,
       stopTrack: SounderApp.#onStopTrack,
@@ -255,6 +256,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     };
     return Object.assign(context, {
       isGM: game.user.isGM,
+      // While a soundscape is being edited, library sounds get a "+" that adds them to it.
+      editingScape: game.user.isGM ? (SoundscapeEditor.current?.draftName ?? null) : null,
       tab: this.tab,
       deck: parts.has('deck') ? this.#deckContext(state, scape, syrLive) : null,
       director: parts.has('director') ? this.#directorContext(director, history, state) : null,
@@ -653,6 +656,14 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!html.dataset.sounderDrag) {
       html.dataset.sounderDrag = '1';
       html.addEventListener('dragstart', (event) => {
+        // Library sounds drag into the soundscape editor (effects, layers, music).
+        const sound = event.target.closest?.('.sounder-row[data-uuid], .sounder-pad[data-uuid]');
+        if (sound) {
+          const item = getItem(sound.dataset.uuid);
+          event.dataTransfer.setData('text/plain', JSON.stringify({ type: SOUND_DRAG_TYPE, uuid: sound.dataset.uuid, name: item?.name }));
+          event.dataTransfer.effectAllowed = 'copy';
+          return;
+        }
         const card = event.target.closest?.('.sounder-scape[data-scape-id]');
         if (!card) return;
         const scape = getSoundscape(card.dataset.scapeId);
@@ -977,6 +988,13 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     else if (result.length === auto.size && result.every((t) => auto.has(t))) delete overrides[item.uuid];
     else overrides[item.uuid] = result;
     await setSetting(SETTINGS.tagOverrides, overrides);
+  }
+
+  static #onAddToScape(_event, target) {
+    const editor = SoundscapeEditor.current;
+    if (!editor) return;
+    editor.addSound(SounderApp.#uuid(target));
+    editor.bringToFront();
   }
 
   static #onFavorite(_event, target) {

@@ -173,7 +173,11 @@
       "Suggest": "Suggest effects",
       "SuggestHint": "Add a few short effects from your library and Syrinscape that fit this soundscape name, layers and Syrinscape sounds.",
       "NoSuggestions": "No fitting effects found. Give the soundscape a place in its name (Swamp, Cave, Tavern…) or add ambience layers first.",
-      "Suggested": "Added {count} suggested spot effects. Listen with the headphones and remove what you do not want."
+      "Suggested": "Added {count} suggested spot effects. Listen with the headphones and remove what you do not want.",
+      "DropHint": "You can also drag sounds here from the Sounder library.",
+      "AddTo": "Add to the soundscape \"{name}\"",
+      "Added": "Added {name} to {scape}.",
+      "DropSyrinscapeEffectOnly": "{name} is a Syrinscape sound: it can be a spot effect, but layers and music need a file."
     },
     "Keybinding": {
       "Open": "Open or close Sounder",

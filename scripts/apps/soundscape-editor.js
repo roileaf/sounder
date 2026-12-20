@@ -10,6 +10,9 @@ import { paintRanges } from './ui.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
+/** The library shows "+" buttons only while an editor is open: redraw it when that changes. */
+const refreshLibrary = () => setTimeout(() => foundry.applications.instances.get('sounder-app')?.render({ parts: ['body'] }), 0);
+
 const ICONS = [
   'fa-solid fa-tree',
   'fa-solid fa-mountain',
@@ -28,8 +31,24 @@ const ICONS = [
   'fa-solid fa-hat-wizard',
 ];
 
+/** What a dragged library sound carries (Foundry's own playlist sidebar drags work too). */
+export const SOUND_DRAG_TYPE = 'SounderSound';
+
 /** Create or edit one soundscape: music, looping layers and spot effects. */
 export class SoundscapeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
+  /** The editor the GM used last, which the library's "+" buttons add to. */
+  static #current = null;
+
+  static get current() {
+    // Set on its first render and cleared when it closes, so it already counts while still opening.
+    return this.#current;
+  }
+
+  /** The name of the soundscape being edited, for the library's "+" tooltips. */
+  get draftName() {
+    return this.#draft.name;
+  }
+
   constructor({ soundscapeId = null, ...options } = {}) {
     super(options);
     const existing = getSoundscape(soundscapeId);
@@ -101,6 +120,99 @@ export class SoundscapeEditor extends HandlebarsApplicationMixin(ApplicationV2) 
   _onRender(context, options) {
     super._onRender(context, options);
     paintRanges(this.element);
+    const first = SoundscapeEditor.#current !== this;
+    SoundscapeEditor.#current = this;
+    if (first) refreshLibrary();
+    this.#bindDrops();
+  }
+
+  bringToFront() {
+    super.bringToFront();
+    if (SoundscapeEditor.#current !== this) {
+      SoundscapeEditor.#current = this;
+      refreshLibrary();
+    }
+  }
+
+  /** Library sounds dropped on the editor: onto an effect or layer, or onto a section to add one. */
+  #bindDrops() {
+    const el = this.element;
+    if (el.dataset.sounderDrops) return;
+    el.dataset.sounderDrops = '1';
+    const zone = (event) => event.target.closest?.('[data-drop]');
+    el.addEventListener('dragover', (event) => {
+      const target = zone(event);
+      if (!target) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      for (const z of el.querySelectorAll('.sounder-drop-over')) if (z !== target) z.classList.remove('sounder-drop-over');
+      target.classList.add('sounder-drop-over');
+    });
+    el.addEventListener('dragleave', (event) => {
+      const target = zone(event);
+      if (target && !target.contains(event.relatedTarget)) target.classList.remove('sounder-drop-over');
+    });
+    el.addEventListener('drop', (event) => {
+      const target = zone(event);
+      for (const z of el.querySelectorAll('.sounder-drop-over')) z.classList.remove('sounder-drop-over');
+      if (!target) return;
+      let data;
+      try {
+        data = JSON.parse(event.dataTransfer.getData('text/plain'));
+      } catch {
+        return;
+      }
+      if (![SOUND_DRAG_TYPE, 'PlaylistSound'].includes(data?.type) || !data.uuid) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const { drop, index } = target.dataset;
+      this.addSound(data.uuid, { into: drop, index: index === undefined ? null : Number(index) });
+    });
+  }
+
+  /**
+   * Put a library sound into this soundscape.
+   * @param {string} uuid a playlist sound or a Syrinscape element
+   * @param {{into?: string|null, index?: number|null}} [where] into: 'shot' / 'layer' (an existing
+   *   one at index), 'shots' / 'layers' / 'music' (a section); left out, the sound's kind decides
+   */
+  addSound(uuid, { into = null, index = null } = {}) {
+    const item = getItem(uuid);
+    const doc = item ? null : fromUuidSync(uuid);
+    const name = item?.name ?? doc?.name ?? null;
+    const path = item?.path ?? doc?.path ?? null;
+    const kind = item?.kind ?? null;
+    const syrinscape = isSyrinscapeUuid(uuid);
+    // A spot effect plays a file or a Syrinscape one-shot; a layer and the music need a file.
+    const src = syrinscape ? uuid : path;
+    if (!src) return false;
+    const target = into ?? (kind === 'ambience' ? 'layers' : kind === 'music' ? 'music' : 'shots');
+    const fail = (key) => {
+      ui.notifications.warn(game.i18n.format(key, { name: name ?? src }));
+      return false;
+    };
+    this.#syncDraft();
+    if (target === 'shot' && this.#draft.oneShots[index]) {
+      const shot = this.#draft.oneShots[index];
+      shot.srcs = parseSrcList([...shot.srcs, src]);
+    } else if (target === 'shots' || target === 'shot') {
+      this.#draft.oneShots.push(normalizeOneShot({ name, srcs: [src] }));
+    } else if (syrinscape) {
+      return fail('SOUNDER.Editor.DropSyrinscapeEffectOnly');
+    } else if (target === 'layer' && this.#draft.layers[index]) {
+      const layer = this.#draft.layers[index];
+      const unnamed = !layer.name || layer.name === 'Layer' || layer.name === nameFromSrc(layer.src);
+      layer.src = path;
+      if (unnamed) layer.name = name ?? nameFromSrc(path);
+    } else if (target === 'layers' || target === 'layer') {
+      this.#draft.layers.push(normalizeLayer({ name, src: path }));
+    } else if (target === 'music') {
+      if (!item && doc?.documentName !== 'PlaylistSound') return false;
+      this.#draft.music = { playlistId: null, trackUuid: uuid };
+    } else return false;
+    ui.notifications.info(game.i18n.format('SOUNDER.Editor.Added', { name: name ?? src, scape: this.#draft.name }));
+    this.render();
+    return true;
   }
 
   _onChangeForm(formConfig, event) {
@@ -112,6 +224,10 @@ export class SoundscapeEditor extends HandlebarsApplicationMixin(ApplicationV2) 
     super._onClose(options);
     runner.stopPreviews();
     syr.stopSyrinscapePreview();
+    if (SoundscapeEditor.#current === this) {
+      SoundscapeEditor.#current = null;
+      refreshLibrary();
+    }
   }
 
   /** Read the form back into the draft so add/remove re-renders keep typed values. */
