@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6
 
 - A mood's sound set to 0 stops in Syrinscape and shows as not playing; raising it plays it again.
 
