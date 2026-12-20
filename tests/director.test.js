@@ -196,3 +196,23 @@ test('combat picks spread across playlists and rotate', async () => {
   assert.equal(nextPick(picks, ['a1', 'a2', 'b1', 'c1']).item.name, 'a1');
   assert.equal(nextPick([], ['x']), null);
 });
+
+test('Hebrew scene names are tagged, with attached prefixes', () => {
+  assert.ok(tagText('Hex 10.20 — מנהרת העין').has('cave'));
+  assert.ok(tagText('הקס 10.20 — חורבות בשקיעה').has('ruins'));
+  assert.ok(tagText('במערה האפלה').has('cave'));
+  assert.ok(tagText('ויער').has('forest'));
+  // Not a word in the list, even if it starts like one.
+  assert.equal(tagText('מערבון').size, 0);
+});
+
+test('time of day alone suggests no ambience', () => {
+  const items = [
+    { uuid: 'ship', name: 'Idle Ship Deck At Night', kind: 'ambience', tags: ['water', 'night', 'city'] },
+    { uuid: 'cave', name: 'Dripping Cave', kind: 'ambience', tags: ['cave'] },
+  ];
+  const nightOnly = contextTags({ sceneName: 'מקום', darkness: 0.8 });
+  assert.equal(suggestMix(items, nightOnly).ambience.length, 0);
+  const tunnel = contextTags({ sceneName: 'Hex 10.20 — מנהרת העין', darkness: 0.8 });
+  assert.deepEqual(suggestMix(items, tunnel).ambience.map((r) => r.item.uuid), ['cave']);
+});

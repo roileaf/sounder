@@ -1,8 +1,8 @@
 <div class="sounder-pad" data-uuid="{{uuid}}">
   <button type="button" class="sounder-pad-fire" data-action="play" data-tooltip="SOUNDER.PlayHint.sfx">
     <i class="{{icon}}"></i>
-    <span class="sounder-pad-name" title="{{name}}">{{name}}</span>
-    <small class="sounder-pad-source" title="{{playlistName}}">{{#if syrinscape}}<i class="fa-solid fa-dragon"></i> {{/if}}{{playlistName}}</small>
+    <span class="sounder-pad-name" data-sounder-overflow>{{name}}</span>
+    <small class="sounder-pad-source" data-sounder-overflow>{{#if syrinscape}}<i class="fa-solid fa-dragon"></i> {{/if}}{{playlistName}}</small>
   </button>
   <button type="button" class="sounder-pad-star {{#if favorite}}on{{/if}}" data-action="favorite" data-tooltip="SOUNDER.Favorite">
     <i class="fa-{{#if favorite}}solid{{else}}regular{{/if}} fa-star"></i>

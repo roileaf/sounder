@@ -195,3 +195,24 @@ export function fixMusicLayers(scape, isMusic) {
   });
   return { scape: changed ? { ...scape, music, layers } : scape, changed };
 }
+
+/**
+ * Syrinscape music belongs in the music slot, not among the Syrinscape ambience layers. It becomes
+ * the soundscape's music when there is none; otherwise the soundscape's own music wins.
+ * @param {object} scape normalized soundscape
+ * @param {(sid: string) => boolean} isMusic
+ * @returns {{scape: object, changed: number}}
+ */
+export function fixSyrinscapeMusic(scape, isMusic) {
+  const music = scape.syrinscape.layers.filter((l) => isMusic(l.sid));
+  if (!music.length) return { scape, changed: 0 };
+  const hasMusic = !!(scape.music.playlistId || scape.music.trackUuid);
+  return {
+    scape: {
+      ...scape,
+      music: hasMusic ? scape.music : { ...scape.music, trackUuid: `syrinscape:${music[0].sid}` },
+      syrinscape: { ...scape.syrinscape, layers: scape.syrinscape.layers.filter((l) => !isMusic(l.sid)) },
+    },
+    changed: music.length,
+  };
+}

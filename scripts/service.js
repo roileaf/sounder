@@ -1,7 +1,7 @@
 import { MODULE_ID } from './constants.js';
 import { recordPlay } from './director.js';
 import { getItem, getLibrary, isLongSound, isMusicSound } from './library.js';
-import { normalizeActiveState, normalizeLayer, normalizeOneShot, normalizeSoundscape, fixMusicLayers, splitLongEffects } from './model.js';
+import { normalizeActiveState, normalizeLayer, normalizeOneShot, normalizeSoundscape, fixMusicLayers, fixSyrinscapeMusic, splitLongEffects } from './model.js';
 import { soundscapeTagWeights, suggestSpotEffects } from './spot-suggest.js';
 import { playPlaylist } from './music.js';
 import * as syr from './syrinscape.js';
@@ -115,6 +115,10 @@ export async function toggleLayer(uuid) {
   const item = getItem(uuid);
   if (!item) return;
   if (item.source === 'syrinscape') {
+    // Syrinscape music is music, never an ambience layer.
+    if (isSyrinscapeMusic(item.sid)) {
+      return syr.getSyrinscapeLive().music?.sid === item.sid ? syr.stopMusicElement() : playMusic(uuid);
+    }
     const wasLive = syr.isSyrinscapeLive(item.sid);
     await syr.toggleLayerElement(item);
     if (!wasLive) await rememberPlay(uuid);
@@ -149,7 +153,9 @@ export async function applySuggestion({ musicUuid = null, ambienceUuids = [] }) 
   requireGM();
   const items = ambienceUuids.map(getItem).filter(Boolean);
   const layers = items.filter((i) => i.source !== 'syrinscape').map(layerFromItem);
-  const syrLayers = items.filter((i) => i.source === 'syrinscape').map((i) => ({ sid: i.sid, name: i.name }));
+  const syrLayers = items
+    .filter((i) => i.source === 'syrinscape' && !isSyrinscapeMusic(i.sid))
+    .map((i) => ({ sid: i.sid, name: i.name }));
   await writeState({ id: null, mix: {}, extra: layers });
   // Syrinscape keeps only what the suggestion asks for (its music is handled by playMusic).
   if (syr.canControlSyrinscape()) {
@@ -277,7 +283,8 @@ export async function activateSoundscape(id, { combat, extra = [], skipMusic = f
     // A soundscape without music leaves the current music alone, Syrinscape's included.
     const hasMusic = !skipMusic && !!(scape.music.trackUuid || scape.music.playlistId);
     const music = !hasMusic || isSyrinscapeUuid(scape.music.trackUuid) ? live.music : null;
-    await syr.applySet({ mood: scape.syrinscape.mood, music, layers: scape.syrinscape.layers });
+    const layers = scape.syrinscape.layers.filter((l) => !isSyrinscapeMusic(l.sid));
+    await syr.applySet({ mood: scape.syrinscape.mood, music, layers });
     // The soundscape's own music wins over music the mood brings.
     if (hasMusic && scape.syrinscape.mood) syr.quietMoodMusic(scape.syrinscape.mood.sid);
   }
@@ -460,17 +467,26 @@ export async function setCombatPlaylist(id) {
 export function tidySoundscape(scape) {
   const effects = splitLongEffects(scape, isLongSound);
   const music = fixMusicLayers(effects.scape, isMusicSound);
-  return { scape: music.scape, moved: effects.moved, musicOff: music.changed };
+  const syrMusic = fixSyrinscapeMusic(music.scape, isSyrinscapeMusic);
+  return { scape: syrMusic.scape, moved: effects.moved, musicOff: music.changed + syrMusic.changed };
+}
+
+/** Is this Syrinscape element music (by the library, or the full catalog when genres hide it)? */
+export function isSyrinscapeMusic(sid) {
+  return getItem(`syrinscape:${sid}`)?.kind === 'music' || syr.isMusicElement(sid);
 }
 
 /**
  * One-time fixes to saved soundscapes, run by the active GM on load.
  * 2: loops filed as spot effects become switched-off layers; music among the layers is switched off.
  */
-const DATA_VERSION = 2;
+const DATA_VERSION = 3;
 
 export async function upgradeSoundscapes() {
   if (getSetting(SETTINGS.dataVersion) >= DATA_VERSION) return;
+  // 3: Syrinscape music among the layers moves to the music slot; that needs the catalog.
+  if (syr.syrinscapeEnabled()) await syr.loadCatalog().catch(() => null);
+  if (syr.syrinscapeEnabled() && !syr.catalogInfo().count) return;
   let moved = 0;
   let musicOff = 0;
   const list = getSoundscapes().map((scape) => {

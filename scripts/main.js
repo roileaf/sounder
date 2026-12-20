@@ -1,5 +1,6 @@
 import { SounderApp } from './apps/sounder-app.js';
 import { SounderMini } from './apps/sounder-mini.js';
+import { installOverflowTooltips } from './apps/ui.js';
 import { SoundscapeEditor } from './apps/soundscape-editor.js';
 import { currentSuggestion, registerAutomation } from './automation.js';
 import { MODULE_ID, SOCKET } from './constants.js';
@@ -18,6 +19,7 @@ import { restartSpotEffects, stopSpotEffects, triggerSpotEffect } from './spot-e
 
 Hooks.once('init', () => {
   registerSettings();
+  installOverflowTooltips();
   registerAreaSoundscapes();
   registerJournalLinks();
   foundry.applications.handlebars.loadTemplates([`modules/${MODULE_ID}/templates/parts/pad.hbs`]);

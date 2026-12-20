@@ -25,7 +25,7 @@
     "FitsScene": "fits this scene",
     "NoMusic": "No music playing.",
     "NoAmbience": "No ambience yet. Add sounds from the library, or take the suggestion below.",
-    "AlsoPlaying": "Also playing from playlists",
+    "AlsoPlaying": "Also playing: {count}",
     "StopEverything": "Fade out everything",
     "StopMusic": "Stop music",
     "StopAmbience": "Stop ambience",
@@ -367,7 +367,8 @@
       "CombatOn": "In combat: {music}",
       "NoPadsHint": "Spot effects of the playing soundscape and your starred effects show up here as one-tap buttons.",
       "ShowLayers": "Show the layers and their volumes",
-      "HideLayers": "Hide the layers"
+      "HideLayers": "Hide the layers",
+      "FromPlaylists": "Also playing from playlists"
     },
     "OpenHint": "Click: Sounder window · Right-click: mini player",
     "Region": {

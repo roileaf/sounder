@@ -17,8 +17,8 @@
             <div class="sounder-now-head">
               <i class="sounder-eq syr" aria-hidden="true"><span></span><span></span><span></span></i>
               <div class="sounder-now-title">
-                <strong title="{{name}}">{{name}}</strong>
-                <small title="{{source}}">{{source}}</small>
+                <strong data-sounder-overflow>{{name}}</strong>
+                <small data-sounder-overflow>{{source}}</small>
               </div>
               <div class="sounder-now-controls">
                 <button type="button" class="icon" data-action="syrStop" data-sid="{{sid}}" data-tooltip="SOUNDER.StopMusic"><i class="fa-solid fa-stop"></i></button>
@@ -35,8 +35,8 @@
             <div class="sounder-now-head">
               <i class="sounder-eq off" aria-hidden="true"><span></span><span></span><span></span></i>
               <div class="sounder-now-title">
-                <strong title="{{name}}">{{name}}</strong>
-                <small title="{{source}}">{{source}} · {{time}}{{#if duration}} / {{duration}}{{/if}}</small>
+                <strong data-sounder-overflow>{{name}}</strong>
+                <small data-sounder-overflow>{{source}} · {{time}}{{#if duration}} / {{duration}}{{/if}}</small>
               </div>
               <div class="sounder-now-controls">
                 <button type="button" class="icon primary" data-action="pause" data-tooltip="SOUNDER.Resume"><i class="fa-solid fa-play"></i></button>
@@ -49,8 +49,8 @@
             <div class="sounder-now-head">
               <i class="sounder-eq {{#if paused}}off{{/if}}" aria-hidden="true"><span></span><span></span><span></span></i>
               <div class="sounder-now-title">
-                <strong title="{{name}}">{{name}}</strong>
-                <small title="{{source}}">{{source}}{{#if ../deck.moreMusic}} · +{{../deck.moreMusic}}{{/if}}</small>
+                <strong data-sounder-overflow>{{name}}</strong>
+                <small data-sounder-overflow>{{source}}{{#if ../deck.moreMusic}} · +{{../deck.moreMusic}}{{/if}}</small>
               </div>
               <div class="sounder-now-controls">
                 <button type="button" class="icon big primary" data-action="pause" data-tooltip="{{#if paused}}SOUNDER.Resume{{else}}SOUNDER.Pause{{/if}}"><i class="fa-solid {{#if paused}}fa-play{{else}}fa-pause{{/if}}"></i></button>
@@ -91,13 +91,13 @@
               <input type="range" min="0" max="1" step="0.01" value="{{deck.master}}" data-master-level><span></span></label>
           {{/if}}
           {{#each deck.layers}}
-            <label class="sounder-mix-row"><span title="{{name}}">{{name}}</span>
+            <label class="sounder-mix-row"><span data-sounder-overflow>{{name}}</span>
               <input type="range" min="0" max="1" step="0.01" value="{{level}}" data-layer-level="{{id}}">
               {{#if removable}}<button type="button" class="icon small" data-action="removeLayer" data-layer-id="{{id}}" data-tooltip="SOUNDER.RemoveLayer"><i class="fa-solid fa-xmark"></i></button>{{else}}<span></span>{{/if}}
             </label>
           {{/each}}
           {{#each deck.syrLayers}}
-            <label class="sounder-mix-row syr"><span title="{{name}}"><i class="fa-solid {{#if mood}}fa-clapperboard{{else}}fa-dragon{{/if}}"></i> {{name}}</span>
+            <label class="sounder-mix-row syr"><span data-sounder-overflow><i class="fa-solid {{#if mood}}fa-clapperboard{{else}}fa-dragon{{/if}}"></i> {{name}}</span>
               {{#if mood}}<small>{{localize "SOUNDER.Syrinscape.Mood"}}</small>{{else}}<input type="range" min="0" max="1" step="0.05" value="{{level}}" data-syr-element="{{sid}}">{{/if}}
               <button type="button" class="icon small" data-action="syrStop" data-sid="{{sid}}" data-tooltip="SOUNDER.RemoveLayer"><i class="fa-solid fa-xmark"></i></button>
             </label>
@@ -127,7 +127,7 @@
       </button>
     {{/with}}
     {{#if deck.other}}
-      <span class="sounder-other" title="{{deck.other.names}}"><i class="fa-solid fa-list"></i> {{localize "SOUNDER.AlsoPlaying"}} {{deck.other.count}}
+      <span class="sounder-other" data-tooltip-text="{{deck.other.names}}"><i class="fa-solid fa-list"></i> {{localize "SOUNDER.AlsoPlaying" count=deck.other.count}}
         <button type="button" class="icon small" data-action="stopOther" data-tooltip="SOUNDER.Stop"><i class="fa-solid fa-stop"></i></button></span>
     {{/if}}
     {{#if isGM}}<button type="button" class="icon sounder-mini-open" data-action="openMini" data-tooltip="SOUNDER.Mini.Open"><i class="fa-regular fa-window-restore"></i></button>{{/if}}

@@ -10,8 +10,8 @@
             <i class="fa-solid {{playIcon}}"></i>
           </button>
           <div class="sounder-row-main">
-            <strong title="{{name}}"><i class="{{icon}} sounder-kind"></i> {{name}}</strong>
-            <small title="{{playlistName}}">{{#if syrinscape}}<i class="fa-solid fa-dragon sounder-syr-mark" data-tooltip="Syrinscape"></i> {{/if}}{{playlistName}}{{#if tagLabels}}<span class="sounder-row-tags"> · {{tagLabels}}</span>{{/if}}</small>
+            <strong data-sounder-overflow><i class="{{icon}} sounder-kind"></i> {{name}}</strong>
+            <small data-sounder-overflow>{{#if syrinscape}}<i class="fa-solid fa-dragon sounder-syr-mark" data-tooltip="Syrinscape"></i> {{/if}}{{playlistName}}{{#if tagLabels}}<span class="sounder-row-tags"> · {{tagLabels}}</span>{{/if}}</small>
           </div>
           <div class="sounder-row-actions">
             {{#if canPreview}}

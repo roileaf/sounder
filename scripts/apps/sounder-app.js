@@ -315,7 +315,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       inCombat: !!state.combat,
       canSave: !!(state.extra.length || syrLayers.length),
       mixDirty: !!scape && Object.keys(state.mix).some((id) => scape.layers.some((l) => l.id === id)),
-      other: other.length ? { count: other.length, names: other.slice(0, 3).map((t) => t.name).join(', ') } : null,
+      other: other.length ? { count: other.length, names: other.map((t) => `${t.name} (${t.parent.name})`).join(' · ') } : null,
       syrinscape: this.#syrinscapeToolbar(),
       combatMusic: this.#combatMusicContext(),
     };

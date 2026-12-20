@@ -2,12 +2,12 @@
 {{#if director.compact}}
   <div class="sounder-director-line">
     <i class="fa-solid fa-wand-magic-sparkles sounder-director-icon"></i>
-    <strong class="sounder-director-scene-name" title="{{director.sceneName}}">{{director.sceneName}}</strong>
+    <strong class="sounder-director-scene-name" data-sounder-overflow>{{director.sceneName}}</strong>
     <span class="sounder-director-pick">
       {{#if director.linked}}
         <i class="{{director.linked.icon}}"></i> {{localize "SOUNDER.Director.Linked"}} <strong>{{director.linked.name}}</strong>
       {{else if director.suggestion}}
-        {{localize "SOUNDER.Director.Suggested"}}: <strong title="{{director.suggestion.names}}">{{director.suggestion.names}}</strong>{{#if director.suggestion.why}} <small>· {{director.suggestion.why}}</small>{{/if}}
+        {{localize "SOUNDER.Director.Suggested"}}: <strong data-sounder-overflow>{{director.suggestion.names}}</strong>{{#if director.suggestion.why}} <small>· {{director.suggestion.why}}</small>{{/if}}
       {{else if (eq director.mode "off")}}
         <small>{{localize "SOUNDER.Director.Off"}}</small>
       {{else}}

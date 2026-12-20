@@ -109,7 +109,12 @@ export function nextPick(picks, recent = []) {
 export function suggestMix(items, context, { history = {}, maxAmbience = 2 } = {}) {
   // A weak hint like "it's daytime" alone isn't enough to suggest anything.
   const music = rank(items, context, { kind: 'music', history, limit: 5, minScore: 1 });
-  const ambience = rank(items, context, { kind: 'ambience', history, limit: 30, minScore: 1 });
+  // Ambience has to fit the place or weather: "it's night" alone would offer a city ship deck
+  // for an underground tunnel.
+  const telling = [...context.tags.keys()].filter((t) => t !== 'night' && t !== 'day' && t !== 'combat');
+  const ambience = rank(items, context, { kind: 'ambience', history, limit: 30, minScore: 1 }).filter((r) =>
+    r.item.tags.some((t) => telling.includes(t)),
+  );
   const chosen = [];
   const covered = new Set();
   for (const candidate of ambience) {

@@ -280,7 +280,7 @@ export function applySet({ mood = null, music = null, layers = [] } = {}) {
 let musicSids = null;
 
 /** Element ids the catalog lists as music, in every genre. */
-function isMusicElement(sid) {
+export function isMusicElement(sid) {
   musicSids ??= new Set((catalog ?? []).filter(([, kind]) => kind === 'music').map(([id]) => id));
   return musicSids.has(sid);
 }

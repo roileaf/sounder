@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Hebrew scene and soundscape names are understood by the director (מנהרה, מערה, חורבות, יער…); time of day alone no longer picks an ambience.
+- Syrinscape music always goes to the music slot, never the ambience layers.
+- Mini player lists playlist tracks playing outside Sounder, with volume and stop.
+- Cut-off names show their full text as a tooltip, only when cut off (no more browser title tooltips).
 - Soundscape layers can be removed for the moment from the deck and mini player; the saved soundscape keeps them.
 - Mini player: 262px wide (fits under a clock widget), and shows each ambience layer with its volume.
 - Soundscapes tidied once on load: loops filed as spot effects become switched-off layers, music among the ambience layers is switched off. Spot effects only ever fire short sounds.

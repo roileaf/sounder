@@ -2032,3 +2032,10 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
   width: 18px; height: 18px; padding: 0; display: grid; place-items: center; font-size: 10px; opacity: 0;
 }
 .sounder-mini-layer:hover button.icon, .sounder-mini-layer:focus-within button.icon { opacity: 1; }
+
+/* Mini player: playlist tracks playing outside Sounder. */
+.sounder-mini-other { display: flex; flex-direction: column; gap: 1px; padding: 4px 2px 4px 4px; border-top: 1px solid var(--sd-line); }
+.sounder-mini-heading { color: var(--sd-text-faint); font-size: var(--font-size-10, 10px); text-transform: uppercase; letter-spacing: 0.04em; padding-bottom: 2px; }
+.sounder-mini-heading i { margin-right: 4px; }
+.sounder-mini-other .sounder-mini-layer span small { color: var(--sd-text-faint); }
+.sounder-mini-other .sounder-mini-layer { padding-left: 18px; }

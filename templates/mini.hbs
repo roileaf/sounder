@@ -3,7 +3,7 @@
     <i class="fa-solid fa-music sounder-mini-icon"></i>
     {{#if music}}
       <div class="sounder-mini-title">
-        <strong title="{{music.name}}">{{music.name}}</strong>
+        <strong data-sounder-overflow>{{music.name}}</strong>
         <small>{{#if music.paused}}{{localize "SOUNDER.Paused"}} · {{/if}}{{music.source}}</small>
       </div>
       {{#if music.syrinscape}}
@@ -23,7 +23,7 @@
     <i class="{{#if ambience}}{{ambience.icon}}{{else}}fa-solid fa-wind{{/if}} sounder-mini-icon"></i>
     {{#if ambience}}
       <div class="sounder-mini-title">
-        <strong title="{{ambience.name}}">{{ambience.name}}</strong>
+        <strong data-sounder-overflow>{{ambience.name}}</strong>
         <button type="button" class="sounder-mini-layercount" data-action="toggleLayers" data-tooltip="{{#if ambience.open}}SOUNDER.Mini.HideLayers{{else}}SOUNDER.Mini.ShowLayers{{/if}}">{{ambience.layers}} {{localize "SOUNDER.Layers"}} <i class="fa-solid {{#if ambience.open}}fa-chevron-up{{else}}fa-chevron-down{{/if}}"></i></button>
       </div>
       {{#if ambience.showMaster}}<input type="range" min="0" max="1" step="0.01" value="{{ambience.master}}" data-master-level aria-label="{{localize 'SOUNDER.Master'}}">{{/if}}
@@ -35,15 +35,27 @@
   {{#if ambience.open}}
     <div class="sounder-mini-layers">
       {{#each ambience.mix}}
-        <label class="sounder-mini-layer"><span title="{{name}}">{{name}}</span>
+        <label class="sounder-mini-layer"><span data-sounder-overflow>{{name}}</span>
           <input type="range" min="0" max="1" step="0.01" value="{{level}}" data-layer-level="{{id}}" aria-label="{{name}}">
           <button type="button" class="icon" data-action="removeLayer" data-layer-id="{{id}}" data-tooltip="SOUNDER.RemoveLayer"><i class="fa-solid fa-xmark"></i></button>
         </label>
       {{/each}}
       {{#each ambience.syrMix}}
-        <label class="sounder-mini-layer syr"><span title="{{name}}"><i class="fa-solid {{#if mood}}fa-clapperboard{{else}}fa-dragon{{/if}}"></i> {{name}}</span>
+        <label class="sounder-mini-layer syr"><span data-sounder-overflow><i class="fa-solid {{#if mood}}fa-clapperboard{{else}}fa-dragon{{/if}}"></i> {{name}}</span>
           {{#if mood}}<small>{{localize "SOUNDER.Syrinscape.Mood"}}</small>{{else}}<input type="range" min="0" max="1" step="0.05" value="{{level}}" data-syr-element="{{sid}}" aria-label="{{name}}">{{/if}}
           <button type="button" class="icon" data-action="syrStop" data-sid="{{sid}}" data-tooltip="SOUNDER.RemoveLayer"><i class="fa-solid fa-xmark"></i></button>
+        </label>
+      {{/each}}
+    </div>
+  {{/if}}
+
+  {{#if other.length}}
+    <div class="sounder-mini-other">
+      <small class="sounder-mini-heading"><i class="fa-solid fa-list"></i> {{localize "SOUNDER.Mini.FromPlaylists"}}</small>
+      {{#each other}}
+        <label class="sounder-mini-layer"><span data-sounder-overflow>{{name}} <small>· {{source}}</small></span>
+          <input type="range" min="0" max="1" step="0.01" value="{{volume}}" data-track-volume="{{uuid}}" aria-label="{{name}}">
+          <button type="button" class="icon" data-action="stopTrack" data-uuid="{{uuid}}" data-tooltip="SOUNDER.Stop"><i class="fa-solid fa-xmark"></i></button>
         </label>
       {{/each}}
     </div>
@@ -52,7 +64,7 @@
   {{#if suggestion}}
     <div class="sounder-mini-row suggest">
       <i class="fa-solid fa-wand-magic-sparkles sounder-mini-icon"></i>
-      <span class="sounder-mini-title"><small>{{localize "SOUNDER.Director.Suggested"}}</small> <strong title="{{suggestion.names}}">{{suggestion.names}}</strong></span>
+      <span class="sounder-mini-title"><small>{{localize "SOUNDER.Director.Suggested"}}</small> <strong data-sounder-overflow>{{suggestion.names}}</strong></span>
       <button type="button" class="sounder-go small" data-action="applySuggestion" data-music="{{suggestion.music}}" data-ambience="{{suggestion.ambience}}">{{localize "SOUNDER.Mini.Play"}}</button>
     </div>
   {{/if}}

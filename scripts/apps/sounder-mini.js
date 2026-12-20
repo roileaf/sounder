@@ -66,6 +66,10 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       fireEffect: (_event, target) => service.fireEffect(target.dataset.uuid),
       applySuggestion: SounderMini.#onApplySuggestion,
       removeLayer: (_event, target) => service.removeLayer(target.dataset.layerId),
+      stopTrack: (_event, target) => {
+        const track = fromUuidSync(target.dataset.uuid);
+        return track?.parent.stopSound(track);
+      },
       toggleLayers: SounderMini.#onToggleLayers,
     },
   };
@@ -96,6 +100,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     return Object.assign(context, {
       music: this.#musicContext(),
       ambience: this.#ambienceContext(state, scape),
+      other: this.#otherContext(),
       pads: this.#pads(scape),
       combat: this.#combatContext(state),
       suggestion: this.#suggestion(state),
@@ -145,6 +150,18 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       mix,
       syrMix,
     };
+  }
+
+  /** Playlist tracks playing outside Sounder's music and ambience (a scene's playlist, a soundboard). */
+  #otherContext() {
+    const shown = service.playingMusicTracks()[0] ?? service.pausedMusicTrack();
+    const tracks = music.getPlayingTracks().filter((t) => t.playing && t.uuid !== shown?.uuid);
+    return tracks.map((t) => ({
+      uuid: t.uuid,
+      name: t.name,
+      source: t.parent.name,
+      volume: foundry.audio.AudioHelper.volumeToInput(t.volume),
+    }));
   }
 
   /** One-tap effects: the soundscape's spot effects first, then favorite effects. */

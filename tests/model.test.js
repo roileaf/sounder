@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fixMusicLayers, indexedToArray, nameFromSrc, normalizeActiveState, normalizeOneShot, normalizeSoundscape, normalizeSoundscapes, parseSrcList, splitLongEffects } from '../scripts/model.js';
+import { fixMusicLayers, fixSyrinscapeMusic, indexedToArray, nameFromSrc, normalizeActiveState, normalizeOneShot, normalizeSoundscape, normalizeSoundscapes, parseSrcList, splitLongEffects } from '../scripts/model.js';
 
 test('parseSrcList trims, drops blanks and duplicates', () => {
   assert.deepEqual(parseSrcList('a.ogg\r\n  b.ogg \n\n a.ogg'), ['a.ogg', 'b.ogg']);
@@ -103,4 +103,21 @@ test('music among the ambience layers is switched off, or becomes the music when
   const b = fixMusicLayers(normalizeSoundscape({ ...withMusic, music: {} }), isMusic);
   assert.equal(b.scape.music.trackUuid, 'Playlist.X.PlaylistSound.Y');
   assert.equal(fixMusicLayers(a.scape, isMusic).changed, 0);
+});
+
+test('Syrinscape music moves from the layers to the music slot', () => {
+  const scape = normalizeSoundscape({
+    id: 's',
+    name: 'Tavern',
+    syrinscape: { layers: [{ sid: 'e:1', name: 'Crowd' }, { sid: 'e:2', name: 'Bardic lutist' }] },
+  });
+  const isMusic = (sid) => sid === 'e:2';
+  const a = fixSyrinscapeMusic(scape, isMusic);
+  assert.equal(a.changed, 1);
+  assert.equal(a.scape.music.trackUuid, 'syrinscape:e:2');
+  assert.deepEqual(a.scape.syrinscape.layers.map((l) => l.sid), ['e:1']);
+  // With music of its own, the soundscape keeps it.
+  const b = fixSyrinscapeMusic(normalizeSoundscape({ ...scape, music: { playlistId: 'P' } }), isMusic);
+  assert.equal(b.scape.music.playlistId, 'P');
+  assert.equal(b.scape.music.trackUuid, null);
 });

@@ -66,12 +66,66 @@ const STOP = new Set(['battlemap', 'battlemaps', 'battlemat', 'battlemats', 'map
 /** Words that start like a tag keyword but mean something else ("morningstar" is a weapon, not a morning). */
 const FALSE_FRIENDS = new Set(['morningstar', 'morningstars', 'nightstick', 'nightsticks', 'sunblade', 'firearm', 'firearms', 'stormbringer']);
 
+/**
+ * Hebrew place and mood words (scene and soundscape names in Hebrew worlds). Whole words, matched
+ * after taking off up to two attached prefixes: "במערה", "ומנהרת", "שבחורבות".
+ */
+export const HEBREW = Object.freeze({
+  cave: ['מערה', 'מערת', 'מערות', 'מנהרה', 'מנהרת', 'מנהרות', 'מחילה', 'מחילת', 'מחילות', 'מכרה', 'מכרות', 'מאורה', 'מאורת', 'מעמקים', 'תת-קרקעי'],
+  dungeon: ['צינוק', 'צינוקות', 'כלא', 'מרתף', 'מרתפי', 'מרתפים', 'קבר', 'קברים', 'קברי', 'קריפטה', 'מבוך'],
+  ruins: ['חורבה', 'חורבות', 'חורבת', 'הריסות', 'נטוש', 'נטושה'],
+  forest: ['יער', 'יערות', 'חורש', 'חורשה', 'חורשת'],
+  swamp: ['ביצה', 'ביצות', 'ביצת', 'טובעני', 'טובענית'],
+  water: ['נהר', 'אגם', 'ים', 'חוף', 'מפל', 'נחל', 'ספינה', 'נמל', 'מעיין', 'אי'],
+  mountain: ['הר', 'הרים', 'הרי', 'צוק', 'צוקים', 'פסגה', 'פסגת', 'מעבר'],
+  hills: ['גבעה', 'גבעות', 'גבעת'],
+  plains: ['מישור', 'מישורים', 'שדה', 'שדות', 'ערבה', 'ערבות', 'אחו', 'חווה'],
+  city: ['עיר', 'עירוני', 'שוק', 'רחוב', 'בירה', 'בירת'],
+  village: ['כפר', 'כפרי', 'כפרים', 'יישוב', 'מאחז', 'עמדת'],
+  tavern: ['פונדק', 'מסבאה', 'מסבאת', 'מרזח'],
+  castle: ['טירה', 'טירת', 'מבצר', 'מבצרי', 'ארמון', 'מצודה', 'מצודת', 'כס'],
+  temple: ['מקדש', 'היכל', 'כנסיה', 'כנסייה', 'מנזר', 'מזבח'],
+  camp: ['מחנה', 'מדורה', 'מאהל'],
+  snow: ['שלג', 'קרח', 'קפוא', 'קפואה'],
+  fey: ['פיות', 'פיה', 'קסום', 'קסומה'],
+  interior: ['בית', 'חדר', 'אולם', 'אחוזה', 'בקתה', 'צריף', 'ספרייה'],
+  night: ['לילה', 'ליל'],
+  rain: ['גשם', 'סערה', 'סערת', 'סוער', 'סוערת', 'רעם'],
+  fire: ['אש', 'להבות', 'לבה', 'בוער', 'בוערת'],
+  combat: ['קרב', 'מלחמה', 'מארב', 'מצור'],
+  dark: ['אופל', 'רדוף', 'רדופה', 'מקולל', 'מקוללת', 'אפל', 'אפלה'],
+  sad: ['עצוב', 'אבל'],
+});
+const HEBREW_WORDS = new Map();
+for (const [tag, words] of Object.entries(HEBREW)) {
+  for (const word of words) {
+    if (!HEBREW_WORDS.has(word)) HEBREW_WORDS.set(word, new Set());
+    HEBREW_WORDS.get(word).add(tag);
+  }
+}
+const HEBREW_PREFIX = /^[הבולמשכ]/;
+
+/** Tags of one Hebrew word, trying it with up to two leading prefix letters taken off. */
+function hebrewTags(token) {
+  for (let word = token, i = 0; i <= 2 && word.length >= 2; i++) {
+    const tags = HEBREW_WORDS.get(word);
+    if (tags) return tags;
+    if (!HEBREW_PREFIX.test(word)) break;
+    word = word.slice(1);
+  }
+  return null;
+}
+
+const isHebrew = (token) => /[\u0590-\u05ff]/.test(token);
+
 export function tokenize(text) {
   return String(text ?? '')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .toLowerCase()
     .replace(/\bmorning[\s_-]+stars?\b/g, 'morningstar')
-    .split(/[^a-z]+/)
+    .replace(/[\u0591-\u05c7]/g, '') // Hebrew vowel points
+    .split(/[^a-z\u05d0-\u05ea-]+|(?<=[a-z])-|-(?=[a-z])/)
+    .map((t) => t.replace(/^-+|-+$/g, ''))
     .filter((t) => t.length >= 2 && !STOP.has(t) && !FALSE_FRIENDS.has(t));
 }
 
@@ -79,6 +133,10 @@ export function tokenize(text) {
 export function tagText(...texts) {
   const tags = new Set();
   for (const token of texts.flatMap(tokenize)) {
+    if (isHebrew(token)) {
+      for (const tag of hebrewTags(token) ?? []) tags.add(tag);
+      continue;
+    }
     // Singular forms too: "caves" -> "cave", "marshes" -> "marsh".
     for (const form of [token, token.replace(/es$/, ''), token.replace(/s$/, '')]) {
       for (const tag of EXACT.get(form) ?? []) tags.add(tag);
