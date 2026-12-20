@@ -560,6 +560,40 @@ export function creatureShotsFor(scene, scape = null, { limit = 3, fight = false
 /** The director's soundscape for this biome ("forest-night"), if it built one. */
 export const biomeSoundscape = (key) => (key ? (getSoundscapes().find((s) => s.biome === key) ?? null) : null);
 
+/**
+ * Sounds for the GM to fire by hand: for the creatures selected on the canvas (hidden ones too,
+ * the GM chose them), or else for every creature players can see on the scene.
+ * @returns {{focus: string|null, sounds: Array<{name: string, creature: string, uuids: string[], syrinscape: boolean}>}}
+ */
+export function creatureSoundsNow({ perCreature = 3, limit = 8 } = {}) {
+  const scene = canvas?.scene ?? game.scenes.active ?? null;
+  const picked = (canvas?.tokens?.controlled ?? [])
+    .map((t) => t.document)
+    .filter((t) => t.parent === scene && t.actor && !t.actor.hasPlayerOwner);
+  const creatures = picked.length
+    ? [...new Map(picked.map((t) => [t.actor.name, { name: t.actor.name, traits: systemTraits(t.actor.system ?? {}) }])).values()]
+    : sceneCreatures(scene);
+  const fight = !!game.combats.find((c) => c.started && c.scene?.id === scene?.id);
+  const kin = creatureKin();
+  const sounds = [];
+  const seen = new Set();
+  for (const creature of creatures) {
+    const words = creatureWords([creature], kin);
+    const each = picked.length ? perCreature * 2 : perCreature;
+    for (const s of suggestCreatureEffects(getLibrary(), words, { limit: each, fight })) {
+      const key = s.uuids.join();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      sounds.push({ name: s.name, creature: creature.name, uuids: s.uuids, syrinscape: s.source === 'syrinscape' });
+    }
+  }
+  return {
+    focus: picked.length ? [...new Set(picked.map((t) => t.actor.name))].join(', ') : null,
+    count: creatures.length,
+    sounds: sounds.slice(0, picked.length ? limit + 4 : limit),
+  };
+}
+
 /** Swap the creature effects of a director soundscape for the creatures on this scene now. */
 async function refreshCreatures(scape, scene) {
   if (!getSetting(SETTINGS.creatureEffects)) return scape;

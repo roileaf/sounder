@@ -2209,3 +2209,25 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 .sounder-kin-footer small { color: var(--sd-text-faint); }
 .sounder .sounder-kin-save { width: auto; }
 .sounder .sounder-kin-save:not(.dirty) { opacity: 0.6; }
+
+/* ---------- Mini player: creature sounds ---------- */
+.sounder-mini-creatures { padding: 2px 0 4px; border-top: 1px solid var(--sd-line); }
+.sounder-mini .sounder-mini-creatures .sounder-mini-heading {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 3px 2px; border: none; background: none;
+  color: var(--sd-text-dim); font-size: 11px; text-align: left; cursor: pointer; box-shadow: none;
+}
+.sounder-mini .sounder-mini-creatures .sounder-mini-heading strong { color: var(--sd-amber); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sounder-mini .sounder-mini-creatures .sounder-mini-heading .fa-chevron-up,
+.sounder-mini .sounder-mini-creatures .sounder-mini-heading .fa-chevron-down { margin-left: auto; font-size: 9px; }
+.sounder-mini-creature-sounds { display: flex; flex-wrap: wrap; gap: 4px; }
+.sounder-mini-creature { display: inline-flex; max-width: 100%; border: 1px solid var(--sd-line-strong); border-radius: 999px; overflow: hidden; background: var(--sd-surface); }
+.sounder-mini-creature.syr { border-color: rgb(167 139 250 / 40%); }
+.sounder-mini .sounder-mini-creature button {
+  border: none; border-radius: 0; background: none; box-shadow: none; height: 22px; line-height: 22px; padding: 0 7px;
+  font-size: 11px; color: var(--sd-text); width: auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0;
+}
+.sounder-mini .sounder-mini-creature button.review { color: var(--sd-text-faint); border-right: 1px solid var(--sd-line); padding: 0 6px; }
+.sounder-mini .sounder-mini-creature button.review.on { color: var(--sd-teal); background: var(--sd-teal-soft); }
+.sounder-mini .sounder-mini-creature button.fire span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.sounder-mini .sounder-mini-creature button.fire i { font-size: 9px; color: var(--sd-amber); }
+.sounder-mini .sounder-mini-creature button:hover { background: var(--sd-surface-hover); }

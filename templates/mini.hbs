@@ -76,6 +76,28 @@
     </div>
   {{/if}}
 
+  {{#if creatures}}
+    <div class="sounder-mini-creatures {{#if creatures.focus}}focused{{/if}}">
+      <button type="button" class="sounder-mini-heading" data-action="toggleCreatures" data-tooltip="SOUNDER.Mini.CreaturesHint">
+        <i class="fa-solid fa-paw"></i>
+        {{#if creatures.focus}}<strong data-sounder-overflow>{{creatures.focus}}</strong>{{else}}{{localize "SOUNDER.Mini.Creatures" count=creatures.count}}{{/if}}
+        <i class="fa-solid {{#if creatures.open}}fa-chevron-up{{else}}fa-chevron-down{{/if}}"></i>
+      </button>
+      {{#if creatures.open}}
+        <div class="sounder-mini-creature-sounds">
+          {{#each creatures.sounds}}
+            <span class="sounder-mini-creature {{#if syrinscape}}syr{{/if}}" data-uuids="{{uuidList}}">
+              <button type="button" class="review {{#if reviewing}}on{{/if}}" data-action="reviewCreature" data-tooltip="SOUNDER.Mini.Review"><i class="fa-solid fa-headphones"></i></button>
+              <button type="button" class="fire" data-action="fireCreature" data-tooltip="{{tip}}"><span>{{name}}</span> <i class="fa-solid fa-tower-broadcast"></i></button>
+            </span>
+          {{else}}
+            <small class="sounder-mini-idle">{{localize "SOUNDER.Mini.NoCreatureSounds"}}</small>
+          {{/each}}
+        </div>
+      {{/if}}
+    </div>
+  {{/if}}
+
   <div class="sounder-mini-row pads">
     {{#each pads}}
       <button type="button" class="sounder-mini-pad" {{#if shotId}}data-action="fireShot" data-shot-id="{{shotId}}"{{else}}data-action="fireEffect" data-uuid="{{uuid}}"{{/if}} data-tooltip="{{name}}"><i class="{{icon}}"></i> <span>{{name}}</span></button>

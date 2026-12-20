@@ -488,11 +488,15 @@ export function suggestCreatureEffects(items, words, { limit = 2, exclude = [], 
       name: own ? titleCase(base) : `${words.get(creature).label} ${titleCase(base)}`,
       creature,
       srcs: [],
+      uuids: [],
       source: item.source === 'syrinscape' ? 'syrinscape' : 'playlist',
       // What its traits say it is beats its name; its voice beats a sound that just mentions it.
       score: (words.get(creature).trait ? 3 : 0) + 2 * words.get(creature).weight + (vocal ? 2 : 0) + (own ? 1 : 0),
     };
-    if (!group.srcs.includes(src)) group.srcs.push(src);
+    if (!group.srcs.includes(src)) {
+      group.srcs.push(src);
+      group.uuids.push(item.uuid);
+    }
     groups.set(key, group);
   }
   // Best first, one per creature before any creature gets a second.
@@ -507,5 +511,5 @@ export function suggestCreatureEffects(items, words, { limit = 2, exclude = [], 
       out.push(g);
     }
   }
-  return out.map((g) => ({ name: g.name, srcs: g.srcs.slice(0, 12), creature: g.creature, source: g.source }));
+  return out.map((g) => ({ name: g.name, srcs: g.srcs.slice(0, 12), uuids: g.uuids.slice(0, 12), creature: g.creature, source: g.source }));
 }

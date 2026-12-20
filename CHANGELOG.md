@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mini player: a Creatures here row with sounds for the creatures on the scene, narrowed to the selected token's creature. Listen first (only you hear it), then play it for everyone.
 - The director builds soundscapes: one per biome ("Forest · Night"), with music, ambience, spot effects for the place and for the creatures on the scene. Build button in the director panel and the mini player; Autopilot builds and plays it by itself, and reuses it next time.
 - Creature sounds from your playlists and Syrinscape, matched by each creature's traits (first) and name, in any game system. Hidden tokens are left out; creatures placed or revealed mid-session join the playing soundscape.
 - New Creature sounds window: what each creature on the scene would sound like, and an editable table linking your system's traits to how sounds are named (Syrinscape uses D&D names).

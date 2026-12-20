@@ -135,7 +135,14 @@ Hooks.once('ready', () => {
     if (options?.render !== false && ('playing' in changed || 'pausedTime' in changed)) SounderApp.refresh(['deck', 'body']);
   });
   // The director reads the scene, its darkness and combat.
-  Hooks.on('canvasReady', () => SounderApp.refresh(['director', 'body']));
+  Hooks.on('canvasReady', () => {
+    SounderApp.refresh(['director', 'body']);
+    SounderMini.refresh();
+  });
+  // The mini player's creature sounds follow the selected token and the creatures on the scene.
+  for (const hook of ['controlToken', 'createToken', 'deleteToken']) Hooks.on(hook, () => SounderMini.refresh());
+  // Moving a token changes nothing here; hiding or revealing one does.
+  Hooks.on('updateToken', (_token, changed) => 'hidden' in changed && SounderMini.refresh());
   Hooks.on('updateScene', (scene, changed) => {
     if ('active' in changed || 'name' in changed || 'environment' in changed || 'weather' in changed || 'flags' in changed) {
       SounderApp.refresh(['director', 'body']);

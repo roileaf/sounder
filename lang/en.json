@@ -311,6 +311,10 @@
       "directorIntensity": {
         "Name": "Music fits the moment",
         "Hint": "Outside combat, the director avoids loud, busy music for quiet scenes (night, calm, sad, mystery), using how each track was heard to sound."
+      },
+      "miniCreatureSounds": {
+        "Name": "Creature sounds in the mini player",
+        "Hint": "The mini player lists sounds for the creatures on the scene, or for the token you select, with a button to listen first and one to play it for everyone."
       }
     },
     "Syrinscape": {
@@ -406,7 +410,11 @@
       "ShowLayers": "Show the layers and their volumes",
       "HideLayers": "Hide the layers",
       "FromPlaylists": "Also playing from playlists",
-      "Close": "Close the mini player (drag it by any empty spot to move it)"
+      "Close": "Close the mini player (drag it by any empty spot to move it)",
+      "Creatures": "Creatures here ({count})",
+      "CreaturesHint": "Sounds for the creatures on this scene. Select a creature's token to see only its sounds (hidden ones too).",
+      "Review": "Listen first: only you hear it",
+      "NoCreatureSounds": "No sound matches yet: link its words in Creature sounds (paw button in the director panel)."
     },
     "OpenHint": "Click: Sounder window · Right-click: mini player",
     "Region": {

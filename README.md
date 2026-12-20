@@ -35,6 +35,8 @@ When the scene names a place (forest, swamp, cave, city…), the director can bu
 
 The **Creature sounds** window (paw button, or the module settings) shows each creature on the scene, the words Sounder read from it, and the sounds it would get, with a preview. Below is the table that links your system's words to how sounds are named (Syrinscape uses D&D names): `boggard → frog, croak`, `fiend → demon, devil`. Change any row, add your own, or click a creature's unlinked word to start one.
 
+**In the mini player.** A *Creatures here* row lists sounds for the creatures on the scene. Select a creature's token and it narrows to that creature's sounds (hidden tokens too, since you picked them). Each sound has a headphones button to **listen first** (only you hear it) and a button to **play it for everyone**; sounds with several variants pick one at random each time.
+
 **Music that fits the moment.** Outside combat the director avoids loud, busy tracks for quiet scenes (night, calm, sad, mystery), going by how each track was heard to sound.
 
 ## Library and effects

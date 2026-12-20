@@ -6,6 +6,8 @@ import * as music from '../music.js';
 import * as service from '../service.js';
 import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape, setSetting } from '../settings.js';
 import { triggerSpotEffect } from '../spot-effects.js';
+import { runner } from '../runner.js';
+import { isSyrinscapeUuid } from '../syrinscape-catalog.js';
 import * as syr from '../syrinscape.js';
 import { SounderApp } from './sounder-app.js';
 
@@ -72,6 +74,12 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
         return track?.parent.stopSound(track);
       },
       toggleLayers: SounderMini.#onToggleLayers,
+      toggleCreatures: SounderMini.#onToggleCreatures,
+      fireCreature: (_event, target) => {
+        const uuids = target.closest('[data-uuids]').dataset.uuids.split(',');
+        return service.fireEffect(uuids[Math.floor(Math.random() * uuids.length)]);
+      },
+      reviewCreature: SounderMini.#onReviewCreature,
       closeMini: function () {
         return this.close();
       },
@@ -109,7 +117,29 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       combat: this.#combatContext(state),
       suggestion: this.#suggestion(state),
       build: (({ build }) => (build && !build.active ? build : null))({ build: service.sceneBuildInfo(state) }),
+      creatures: this.#creatures(),
     });
+  }
+
+  #creatureCache = null;
+
+  /** Creature sounds to fire by hand: the selected creature's, or the scene's. */
+  #creatures() {
+    if (!game.user.isGM || !getSetting(SETTINGS.miniCreatureSounds)) return null;
+    const scene = canvas?.scene;
+    const tokens = (scene?.tokens ?? []).map((t) => `${t.id}${t.hidden ? 'h' : ''}`).join();
+    const picked = (canvas?.tokens?.controlled ?? []).map((t) => t.id).join();
+    const key = `${libraryVersion()}|${scene?.id}|${tokens}|${picked}|${JSON.stringify(getSetting(SETTINGS.creatureKin))}|${game.combats.active?.started}`;
+    if (this.#creatureCache?.key !== key) this.#creatureCache = { key, value: service.creatureSoundsNow() };
+    const value = this.#creatureCache.value;
+    if (!value.sounds.length && !value.focus) return null;
+    const open = getSetting(SETTINGS.miniState)?.creaturesOpen !== false;
+    const reviewing = (uuids) => uuids.some((u) => (isSyrinscapeUuid(u) ? syr.isPreviewingSyrinscape(getItem(u)?.sid) : runner.isPreviewing(u)));
+    return {
+      ...value,
+      open,
+      sounds: value.sounds.map((s) => ({ ...s, uuidList: s.uuids.join(','), reviewing: reviewing(s.uuids), tip: `${s.name} · ${s.creature}${s.uuids.length > 1 ? ` · ${s.uuids.length}` : ''}` })),
+    };
   }
 
   #musicContext() {
@@ -286,6 +316,23 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     const next = { ...current, ...patch };
     if (JSON.stringify(next) === JSON.stringify(current)) return Promise.resolve();
     return setSetting(SETTINGS.miniState, next);
+  }
+
+  static async #onToggleCreatures() {
+    const open = getSetting(SETTINGS.miniState)?.creaturesOpen !== false;
+    await this.#remember({ creaturesOpen: !open });
+    this.render();
+  }
+
+  /** Listen first, only on this computer, before the table hears it. */
+  static async #onReviewCreature(_event, target) {
+    const uuids = target.closest('[data-uuids]').dataset.uuids.split(',');
+    const uuid = uuids[Math.floor(Math.random() * uuids.length)];
+    const item = getItem(uuid);
+    if (!item) return;
+    if (isSyrinscapeUuid(uuid)) await syr.toggleSyrinscapePreview(item, { onEnd: () => this.render() });
+    else await runner.togglePreview(uuids[0], item.path, { volume: 0.8, loop: false });
+    this.render();
   }
 
   static async #onToggleLayers() {

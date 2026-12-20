@@ -43,6 +43,7 @@ export const SETTINGS = Object.freeze({
   creatureEffects: 'creatureEffects',
   creatureKin: 'creatureKin',
   directorIntensity: 'directorIntensity',
+  miniCreatureSounds: 'miniCreatureSounds',
   syrinscapeGenres: 'syrinscapeGenres',
   syrinscapeLive: 'syrinscapeLive',
   syrinscapeSession: 'syrinscapeSession',
@@ -240,6 +241,14 @@ export function registerSettings() {
   for (const key of [SETTINGS.directorBuilds, SETTINGS.creatureEffects, SETTINGS.directorIntensity]) {
     reg(key, { name: name(key), hint: hint(key), scope: 'world', config: true, type: Boolean, default: true });
   }
+  reg(SETTINGS.miniCreatureSounds, {
+    name: name('miniCreatureSounds'),
+    hint: hint('miniCreatureSounds'),
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
   // word -> the names its sounds go by, the GM's own rows over the built-in ones ([] hides a built-in row).
   reg(SETTINGS.creatureKin, { scope: 'world', config: false, type: Object, default: {} });
   // uuid -> tags the GM picked by hand, replacing the automatic ones.
