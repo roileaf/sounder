@@ -19,14 +19,21 @@
         </div>
       {{/if}}
       {{#if nav.sources}}
-        <label class="sounder-select" data-tooltip="SOUNDER.Source.hint">
-          <select data-sounder-source aria-label="{{localize 'SOUNDER.Source.hint'}}">
-            {{#each nav.sources}}<option value="{{id}}" {{#if active}}selected{{/if}}>{{label}}</option>{{/each}}
-          </select>
-          <i class="fa-solid fa-chevron-down"></i>
-        </label>
+        <div class="sounder-sources {{#if nav.sources.open}}open{{/if}}" data-sounder-sources>
+          <button type="button" class="sounder-sources-toggle {{#if nav.sources.any}}picked{{/if}}" data-sources-toggle aria-expanded="{{#if nav.sources.open}}true{{else}}false{{/if}}" data-tooltip="SOUNDER.Source.hint">
+            <span>{{nav.sources.label}}</span><i class="fa-solid fa-chevron-down"></i>
+          </button>
+          {{#if nav.sources.open}}
+            <div class="sounder-sources-menu" role="listbox" aria-multiselectable="true">
+              <button type="button" class="sounder-sources-all {{#unless nav.sources.any}}active{{/unless}}" data-sources-all><i class="fa-solid fa-check"></i> {{nav.sources.allLabel}}</button>
+              {{#each nav.sources.rows}}
+                <label class="{{#if active}}active{{/if}}"><input type="checkbox" data-source="{{id}}" {{#if active}}checked{{/if}}><span>{{label}}</span><em>{{count}}</em></label>
+              {{/each}}
+            </div>
+          {{/if}}
+        </div>
       {{/if}}
-      {{#if nav.filtered}}<button type="button" class="sounder-clear" data-action="clearFilters"><i class="fa-solid fa-xmark"></i> {{localize "SOUNDER.Clear"}}</button>{{/if}}
+      {{#if nav.filtered}}<button type="button" class="sounder-clear" data-action="clearFilters" data-tooltip="SOUNDER.Clear" aria-label="{{localize 'SOUNDER.Clear'}}"><i class="fa-solid fa-xmark"></i></button>{{/if}}
     </div>
     <div class="sounder-chips">
       {{#each nav.chips}}

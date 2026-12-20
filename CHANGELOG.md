@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Pick several sources at once: the sources menu has a tick box for each, and stays open while you pick.
+- Clear is a small round button, so the filter row stays on one line.
+- New tag words: chants, monks and prayers are temple sounds; gardens are calm.
+
 ## 0.1.12
 
 - The sources menu lists modules whose tracks you imported into your own playlists (the MGS ambience packs, for one): a track from a module's folder counts under that module too.

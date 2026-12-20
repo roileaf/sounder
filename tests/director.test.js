@@ -285,3 +285,20 @@ test('a track imported from a module counts under both your playlists and the mo
   assert.deepEqual(filterItems(items, { source: 'from:Ambiences Vol. 1' }).map((i) => i.name), ['mine', 'pack']);
   assert.deepEqual(filterItems(items, { source: 'playlist' }).map((i) => i.name), ['mine', 'own']);
 });
+
+test('several sources: a sound from any of them', async () => {
+  const { filterItems } = await import('../scripts/director.js');
+  const items = [
+    { name: 'a', kind: 'music', tags: [], search: 'a' },
+    { name: 'b', kind: 'music', tags: [], search: 'b', source: 'syrinscape' },
+    { name: 'c', kind: 'music', tags: [], search: 'c', source: 'compendium', origin: 'Tavern Music' },
+  ];
+  assert.deepEqual(filterItems(items, { source: ['syrinscape', 'from:Tavern Music'] }).map((i) => i.name), ['b', 'c']);
+  assert.deepEqual(filterItems(items, { source: [] }).map((i) => i.name), ['a', 'b', 'c']);
+});
+
+test('chants are temple music, gardens are calm', async () => {
+  const { tagTrack } = await import('../scripts/tagger.js');
+  assert.ok(tagTrack({ own: ['Nihon Buddhist Chant 01'] }).has('temple'));
+  assert.ok(tagTrack({ own: ['Nihon Kyoto Garden 01'] }).has('calm'));
+});

@@ -2299,3 +2299,126 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 }
 .sounder-ring.on { animation: sd-ring var(--ring-ms, 1s) linear var(--ring-delay, 0ms) forwards; }
 @keyframes sd-ring { from { --sd-ring: 0%; } to { --sd-ring: 100%; } }
+
+/* ---------- Sources menu (pick several) ---------- */
+.sounder-sources {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.sounder .sounder-sources-toggle {
+  height: 30px;
+  max-width: 11rem;
+  padding: 0 11px 0 12px;
+  border: none;
+  border-radius: 15px;
+  font-size: 12px;
+  color: var(--sd-text-dim);
+  background: var(--sd-surface);
+  box-shadow: inset 0 0 0 1px var(--sd-line);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sounder .sounder-sources-toggle > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sounder .sounder-sources-toggle > i {
+  font-size: 9px;
+  color: var(--sd-text-faint);
+  transition: transform 0.15s var(--sd-ease);
+}
+.sounder .sounder-sources.open .sounder-sources-toggle > i {
+  transform: rotate(180deg);
+}
+.sounder .sounder-sources-toggle:hover,
+.sounder .sounder-sources.open .sounder-sources-toggle {
+  color: var(--sd-text);
+  box-shadow: inset 0 0 0 1px var(--sd-amber);
+}
+.sounder .sounder-sources-toggle.picked {
+  color: var(--sd-amber);
+  background: var(--sd-amber-soft);
+}
+.sounder-sources-menu {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 15rem;
+  max-width: 22rem;
+  max-height: 20rem;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--sd-ink);
+  box-shadow: 0 0 0 1px var(--sd-line-strong), 0 10px 28px rgb(0 0 0 / 45%);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sounder .sounder-sources-menu > label,
+.sounder .sounder-sources-menu > .sounder-sources-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  text-align: left;
+  color: var(--sd-text-dim);
+  background: none;
+  cursor: pointer;
+}
+.sounder .sounder-sources-menu > label:hover,
+.sounder .sounder-sources-menu > .sounder-sources-all:hover {
+  color: var(--sd-text);
+  background: var(--sd-surface-hover);
+}
+.sounder .sounder-sources-menu > label.active,
+.sounder .sounder-sources-menu > .sounder-sources-all.active {
+  color: var(--sd-text);
+}
+.sounder .sounder-sources-all {
+  border-bottom: 1px solid var(--sd-line);
+  margin-bottom: 2px;
+}
+.sounder .sounder-sources-all > i {
+  width: 13px;
+  font-size: 10px;
+  visibility: hidden;
+}
+.sounder .sounder-sources-all.active > i {
+  visibility: visible;
+  color: var(--sd-amber);
+}
+.sounder .sounder-sources-menu input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--sd-amber);
+}
+.sounder .sounder-sources-menu label > span {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sounder .sounder-sources-menu label > em {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--sd-text-faint);
+}
+/* Clear is a small round button, so the filter row fits on one line. */
+.sounder .sounder-filters .sounder-clear {
+  width: 26px;
+  padding: 0;
+  justify-content: center;
+  flex: 0 0 auto;
+}

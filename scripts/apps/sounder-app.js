@@ -183,7 +183,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #switchingTab = false;
 
   #bodyKey(tab = this.tab) {
-    return [tab, this.#bodyEpoch, this.query, this.kind, this.source, [...this.tags].sort().join(), this.showAllTags].join('|');
+    return [tab, this.#bodyEpoch, this.query, this.kind, [...this.sources].sort().join(), [...this.tags].sort().join(), this.showAllTags, this.#sourcesOpen].join('|');
   }
 
   #sourceCache = new Map();
@@ -197,11 +197,31 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const pool = filterItems(getLibrary(), { kind: effects ? null : this.kind, kinds: effects ? EFFECT_KINDS : null });
       options = SounderApp.#remember(this.#sourceCache, key, sourceOptions(pool));
     }
-    if (options.length < 2 && !this.source) return null;
+    if (options.length < 2 && !this.sources.size) return null;
     const label = (o) => o.label ?? game.i18n.localize(`SOUNDER.Source.${o.id}`);
-    const rows = options.map((o) => ({ id: o.id, label: `${label(o)} (${o.count})`, active: this.source === o.id }));
-    if (this.source && !options.some((o) => o.id === this.source)) rows.push({ id: this.source, label: this.source.replace(/^from:/, ''), active: true });
-    return [{ id: '', label: game.i18n.localize('SOUNDER.Source.all'), active: !this.source }, ...rows];
+    const rows = options.map((o) => ({ id: o.id, label: label(o), count: o.count, active: this.sources.has(o.id) }));
+    // A picked source with nothing of this kind stays listed, so it can be unpicked.
+    for (const id of this.sources) if (!options.some((o) => o.id === id)) rows.push({ id, label: id.replace(/^from:/, ''), count: 0, active: true });
+    const picked = rows.filter((r) => r.active);
+    const all = game.i18n.localize('SOUNDER.Source.all');
+    return {
+      rows,
+      open: this.#sourcesOpen,
+      any: !!picked.length,
+      label: !picked.length ? all : picked.length === 1 ? picked[0].label : `${picked[0].label} +${picked.length - 1}`,
+      allLabel: all,
+    };
+  }
+
+  /** Whether the sources menu is open; it stays open while sources are ticked. */
+  #sourcesOpen = false;
+  #sourcesAbort = null;
+
+  #setSources(update) {
+    update(this.sources);
+    this.tags.clear();
+    this.limit = PAGE;
+    this.render({ parts: ['nav', 'body'] });
   }
 
   static #remember(cache, key, value, size = 8) {
@@ -214,7 +234,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   directorOpen = false;
   showAllTags = false;
   /** null (everything), 'playlist' or 'syrinscape'. */
-  source = null;
+  /** Sources picked in the sources menu (none = all). */
+  sources = new Set();
   syrMixer = false;
   syrOther = 0;
   #syncing = false;
@@ -453,7 +474,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.tab === 'effects' ? 'fx' : 'lib',
       this.query,
       kind,
-      this.source,
+      [...this.sources].sort().join(),
       [...this.tags].sort().join(),
       director.scene?.id,
       [...director.tags].map(([t, w]) => `${t}${w}`).join(),
@@ -465,7 +486,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (cached) return SounderApp.#remember(this.#orderCache, key, cached);
     // One row per audio file, even when several playlists contain it.
     const seen = new Set();
-    const filter = { query: this.query, kind, kinds, tags: [...this.tags], source: this.source };
+    const filter = { query: this.query, kind, kinds, tags: [...this.tags], source: [...this.sources] };
     const matches = filterItems(library, filter).filter((item) => {
       const k = item.path || item.uuid;
       if (seen.has(k)) return false;
@@ -560,13 +581,13 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       active: this.kind === k,
     }));
     const effects = this.tab === 'effects';
-    const chipKey = `${libraryVersion()}|${this.tab}|${this.kind}|${this.source}`;
+    const chipKey = `${libraryVersion()}|${this.tab}|${this.kind}|${[...this.sources].sort().join()}`;
     let available = this.#chipCache.get(chipKey);
     if (!available) {
       const pool = filterItems(getLibrary(), {
         kind: effects ? null : this.kind,
         kinds: effects ? EFFECT_KINDS : null,
-        source: this.source,
+        source: [...this.sources],
       });
       available = SounderApp.#remember(this.#chipCache, chipKey, topTags(pool, 64).map(({ tag }) => tag));
     }
@@ -585,7 +606,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       moreTags: !this.showAllTags && ordered.length > shown.length ? ordered.length - shown.length : 0,
       lessTags: this.showAllTags && ordered.length > TAG_CHIPS,
       query: this.query,
-      filtered: !!(this.query || this.tags.size || (!effects && this.kind) || this.source),
+      filtered: !!(this.query || this.tags.size || (!effects && this.kind) || this.sources.size),
       listening: listening.running && this.tab === 'library' ? game.i18n.format('SOUNDER.Listening', listening) : null,
     };
   }
@@ -716,14 +737,37 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const input of html.querySelectorAll('input[data-layer-level]')) {
       input.oninput = (ev) => service.setLayerLevel(ev.currentTarget.dataset.layerLevel, ev.currentTarget.value);
     }
-    const source = html.querySelector('select[data-sounder-source]');
-    if (source) {
-      source.onchange = (ev) => {
-        this.source = ev.currentTarget.value || null;
-        this.tags.clear();
-        this.limit = PAGE;
-        this.render({ parts: ['nav', 'body'] });
+    const menu = html.querySelector('[data-sounder-sources]');
+    if (menu) {
+      menu.querySelector('[data-sources-toggle]').onclick = () => {
+        this.#sourcesOpen = !this.#sourcesOpen;
+        this.render({ parts: ['nav'] });
       };
+      const all = menu.querySelector('[data-sources-all]');
+      if (all) all.onclick = () => this.#setSources((set) => set.clear());
+      for (const box of menu.querySelectorAll('input[data-source]')) {
+        box.onchange = (ev) => {
+          const id = ev.currentTarget.dataset.source;
+          const on = ev.currentTarget.checked;
+          this.#setSources((set) => (on ? set.add(id) : set.delete(id)));
+        };
+      }
+    }
+    // A click anywhere outside the open sources menu closes it.
+    this.#sourcesAbort?.abort();
+    this.#sourcesAbort = null;
+    if (this.#sourcesOpen) {
+      this.#sourcesAbort = new AbortController();
+      const close = (ev) => {
+        if (ev.type === 'keydown' && ev.key !== 'Escape') return;
+        if (ev.type === 'pointerdown' && ev.target.closest?.('[data-sounder-sources]')) return;
+        this.#sourcesOpen = false;
+        this.#sourcesAbort?.abort();
+        this.#sourcesAbort = null;
+        if (this.rendered) this.render({ parts: ['nav'] });
+      };
+      document.addEventListener('pointerdown', close, { signal: this.#sourcesAbort.signal, capture: true });
+      document.addEventListener('keydown', close, { signal: this.#sourcesAbort.signal });
     }
     for (const input of html.querySelectorAll('input[data-syr-channel]')) {
       input.oninput = (ev) => syr.setChannelVolume(ev.currentTarget.dataset.syrChannel, ev.currentTarget.value);
@@ -756,6 +800,9 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#ticker = null;
     runner.stopPreviews();
     syr.stopSyrinscapePreview();
+    this.#sourcesAbort?.abort();
+    this.#sourcesAbort = null;
+    this.#sourcesOpen = false;
   }
 
   /**
@@ -845,7 +892,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static #onKind(_event, target) {
     this.kind = target.dataset.kind || null;
     // Only Syrinscape has moods: a source filter would only hide them all.
-    if (this.kind === 'mood') this.source = null;
+    if (this.kind === 'mood') this.sources.clear();
     this.tags.clear();
     this.limit = PAGE;
     this.render({ parts: ['nav', 'body'] });
@@ -928,7 +975,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onClearFilters() {
     this.kind = null;
-    this.source = null;
+    this.sources.clear();
     this.tags.clear();
     this.query = '';
     this.limit = PAGE;

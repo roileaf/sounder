@@ -251,11 +251,13 @@ export function sourceOptions(items) {
 }
 
 export function filterItems(items, { query = '', kind = null, kinds = null, tags = [], source = null } = {}) {
+  // One source, or several: a sound from any of them.
+  const wanted = (Array.isArray(source) ? source : [source]).filter(Boolean);
   const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
   return items.filter((item) => {
     if (kind && item.kind !== kind) return false;
     if (kinds && !kinds.includes(item.kind)) return false;
-    if (source && !itemSources(item).includes(source)) return false;
+    if (wanted.length && !itemSources(item).some((s) => wanted.includes(s))) return false;
     if (tags.length && !tags.every((t) => item.tags.includes(t))) return false;
     if (!words.length) return true;
     const hay = item.search;
