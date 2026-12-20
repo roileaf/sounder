@@ -42,6 +42,13 @@ function folderChain(doc) {
   return names;
 }
 
+/** The title of the module whose folder holds a file ("modules/<id>/..."), if any. */
+function moduleOf(path) {
+  const id = /^modules\/([^/]+)\//.exec(String(path ?? ''))?.[1];
+  if (!id || id === 'sounder') return null;
+  return game.modules.get(id)?.title ?? null;
+}
+
 export function getLibrary() {
   if (cache) return cache;
   const items = [];
@@ -82,6 +89,8 @@ export function getLibrary() {
         tags,
         repeat: sound.repeat,
         volume: sound.volume,
+        // A track imported from a module also counts under that module in the sources menu.
+        module: moduleOf(sound.path),
         search: `${sound.name} ${playlist.name} ${folders.join(' ')} ${tags.join(' ')} ${kind}`.toLowerCase(),
       });
     }

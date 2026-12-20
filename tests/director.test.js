@@ -273,3 +273,15 @@ test('sources: own playlists, services, then each module A-Z', async () => {
   assert.deepEqual(filterItems(items, { source: 'from:Tavern Music' }).map((i) => i.name), ['b', 'd']);
   assert.deepEqual(filterItems(items, { source: 'playlist' }).map((i) => i.name), ['a']);
 });
+
+test('a track imported from a module counts under both your playlists and the module', async () => {
+  const { sourceOptions, filterItems } = await import('../scripts/director.js');
+  const items = [
+    { name: 'mine', kind: 'ambience', tags: [], search: 'mine', module: 'Ambiences Vol. 1' },
+    { name: 'pack', kind: 'ambience', tags: [], search: 'pack', source: 'compendium', origin: 'Ambiences Vol. 1', module: 'Ambiences Vol. 1' },
+    { name: 'own', kind: 'music', tags: [], search: 'own' },
+  ];
+  assert.deepEqual(sourceOptions(items).map((o) => [o.id, o.count]), [['playlist', 2], ['from:Ambiences Vol. 1', 2]]);
+  assert.deepEqual(filterItems(items, { source: 'from:Ambiences Vol. 1' }).map((i) => i.name), ['mine', 'pack']);
+  assert.deepEqual(filterItems(items, { source: 'playlist' }).map((i) => i.name), ['mine', 'own']);
+});

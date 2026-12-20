@@ -229,14 +229,20 @@ export function itemSource(item) {
   }
 }
 
+/** Every source a sound counts under: where it's listed, and the module its file comes from. */
+export function itemSources(item) {
+  const own = itemSource(item);
+  const module = item?.module ? `from:${item.module}` : null;
+  return module && module !== own ? [own, module] : [own];
+}
+
 const SOURCE_ORDER = ['playlist', 'syrinscape', 'mgs', 'dscryb'];
 
 /** The sources the items come from, with how many each: own playlists and services first, then A–Z. */
 export function sourceOptions(items) {
   const counts = new Map();
   for (const item of items) {
-    const id = itemSource(item);
-    counts.set(id, (counts.get(id) ?? 0) + 1);
+    for (const id of itemSources(item)) counts.set(id, (counts.get(id) ?? 0) + 1);
   }
   const rank = (id) => (SOURCE_ORDER.includes(id) ? SOURCE_ORDER.indexOf(id) : SOURCE_ORDER.length);
   return [...counts]
@@ -249,7 +255,7 @@ export function filterItems(items, { query = '', kind = null, kinds = null, tags
   return items.filter((item) => {
     if (kind && item.kind !== kind) return false;
     if (kinds && !kinds.includes(item.kind)) return false;
-    if (source && itemSource(item) !== source) return false;
+    if (source && !itemSources(item).includes(source)) return false;
     if (tags.length && !tags.every((t) => item.tags.includes(t))) return false;
     if (!words.length) return true;
     const hay = item.search;
