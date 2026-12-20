@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.16
 
 - The director no longer keeps suggesting chants as ambience. Voices (chants, prayers, whispers) are only suggested in temple scenes, and a single character's quoted line ('"Lorghoth the decayer" chant') never is. You can still play them yourself.
 - Ties between equally fitting ambience now go to your own playlists before Syrinscape. Names starting with a quote mark no longer sort first.
