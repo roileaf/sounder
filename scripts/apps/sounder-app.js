@@ -291,9 +291,9 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const musicSet = new Set(musicTracks.map((t) => t.uuid));
     const other = music.getPlayingTracks().filter((t) => t.playing && !musicSet.has(t.uuid));
     const localLayers = [
-      ...(scape?.layers ?? []).filter((l) => l.enabled && l.src).map((l) => ({ ...l, fromScape: true })),
-      ...state.extra.map((l) => ({ ...l, fromScape: false })),
-    ].map((l) => ({ id: l.id, name: l.name, level: state.mix[l.id] ?? l.volume, removable: !l.fromScape }));
+      ...(scape?.layers ?? []).filter((l) => l.enabled && l.src && !state.off.includes(l.id)),
+      ...state.extra,
+    ].map((l) => ({ id: l.id, name: l.name, level: state.mix[l.id] ?? l.volume, removable: true }));
     const syrLayers = [
       ...(syrLive.mood ? [{ sid: syrLive.mood.sid, name: syrLive.mood.name, mood: true }] : []),
       ...syrLive.layers.map((l) => ({ sid: l.sid, name: l.name, level: syr.elementVolume(l.sid) ?? 1 })),

@@ -28,10 +28,12 @@ export const SETTINGS = Object.freeze({
   deferPlaylistSidebar: 'deferPlaylistSidebar',
   miniPlayer: 'miniPlayer',
   miniState: 'miniState',
+  dataVersion: 'dataVersion',
   syrinscapeEnabled: 'syrinscapeEnabled',
   syrinscapeToken: 'syrinscapeToken',
   syrinscapePlayer: 'syrinscapePlayer',
   syrinscapeInDirector: 'syrinscapeInDirector',
+  syrinscapeMoodMusic: 'syrinscapeMoodMusic',
   syrinscapeGenres: 'syrinscapeGenres',
   syrinscapeLive: 'syrinscapeLive',
   syrinscapeSession: 'syrinscapeSession',
@@ -208,6 +210,8 @@ export function registerSettings() {
   });
   // Where the mini player sits and whether it was open, per browser.
   reg(SETTINGS.miniState, { scope: 'client', config: false, type: Object, default: {} });
+  // One-time fixes to saved soundscapes that have run in this world.
+  reg(SETTINGS.dataVersion, { scope: 'world', config: false, type: Number, default: 0 });
   reg(SETTINGS.deferPlaylistSidebar, {
     name: name('deferPlaylistSidebar'),
     hint: hint('deferPlaylistSidebar'),
@@ -270,6 +274,14 @@ export function registerSettings() {
   reg(SETTINGS.syrinscapeInDirector, {
     name: name('syrinscapeInDirector'),
     hint: hint('syrinscapeInDirector'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  reg(SETTINGS.syrinscapeMoodMusic, {
+    name: name('syrinscapeMoodMusic'),
+    hint: hint('syrinscapeMoodMusic'),
     scope: 'world',
     config: true,
     type: Boolean,

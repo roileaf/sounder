@@ -120,6 +120,8 @@ export function normalizeActiveState(raw = {}) {
     mix,
     // Layers added on the fly from the library or a suggestion, on top of the soundscape (if any).
     extra: (Array.isArray(raw?.extra) ? raw.extra : []).map((l) => normalizeLayer(l)).filter((l) => l.src),
+    // The soundscape's own layers switched off for now; the saved soundscape keeps them.
+    off: [...new Set((Array.isArray(raw?.off) ? raw.off : []).map(str).filter(Boolean))],
     combat: raw?.combat
       ? {
           previousId: str(raw.combat.previousId) || null,
@@ -143,4 +145,53 @@ export function indexedToArray(value) {
     .filter((k) => /^\d+$/.test(k))
     .sort((a, b) => Number(a) - Number(b))
     .map((k) => value[k]);
+}
+
+/**
+ * Spot effects are short one-shots. An "effect" that is really a loop (an ambience bed or a music
+ * track, as Playlist Plus imports often have) moves to the soundscape's layers, switched off, so
+ * nothing is lost and the GM can turn it on in the editor.
+ * @param {object} scape normalized soundscape
+ * @param {(src: string) => boolean} isLong
+ * @returns {{scape: object, moved: number}}
+ */
+export function splitLongEffects(scape, isLong) {
+  let moved = 0;
+  const oneShots = [];
+  const layers = [...scape.layers];
+  for (const shot of scape.oneShots) {
+    const long = shot.srcs.filter((src) => isLong(src));
+    if (!long.length) {
+      oneShots.push(shot);
+      continue;
+    }
+    moved += long.length;
+    for (const src of long) {
+      if (layers.some((l) => l.src === src)) continue;
+      layers.push(normalizeLayer({ name: shot.name, src, volume: 0.5, enabled: false }));
+    }
+    const short = shot.srcs.filter((src) => !isLong(src));
+    if (short.length) oneShots.push({ ...shot, srcs: short });
+  }
+  return { scape: moved ? { ...scape, layers, oneShots } : scape, moved };
+}
+
+/**
+ * Ambience layers are ambience. A music track among them (Playlist Plus imports often have one)
+ * plays over the soundscape's own music, so it is switched off; if the soundscape has no music
+ * yet, the track becomes its music.
+ * @param {object} scape normalized soundscape
+ * @param {(src: string) => boolean} isMusic
+ * @returns {{scape: object, changed: number}}
+ */
+export function fixMusicLayers(scape, isMusic) {
+  let changed = 0;
+  let music = scape.music;
+  const layers = scape.layers.map((layer) => {
+    if (!layer.enabled || !isMusic(layer.src)) return layer;
+    changed++;
+    if (!music.playlistId && !music.trackUuid && layer.ref) music = { ...music, trackUuid: layer.ref };
+    return { ...layer, enabled: false };
+  });
+  return { scape: changed ? { ...scape, music, layers } : scape, changed };
 }

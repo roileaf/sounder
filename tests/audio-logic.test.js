@@ -168,3 +168,9 @@ test('combat playlist choices are non-empty music playlists, sorted', () => {
   );
   assert.deepEqual(choices.map((c) => [c.id, c.selected]), [['b', false], ['c', true], ['t', false]]);
 });
+
+test('a soundscape layer switched off for now stays silent; the rest play', () => {
+  const scape = { layers: [{ id: 'a', src: 'a.ogg', volume: 0.5, enabled: true }, { id: 'b', src: 'b.ogg', volume: 0.5, enabled: true }] };
+  const out = desiredLayers(scape, { master: 1, mix: {}, extra: [], off: ['a'] });
+  assert.deepEqual(out.map((l) => l.id), ['b']);
+});

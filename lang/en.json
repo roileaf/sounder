@@ -270,6 +270,10 @@
       "journalLinks": {
         "Name": "Journal links",
         "Hint": "Turn @Sounder[soundscape name] in journal pages into play buttons. Also works with track, playlist and Syrinscape ids, and @Sounder[stop]."
+      },
+      "syrinscapeMoodMusic": {
+        "Name": "Soundscape music over Syrinscape mood music",
+        "Hint": "Syrinscape moods often bring their own music. When a soundscape that has music starts a mood, stop the mood's music elements so only the soundscape's music plays."
       }
     },
     "Syrinscape": {
@@ -361,7 +365,9 @@
       "Play": "Play",
       "CombatReady": "Combat music ready: {music}",
       "CombatOn": "In combat: {music}",
-      "NoPadsHint": "Spot effects of the playing soundscape and your starred effects show up here as one-tap buttons."
+      "NoPadsHint": "Spot effects of the playing soundscape and your starred effects show up here as one-tap buttons.",
+      "ShowLayers": "Show the layers and their volumes",
+      "HideLayers": "Hide the layers"
     },
     "OpenHint": "Click: Sounder window · Right-click: mini player",
     "Region": {

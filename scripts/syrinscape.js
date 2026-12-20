@@ -127,6 +127,7 @@ function setCatalog(compact, at) {
   catalog = compact;
   catalogAt = at;
   items = null;
+  musicSids = null;
   Hooks.callAll(`${MODULE_ID}.libraryChanged`);
 }
 
@@ -274,6 +275,45 @@ export function applySet({ mood = null, music = null, layers = [] } = {}) {
     for (const sid of want) if (!hadSet.has(sid)) await play(sid);
     await writeLive({ mood, music, layers });
   });
+}
+
+let musicSids = null;
+
+/** Element ids the catalog lists as music, in every genre. */
+function isMusicElement(sid) {
+  musicSids ??= new Set((catalog ?? []).filter(([, kind]) => kind === 'music').map(([id]) => id));
+  return musicSids.has(sid);
+}
+
+/** What Syrinscape is playing now, and which of it is music (for the API and checks). */
+export async function syrinscapePlaying() {
+  if (!canControlSyrinscape()) return null;
+  const state = parseSyrinscapeState(await request(`${API}state/`));
+  return [...state.playing].map((sid) => ({ sid, music: isMusicElement(sid) }));
+}
+
+/**
+ * A mood is a whole Syrinscape scene and often brings its own music. When the soundscape has music
+ * of its own, stop the mood's music elements so the two don't play over each other. Moods start
+ * their elements over a few seconds, so look twice.
+ * @param {string} moodSid the mood that was started; nothing happens if it is no longer on
+ */
+export function quietMoodMusic(moodSid) {
+  if (!canControlSyrinscape() || !getSetting(SETTINGS.syrinscapeMoodMusic)) return;
+  const check = async () => {
+    const live = getSyrinscapeLive();
+    if (live.mood?.sid !== moodSid) return;
+    let state;
+    try {
+      state = parseSyrinscapeState(await request(`${API}state/`));
+    } catch {
+      return;
+    }
+    const own = live.music?.sid;
+    const music = [...state.playing].filter((sid) => sid !== own && isMusicElement(sid));
+    await Promise.all(music.map((sid) => stop(sid).catch(() => null)));
+  };
+  for (const delay of [2500, 7000]) setTimeout(check, delay);
 }
 
 /** Stop everything playing in the Syrinscape session, including sounds started outside Sounder. */

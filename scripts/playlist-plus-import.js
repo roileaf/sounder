@@ -1,3 +1,6 @@
+import { isLongSound, isMusicSound } from './library.js';
+import { fixMusicLayers, normalizeSoundscape, splitLongEffects } from './model.js';
+
 /**
  * Bring Playlist Plus soundscapes into Sounder, and put Sounder play buttons in the journals
  * next to the playlist links they belong to.
@@ -183,7 +186,9 @@ export function planImport({ existingIds, tagText }) {
     if (existingIds.has(raw.id)) continue;
     const { scape, skipped: missing } = convertScape(raw, { sound: soundLookup, tags: tagText });
     skipped += missing;
-    scapes.push(scape);
+    // Playlist Plus "effects" are sometimes whole ambience loops; those become (switched off) layers.
+    const tidy = fixMusicLayers(splitLongEffects(normalizeSoundscape(scape), isLongSound).scape, isMusicSound);
+    scapes.push(tidy.scape);
   }
   // Journal pages: which "play in Playlist Plus" macro links become Sounder links.
   const ppIds = new Set(pp.map((s) => s.id));

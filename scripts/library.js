@@ -10,11 +10,13 @@ import { classifyKind, tagTrack, withTagOverride } from './tagger.js';
 
 let cache = null;
 let byUuid = null;
+let kindsByPath = null;
 let version = 0;
 
 export function invalidateLibrary() {
   cache = null;
   byUuid = null;
+  kindsByPath = null;
   version += 1;
 }
 
@@ -104,4 +106,37 @@ export function currentContext({ extraTags = [] } = {}) {
       extraTags,
     }),
   };
+}
+
+/**
+ * Is this file (or Syrinscape element) a loop rather than a short effect? True when the library
+ * knows it only as ambience or music; a file it has never seen counts as short.
+ */
+/** Is this file known to the library only as music? */
+export function isMusicSound(src) {
+  if (!src || src.startsWith('syrinscape:')) return getItem(src)?.kind === 'music';
+  const kinds = pathKinds().get(src);
+  return !!kinds && [...kinds].every((k) => k === 'music');
+}
+
+function pathKinds() {
+  if (!kindsByPath) {
+    kindsByPath = new Map();
+    for (const item of getLibrary()) {
+      if (!item.path) continue;
+      if (!kindsByPath.has(item.path)) kindsByPath.set(item.path, new Set());
+      kindsByPath.get(item.path).add(item.kind);
+    }
+  }
+  return kindsByPath;
+}
+
+export function isLongSound(src) {
+  if (!src) return false;
+  if (src.startsWith('syrinscape:')) {
+    const kind = getItem(src)?.kind;
+    return kind === 'ambience' || kind === 'music';
+  }
+  const kinds = pathKinds().get(src);
+  return !!kinds && [...kinds].every((k) => k === 'ambience' || k === 'music');
 }

@@ -1,7 +1,7 @@
 import { MODULE_ID } from './constants.js';
 import { recordPlay } from './director.js';
-import { getItem, getLibrary } from './library.js';
-import { normalizeActiveState, normalizeLayer, normalizeOneShot, normalizeSoundscape } from './model.js';
+import { getItem, getLibrary, isLongSound, isMusicSound } from './library.js';
+import { normalizeActiveState, normalizeLayer, normalizeOneShot, normalizeSoundscape, fixMusicLayers, splitLongEffects } from './model.js';
 import { soundscapeTagWeights, suggestSpotEffects } from './spot-suggest.js';
 import { playPlaylist } from './music.js';
 import * as syr from './syrinscape.js';
@@ -19,6 +19,8 @@ function requireGM() {
 }
 
 async function writeState(patch) {
+  // Starting a soundscape (or none) brings back any of its layers switched off before.
+  if ('id' in patch && !('off' in patch)) patch = { ...patch, off: [] };
   const state = normalizeActiveState({ ...getActiveState(), ...patch });
   await setSetting(SETTINGS.activeState, state);
   return state;
@@ -101,7 +103,10 @@ function layerFromItem(item) {
 export function isLiveLayer(uuid) {
   if (isSyrinscapeUuid(uuid)) return syr.isSyrinscapeLive(getItem(uuid)?.sid);
   const state = getActiveState();
-  return state.extra.some((l) => l.ref === uuid) || !!getSoundscape(state.id)?.layers.some((l) => l.ref === uuid);
+  return (
+    state.extra.some((l) => l.ref === uuid) ||
+    !!getSoundscape(state.id)?.layers.some((l) => l.ref === uuid && !state.off.includes(l.id))
+  );
 }
 
 /** Add or remove a library track as a looping layer on top of whatever is playing. */
@@ -116,6 +121,13 @@ export async function toggleLayer(uuid) {
     return;
   }
   const state = getActiveState();
+  // One of the soundscape's own layers: switch it off, or back on.
+  const own = getSoundscape(state.id)?.layers.find((l) => l.ref === uuid && l.enabled && l.src);
+  if (own) {
+    const isOff = state.off.includes(own.id);
+    await writeState({ off: isOff ? state.off.filter((id) => id !== own.id) : [...state.off, own.id] });
+    return;
+  }
   const has = state.extra.some((l) => l.ref === uuid);
   const extra = has ? state.extra.filter((l) => l.ref !== uuid) : [...state.extra, layerFromItem(item)];
   await writeState({ extra });
@@ -125,7 +137,11 @@ export async function toggleLayer(uuid) {
 export async function removeLayer(layerId) {
   requireGM();
   const state = getActiveState();
-  await writeState({ extra: state.extra.filter((l) => l.id !== layerId) });
+  if (state.extra.some((l) => l.id === layerId)) {
+    await writeState({ extra: state.extra.filter((l) => l.id !== layerId) });
+  } else if (getSoundscape(state.id)?.layers.some((l) => l.id === layerId)) {
+    await writeState({ off: [...state.off, layerId] });
+  }
 }
 
 /** Apply a director suggestion: its music and its ambience layers, replacing the live mix. */
@@ -179,7 +195,7 @@ export async function saveLiveMix(name) {
   const music = playingMusicUuids()[0];
   const live = syr.getSyrinscapeLive();
   const layers = [
-    ...(base?.layers ?? []).map((l) => ({ ...l, volume: state.mix[l.id] ?? l.volume })),
+    ...(base?.layers ?? []).filter((l) => !state.off.includes(l.id)).map((l) => ({ ...l, volume: state.mix[l.id] ?? l.volume })),
     ...state.extra.map((l) => ({ ...l, id: null, volume: state.mix[l.id] ?? l.volume })),
   ];
   const draft = normalizeSoundscape({
@@ -262,6 +278,8 @@ export async function activateSoundscape(id, { combat, extra = [], skipMusic = f
     const hasMusic = !skipMusic && !!(scape.music.trackUuid || scape.music.playlistId);
     const music = !hasMusic || isSyrinscapeUuid(scape.music.trackUuid) ? live.music : null;
     await syr.applySet({ mood: scape.syrinscape.mood, music, layers: scape.syrinscape.layers });
+    // The soundscape's own music wins over music the mood brings.
+    if (hasMusic && scape.syrinscape.mood) syr.quietMoodMusic(scape.syrinscape.mood.sid);
   }
   if (skipMusic) return scape;
   if (isSyrinscapeUuid(scape.music.trackUuid) || (scape.music.trackUuid && fromUuidSync(scape.music.trackUuid))) {
@@ -436,4 +454,34 @@ export async function setCombatPlaylist(id) {
   requireGM();
   await setSetting(SETTINGS.combatPlaylist, id || '');
   if (id && getActiveState().combat) await playCombatPlaylist(game.playlists.get(id));
+}
+
+/** Make every soundscape's parts match: layers are ambience, effects are short one-shots. */
+export function tidySoundscape(scape) {
+  const effects = splitLongEffects(scape, isLongSound);
+  const music = fixMusicLayers(effects.scape, isMusicSound);
+  return { scape: music.scape, moved: effects.moved, musicOff: music.changed };
+}
+
+/**
+ * One-time fixes to saved soundscapes, run by the active GM on load.
+ * 2: loops filed as spot effects become switched-off layers; music among the layers is switched off.
+ */
+const DATA_VERSION = 2;
+
+export async function upgradeSoundscapes() {
+  if (getSetting(SETTINGS.dataVersion) >= DATA_VERSION) return;
+  let moved = 0;
+  let musicOff = 0;
+  const list = getSoundscapes().map((scape) => {
+    const result = tidySoundscape(scape);
+    moved += result.moved;
+    musicOff += result.musicOff;
+    return result.scape;
+  });
+  if (moved || musicOff) {
+    await setSetting(SETTINGS.soundscapes, list);
+    console.log(`${MODULE_ID} | soundscapes tidied: ${moved} loops moved out of effects, ${musicOff} music layers switched off`);
+  }
+  await setSetting(SETTINGS.dataVersion, DATA_VERSION);
 }

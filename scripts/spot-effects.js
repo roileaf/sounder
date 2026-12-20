@@ -1,5 +1,5 @@
 import { MODULE_ID, SOCKET } from './constants.js';
-import { getItem } from './library.js';
+import { getItem, isLongSound } from './library.js';
 import { oneShotVolume } from './mix.js';
 import { isActiveGM } from './music.js';
 import { runner } from './runner.js';
@@ -24,7 +24,8 @@ export function restartSpotEffects() {
   const scape = getSoundscape(getActiveState().id);
   if (!scape) return;
   for (const shot of scape.oneShots) {
-    if (shot.enabled && shot.srcs.length) schedule(scape.id, shot);
+    // Loops filed as effects never fire as spot effects.
+    if (shot.enabled && shot.srcs.some((src) => !isLongSound(src))) schedule(scape.id, shot);
   }
 }
 
@@ -52,7 +53,7 @@ function schedule(scapeId, shot) {
 }
 
 async function fire(shot, state) {
-  const srcs = await expandSources(shot.srcs);
+  const srcs = (await expandSources(shot.srcs)).filter((src) => !isLongSound(src));
   const src = pickSrc(srcs, lastSrc.get(shot.id));
   if (!src) return;
   lastSrc.set(shot.id, src);

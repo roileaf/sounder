@@ -1965,8 +1965,8 @@ button.sounder-open {
 
 /* ---------- Mini player ---------- */
 #sounder-mini .window-content { padding: 0; }
-.sounder-mini-body { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 8px; }
-.sounder-mini-row { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 4px; border-radius: 8px; }
+.sounder-mini-body { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px 6px; }
+.sounder-mini-row { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 2px; border-radius: 8px; }
 .sounder-mini-row + .sounder-mini-row { border-top: 1px solid var(--sd-line); border-radius: 0; }
 .sounder-mini-row.idle { min-height: 26px; }
 .sounder-mini-icon { flex: none; width: 16px; text-align: center; color: var(--sd-text-dim); }
@@ -1977,11 +1977,13 @@ button.sounder-open {
 .sounder-mini-row.suggest .sounder-mini-title { flex-direction: row; gap: 4px; align-items: baseline; }
 .sounder-mini-title strong, .sounder-mini-title small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sounder-mini-title small, .sounder-mini-idle { color: var(--sd-text-dim); font-size: var(--font-size-11); }
-.sounder-mini-row input[type='range'] { flex: none; width: 72px; }
+.sounder-mini-row input[type='range'] { flex: none; width: 60px; }
 .sounder-mini-row button.icon.small { flex: none; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; }
 .sounder-mini-row button.icon.danger:hover { color: var(--sd-red); }
-.sounder-mini-row .sounder-go.small { flex: none; height: 24px; padding: 0 10px; font-size: var(--font-size-12); }
-.sounder-mini-row.pads { flex-wrap: wrap; padding-top: 6px; }
+.sounder-mini-row .sounder-go.small { flex: none; height: 24px; padding: 0 8px; font-size: var(--font-size-12); }
+.sounder-mini-row.pads { flex-wrap: wrap; row-gap: 4px; padding-top: 6px; }
+/* Two pads share a line; the tool buttons follow, pushed right. */
+.sounder .sounder-mini-pad { max-width: calc(50% - 2px); }
 .sounder .sounder-mini-pad {
   flex: none; max-width: 112px; height: 24px; padding: 0 8px; display: inline-flex; align-items: center; gap: 4px;
   border: 1px solid var(--sd-line-strong); border-radius: 999px; background: var(--sd-surface-2); color: var(--sd-text);
@@ -2010,3 +2012,23 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 /* Soundscape cards drag into journals. */
 .sounder .sounder-scape[draggable='true'] { cursor: grab; }
 .sounder .sounder-scape[draggable='true'] :is(button, input, a) { cursor: pointer; }
+
+/* Mini player: the ambience layers and their levels. */
+.sounder .sounder-mini-layercount {
+  all: unset; cursor: pointer; color: var(--sd-text-dim); font-size: var(--font-size-11); white-space: nowrap;
+}
+.sounder .sounder-mini-layercount:hover { color: var(--sd-text); }
+.sounder-mini-layercount i { font-size: 0.8em; margin-left: 2px; }
+.sounder-mini-layers { display: flex; flex-direction: column; gap: 1px; padding: 0 2px 4px 22px; }
+.sounder-mini-layer {
+  display: grid; grid-template-columns: minmax(0, 1fr) 84px 18px; align-items: center; gap: 6px;
+  min-height: 20px; font-size: var(--font-size-11); color: var(--sd-text-dim);
+}
+.sounder-mini-layer span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sounder-mini-layer.syr span i { color: var(--sd-violet, #b48cf0); font-size: 0.85em; }
+.sounder-mini-layer small { text-align: right; color: var(--sd-text-faint); }
+.sounder-mini-layer input[type='range'] { width: 100%; margin: 0; }
+.sounder .sounder-mini-layer button.icon {
+  width: 18px; height: 18px; padding: 0; display: grid; place-items: center; font-size: 10px; opacity: 0;
+}
+.sounder-mini-layer:hover button.icon, .sounder-mini-layer:focus-within button.icon { opacity: 1; }

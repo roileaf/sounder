@@ -1,14 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  indexedToArray,
-  nameFromSrc,
-  normalizeActiveState,
-  normalizeOneShot,
-  normalizeSoundscape,
-  normalizeSoundscapes,
-  parseSrcList,
-} from '../scripts/model.js';
+import { fixMusicLayers, indexedToArray, nameFromSrc, normalizeActiveState, normalizeOneShot, normalizeSoundscape, normalizeSoundscapes, parseSrcList, splitLongEffects } from '../scripts/model.js';
 
 test('parseSrcList trims, drops blanks and duplicates', () => {
   assert.deepEqual(parseSrcList('a.ogg\r\n  b.ogg \n\n a.ogg'), ['a.ogg', 'b.ogg']);
@@ -62,7 +54,7 @@ test('normalizeActiveState cleans mix and combat memory', () => {
   assert.equal(st.master, 1);
   assert.deepEqual(st.mix, { l1: 0.5, l3: 1 });
   assert.deepEqual(st.combat, { previousId: null, previousTracks: ['t1'], previousExtra: [] });
-  assert.deepEqual(normalizeActiveState(undefined), { id: null, master: 1, mix: {}, extra: [], combat: null });
+  assert.deepEqual(normalizeActiveState(undefined), { id: null, master: 1, mix: {}, extra: [], off: [], combat: null });
   const withExtra = normalizeActiveState({ extra: [{ src: 'rain.ogg', ref: 'Playlist.a.PlaylistSound.b' }, { src: '' }] });
   assert.equal(withExtra.extra.length, 1, 'layers without a file are dropped');
   assert.equal(withExtra.extra[0].ref, 'Playlist.a.PlaylistSound.b');
@@ -72,4 +64,43 @@ test('indexedToArray orders numeric keys', () => {
   assert.deepEqual(indexedToArray({ 1: 'b', 0: 'a', 10: 'c', x: 'no' }), ['a', 'b', 'c']);
   assert.deepEqual(indexedToArray(['a']), ['a']);
   assert.deepEqual(indexedToArray(null), []);
+});
+
+test('loops filed as spot effects become switched-off layers; short effects stay', () => {
+  const scape = normalizeSoundscape({
+    id: 's',
+    name: 'Courtyard',
+    layers: [{ name: 'Day', src: 'day.ogg' }],
+    oneShots: [
+      { name: 'Trolls And Hounds', srcs: ['trolls.ogg'] },
+      { name: 'Mixed', srcs: ['bark.ogg', 'day.ogg'] },
+      { name: 'Giant attack', srcs: ['syrinscape:e:1'] },
+    ],
+  });
+  const long = new Set(['trolls.ogg', 'day.ogg']);
+  const { scape: out, moved } = splitLongEffects(scape, (src) => long.has(src));
+  assert.equal(moved, 2);
+  assert.deepEqual(out.oneShots.map((o) => [o.name, o.srcs]), [['Mixed', ['bark.ogg']], ['Giant attack', ['syrinscape:e:1']]]);
+  const trolls = out.layers.find((l) => l.src === 'trolls.ogg');
+  assert.equal(trolls.enabled, false);
+  // day.ogg is already a layer, so it isn't added twice.
+  assert.equal(out.layers.filter((l) => l.src === 'day.ogg').length, 1);
+  assert.equal(splitLongEffects(out, (src) => long.has(src)).moved, 0);
+});
+
+test('music among the ambience layers is switched off, or becomes the music when there is none', () => {
+  const withMusic = normalizeSoundscape({
+    id: 'a',
+    name: 'Ruins',
+    music: { playlistId: 'P' },
+    layers: [{ name: 'Ruins', src: 'ruins.ogg' }, { name: 'Uneasy Moments', src: 'uneasy.ogg', ref: 'Playlist.X.PlaylistSound.Y' }],
+  });
+  const isMusic = (src) => src === 'uneasy.ogg';
+  const a = fixMusicLayers(withMusic, isMusic);
+  assert.equal(a.changed, 1);
+  assert.deepEqual(a.scape.layers.map((l) => l.enabled), [true, false]);
+  assert.equal(a.scape.music.playlistId, 'P');
+  const b = fixMusicLayers(normalizeSoundscape({ ...withMusic, music: {} }), isMusic);
+  assert.equal(b.scape.music.trackUuid, 'Playlist.X.PlaylistSound.Y');
+  assert.equal(fixMusicLayers(a.scape, isMusic).changed, 0);
 });

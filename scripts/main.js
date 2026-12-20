@@ -53,6 +53,7 @@ Hooks.once('ready', () => {
     else foundry.applications.instances.get('sounder-mini')?.close({ keepOpenState: true });
   });
   SounderMini.restore();
+  if (isActiveGM()) service.upgradeSoundscapes().catch((err) => console.error(`${MODULE_ID} | soundscape upgrade`, err));
   game.socket.on(SOCKET, (msg) => {
     if (msg?.action === 'oneShot') runner.playOneShot(msg);
   });
@@ -64,7 +65,8 @@ Hooks.once('ready', () => {
     runner.reconcile();
     const now = getActiveState();
     const idChanged = now.id !== last.id;
-    const layersChanged = now.extra.map((l) => l.id).join() !== last.extra.map((l) => l.id).join();
+    const layersChanged =
+      now.extra.map((l) => l.id).join() !== last.extra.map((l) => l.id).join() || now.off.join() !== last.off.join();
     const shapeChanged = idChanged || layersChanged || !!now.combat !== !!last.combat
       || (Object.keys(now.mix).length > 0) !== (Object.keys(last.mix).length > 0);
     last = now;

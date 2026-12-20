@@ -24,7 +24,7 @@
     {{#if ambience}}
       <div class="sounder-mini-title">
         <strong title="{{ambience.name}}">{{ambience.name}}</strong>
-        <small>{{ambience.layers}} {{localize "SOUNDER.Layers"}}</small>
+        <button type="button" class="sounder-mini-layercount" data-action="toggleLayers" data-tooltip="{{#if ambience.open}}SOUNDER.Mini.HideLayers{{else}}SOUNDER.Mini.ShowLayers{{/if}}">{{ambience.layers}} {{localize "SOUNDER.Layers"}} <i class="fa-solid {{#if ambience.open}}fa-chevron-up{{else}}fa-chevron-down{{/if}}"></i></button>
       </div>
       {{#if ambience.showMaster}}<input type="range" min="0" max="1" step="0.01" value="{{ambience.master}}" data-master-level aria-label="{{localize 'SOUNDER.Master'}}">{{/if}}
       <button type="button" class="icon small" data-action="stopAmbience" data-tooltip="SOUNDER.StopAmbience"><i class="fa-solid fa-stop"></i></button>
@@ -32,6 +32,22 @@
       <small class="sounder-mini-idle">{{localize "SOUNDER.Mini.NoAmbience"}}</small>
     {{/if}}
   </div>
+  {{#if ambience.open}}
+    <div class="sounder-mini-layers">
+      {{#each ambience.mix}}
+        <label class="sounder-mini-layer"><span title="{{name}}">{{name}}</span>
+          <input type="range" min="0" max="1" step="0.01" value="{{level}}" data-layer-level="{{id}}" aria-label="{{name}}">
+          <button type="button" class="icon" data-action="removeLayer" data-layer-id="{{id}}" data-tooltip="SOUNDER.RemoveLayer"><i class="fa-solid fa-xmark"></i></button>
+        </label>
+      {{/each}}
+      {{#each ambience.syrMix}}
+        <label class="sounder-mini-layer syr"><span title="{{name}}"><i class="fa-solid {{#if mood}}fa-clapperboard{{else}}fa-dragon{{/if}}"></i> {{name}}</span>
+          {{#if mood}}<small>{{localize "SOUNDER.Syrinscape.Mood"}}</small>{{else}}<input type="range" min="0" max="1" step="0.05" value="{{level}}" data-syr-element="{{sid}}" aria-label="{{name}}">{{/if}}
+          <button type="button" class="icon" data-action="syrStop" data-sid="{{sid}}" data-tooltip="SOUNDER.RemoveLayer"><i class="fa-solid fa-xmark"></i></button>
+        </label>
+      {{/each}}
+    </div>
+  {{/if}}
 
   {{#if suggestion}}
     <div class="sounder-mini-row suggest">

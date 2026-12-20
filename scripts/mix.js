@@ -13,9 +13,10 @@ const EPSILON = 0.005;
 export function desiredLayers(soundscape, state) {
   const master = state?.master ?? 1;
   const mix = state?.mix ?? {};
+  const off = new Set(state?.off ?? []);
   const out = [];
   for (const layer of [...(soundscape?.layers ?? []), ...(state?.extra ?? [])]) {
-    if (!layer.enabled || !layer.src) continue;
+    if (!layer.enabled || !layer.src || off.has(layer.id)) continue;
     const level = mix[layer.id] ?? layer.volume;
     const volume = level * master;
     if (volume <= 0) continue;

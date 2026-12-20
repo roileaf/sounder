@@ -1,13 +1,16 @@
 import { currentSuggestion } from '../automation.js';
 import { MODULE_ID } from '../constants.js';
 import { explainMatch } from '../director.js';
-import { currentContext, getItem, libraryVersion } from '../library.js';
+import { currentContext, getItem, isLongSound, libraryVersion } from '../library.js';
 import * as music from '../music.js';
 import * as service from '../service.js';
 import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape, setSetting } from '../settings.js';
 import { triggerSpotEffect } from '../spot-effects.js';
 import * as syr from '../syrinscape.js';
 import { SounderApp } from './sounder-app.js';
+
+/** Narrow enough to sit under a clock or calendar widget (PF2e Docker's clock is 262px). */
+const MINI_WIDTH = 262;
 import { paintRanges } from './ui.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -50,7 +53,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     id: 'sounder-mini',
     classes: ['sounder', 'sounder-mini'],
     window: { title: 'SOUNDER.Mini.Title', icon: 'fa-solid fa-music', resizable: false, minimizable: true },
-    position: { width: 380, height: 'auto' },
+    position: { width: MINI_WIDTH, height: 'auto' },
     actions: {
       pause: SounderMini.#onPause,
       next: SounderMini.#onNext,
@@ -62,6 +65,8 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       fireShot: (_event, target) => triggerSpotEffect(getActiveState().id, target.dataset.shotId),
       fireEffect: (_event, target) => service.fireEffect(target.dataset.uuid),
       applySuggestion: SounderMini.#onApplySuggestion,
+      removeLayer: (_event, target) => service.removeLayer(target.dataset.layerId),
+      toggleLayers: SounderMini.#onToggleLayers,
     },
   };
 
@@ -79,7 +84,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     const opts = super._initializeApplicationOptions(options);
     const saved = getSetting(SETTINGS.miniState) ?? {};
     // First time: bottom right, clear of the sidebar. After that, wherever the GM left it.
-    opts.position.left = Number.isFinite(saved.left) ? saved.left : Math.max(0, window.innerWidth - 380 - 340);
+    opts.position.left = Number.isFinite(saved.left) ? saved.left : Math.max(0, window.innerWidth - MINI_WIDTH - 340);
     opts.position.top = Number.isFinite(saved.top) ? saved.top : Math.max(0, window.innerHeight - 260);
     return opts;
   }
@@ -118,22 +123,34 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #ambienceContext(state, scape) {
     const live = syr.getSyrinscapeLive();
-    const local = (scape?.layers.filter((l) => l.enabled && l.src).length ?? 0) + state.extra.length;
+    const local = (scape?.layers.filter((l) => l.enabled && l.src && !state.off.includes(l.id)).length ?? 0) + state.extra.length;
     const syrCount = (live.mood ? 1 : 0) + live.layers.length;
     if (!scape && !local && !syrCount) return null;
+    // Every layer with its level, as in the full window's mixer.
+    const mix = [
+      ...(scape?.layers ?? []).filter((l) => l.enabled && l.src && !state.off.includes(l.id)),
+      ...state.extra,
+    ].map((l) => ({ id: l.id, name: l.name, level: state.mix[l.id] ?? l.volume }));
+    const syrMix = [
+      ...(live.mood ? [{ sid: live.mood.sid, name: live.mood.name, mood: true }] : []),
+      ...live.layers.map((l) => ({ sid: l.sid, name: l.name, level: syr.elementVolume(l.sid) ?? 1 })),
+    ];
     return {
       name: scape?.name ?? game.i18n.localize('SOUNDER.LiveMix'),
       icon: scape?.icon ?? 'fa-solid fa-wind',
       layers: local + syrCount,
       master: state.master,
       showMaster: local > 0,
+      open: getSetting(SETTINGS.miniState)?.layersOpen !== false,
+      mix,
+      syrMix,
     };
   }
 
   /** One-tap effects: the soundscape's spot effects first, then favorite effects. */
   #pads(scape) {
     const pads = (scape?.oneShots ?? [])
-      .filter((o) => o.enabled)
+      .filter((o) => o.enabled && o.srcs.some((src) => !isLongSound(src)))
       .slice(0, PADS)
       .map((o) => ({ shotId: o.id, name: o.name, icon: 'fa-solid fa-bolt' }));
     for (const uuid of getSetting(SETTINGS.favorites) ?? []) {
@@ -195,6 +212,9 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const input of html.querySelectorAll('input[data-master-level]')) {
       input.oninput = (ev) => service.setMasterLevel(ev.currentTarget.value);
     }
+    for (const input of html.querySelectorAll('input[data-layer-level]')) {
+      input.oninput = (ev) => service.setLayerLevel(ev.currentTarget.dataset.layerLevel, ev.currentTarget.value);
+    }
     paintRanges(html);
     this.#remember({ open: true });
   }
@@ -222,6 +242,12 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     const next = { ...current, ...patch };
     if (JSON.stringify(next) === JSON.stringify(current)) return Promise.resolve();
     return setSetting(SETTINGS.miniState, next);
+  }
+
+  static async #onToggleLayers() {
+    const open = getSetting(SETTINGS.miniState)?.layersOpen !== false;
+    await this.#remember({ layersOpen: !open });
+    this.render();
   }
 
   static #onPause(_event, target) {

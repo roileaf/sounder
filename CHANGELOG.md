@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Soundscape layers can be removed for the moment from the deck and mini player; the saved soundscape keeps them.
+- Mini player: 262px wide (fits under a clock widget), and shows each ambience layer with its volume.
+- Soundscapes tidied once on load: loops filed as spot effects become switched-off layers, music among the ambience layers is switched off. Spot effects only ever fire short sounds.
+- Library: loops kept in an effects folder but repeating on the environment channel count as ambience.
+- New setting (on by default): when a soundscape with music starts a Syrinscape mood, the mood's own music elements are stopped.
 - Drag a soundscape card into a journal page to add its play link. Copied and dragged links use the soundscape's id.
 - Import from Playlist Plus: soundscapes, and journal links that played them, with undo for the journal changes.
 - A soundscape's music playlist now stops with the soundscape, even when its tracks are ambience.
