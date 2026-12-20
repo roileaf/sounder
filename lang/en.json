@@ -521,7 +521,9 @@
       "EditIntro": "What Sounder heard in <strong>{name}</strong>. Your correction always wins, also for the director.",
       "AsHeard": "As heard",
       "SaveCorrection": "Save",
-      "ResetCorrection": "Back to what was heard"
+      "ResetCorrection": "Back to what was heard",
+      "Source": "Source",
+      "OwnFiles": "Your files"
     },
     "Scale": {
       "ionian": "Ionian",

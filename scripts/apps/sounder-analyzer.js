@@ -36,6 +36,15 @@ const MOODS = ['combat', 'boss', 'heroic', 'tension', 'dark', 'sad', 'calm', 'fe
 const ALL_MOODS = TAG_GROUPS.mood;
 const KINDS = ['music', 'ambience', 'sfx'];
 
+/** Where a file comes from: the module or system that ships it, or the world's own files. */
+function sourceOf(path) {
+  const [root, id] = path.split('/');
+  if (root === 'modules') return game.modules.get(id)?.title ?? id;
+  if (root === 'systems') return game.system?.id === id ? game.system.title : id;
+  if (/^https?:$/.test(root)) return new URL(path).hostname;
+  return game.i18n.localize('SOUNDER.Analyzer.OwnFiles');
+}
+
 /** Energy in dB as a 0-100 bar: -40 dB and quieter is empty, -10 dB and louder is full. */
 const energyBar = (db) => Math.round(Math.max(0, Math.min(1, (db + 40) / 30)) * 100);
 
@@ -119,6 +128,7 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
         path: item.path,
         name: item.name,
         playlist: item.playlistName,
+        source: sourceOf(item.path),
         heard: !!f,
         failed: analysisFailed(item.path),
         duration: f?.duration ?? null,
@@ -137,7 +147,7 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
         level: f ? levelFor(item.path) : 1,
         heardTags: item.heardTags ?? [],
         nameTags: (item.tags ?? []).filter((t) => ALL_MOODS.includes(t) && !(item.heardTags ?? []).includes(t)),
-        search: `${item.name} ${item.playlistName ?? ''} ${(item.tags ?? []).join(' ')}`.toLowerCase(),
+        search: `${item.name} ${item.playlistName ?? ''} ${sourceOf(item.path)} ${(item.tags ?? []).join(' ')}`.toLowerCase(),
       });
     }
     this.#rowsKey = key;
@@ -214,6 +224,7 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
         ['energy', 'Energy'],
         ['scaleName', 'Scale'],
         ['key', 'Key'],
+        ['source', 'Source'],
       ].map(([id, label]) => ({
         id,
         label: i18n.localize(`SOUNDER.Analyzer.${label}`),

@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
-- Pre-analysed music packs: Sounder ships the track analysis of about 1,100 files from popular packs (Ivan Duch, Michael Ghelfi Studios ambiences and combat music, the Kingmaker adventure's music, SoundFx Library). A matching file (same path and size) is tagged at once instead of listened to.
+- Track analyzer: a sortable Source column shows where each file comes from (the module that ships it, or your own files); search covers it too.
+- Pre-analysed music packs: Sounder ships the track analysis of about 1,200 files from popular packs (Ivan Duch, Michael Ghelfi Studios ambiences and combat music, the Kingmaker adventure's music, SoundFx Library). A matching file (same path and size) is tagged at once instead of listened to.
 
 ## 0.1.1
 

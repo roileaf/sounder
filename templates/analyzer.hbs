@@ -66,6 +66,7 @@
           <span class="col-energy">{{#if heard}}<span class="sounder-analyzer-meter" style="--pct: {{energyPct}}%" data-tooltip-text="{{energyText}}{{#if levelText}} · {{localize 'SOUNDER.Analyzer.Levelled'}} {{levelText}}{{/if}}"></span>{{/if}}</span>
           <button type="button" class="sounder-analyzer-cell col-scaleName {{modeClass}}" data-action="edit" data-path="{{path}}" {{#if modeHint}}data-tooltip="{{modeHint}}"{{/if}}>{{mode}}</button>
           <button type="button" class="sounder-analyzer-cell col-key {{#if keyMatch}}match{{/if}}" data-action="edit" data-path="{{path}}" {{#if keyMatch}}data-tooltip="SOUNDER.Analyzer.KeyMatch"{{/if}}>{{keyText}}</button>
+          <span class="col-source" data-sounder-overflow>{{source}}</span>
           <span class="col-tags">
             <button type="button" class="sounder-analyzer-cell" data-action="edit" data-path="{{path}}" data-tooltip="SOUNDER.Analyzer.EditHint">
               {{#if corrected}}<i class="fa-solid fa-pen sounder-corrected"></i>{{/if}}
