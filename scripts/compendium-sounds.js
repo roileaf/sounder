@@ -8,6 +8,8 @@ import { SETTINGS, getSetting } from './settings.js';
  */
 
 const PREFIX = 'Compendium.';
+/** The track fields Sounder reads from a compendium's index (Foundry indexes only name and sort by default). */
+const SOUND_FIELDS = ['name', 'path', 'description', 'repeat', 'volume', 'channel'];
 /** Every compendium track: raw index rows, read once per session (packs don't change while running). */
 let rows = null;
 let loading = null;
@@ -26,7 +28,8 @@ export function loadCompendiumSounds() {
       if (pack.documentName !== 'Playlist') continue;
       let index;
       try {
-        index = await pack.getIndex({ fields: ['name', 'mode', 'channel', 'sounds', 'description'] });
+        // Asked for whole, an index's embedded sounds carry only name and sort: each field has to be named.
+        index = await pack.getIndex({ fields: ['name', 'mode', 'channel', 'description', ...SOUND_FIELDS.map((f) => `sounds.${f}`)] });
       } catch (err) {
         console.warn(`${MODULE_ID} | could not read ${pack.collection}`, err);
         continue;

@@ -17,6 +17,7 @@ First public version (prerelease).
 
 ### Since the first build
 
+- Playlist compendiums (Ivan Duch, Michael Ghelfi and other music modules) really join the library now: Foundry's index left out each track's file, so every compendium track was skipped.
 - Creature sounds about 100× faster: a word index built once per library, so selecting tokens no longer stalls the canvas for a tenth of a second on a 30,000-sound library.
 - Track analyzer: "Listen to the rest" works again. The window counted effects from sound folders that the listener skips on purpose, so it offered files the listener never took; both now count the same files, and the button also works with background listening turned off.
 - Play, pause, next, stop and close buttons no longer show tooltips; screen readers still get their names.
