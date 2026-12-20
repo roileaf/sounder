@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.15
 
 - Loop stays the way you set it: once you press the loop button, the next tracks follow your choice. Before, turning loop off didn't stick when the next track came from a pack that ships its tracks set to repeat.
 
