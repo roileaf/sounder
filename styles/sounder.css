@@ -2258,3 +2258,7 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 /* A creature hidden from the players: listed for the GM, dimmed. */
 .sounder-mini .sounder-mini-creature-name.concealed { opacity: 0.7; }
 .sounder-mini .sounder-mini-creature-name.concealed i { font-size: 0.9em; margin-right: 2px; }
+
+.sounder-mini .sounder-mini-link .sounder-mini-unmatched { color: var(--sd-text); white-space: nowrap; }
+.sounder-mini .sounder-mini-link .sounder-mini-unmatched.concealed { opacity: 0.75; }
+.sounder-mini .sounder-mini-link .sounder-mini-unmatched i { margin-right: 2px; font-size: 0.85em; }

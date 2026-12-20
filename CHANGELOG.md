@@ -2,13 +2,14 @@
 
 ## Unreleased
 
+- Mini player: the empty effects row reads "No effects" instead of a cut-off label.
 - Works with other sound modules, each with its own setting (all on by default):
   - Playlist compendiums of content modules (Michael Ghelfi Studios, Baileywiki and others) join the library without importing; a music track's playlist is imported once, the first time it plays.
   - MGS Toolbox: your MGS effects become library effects, spot effects and creature sounds, played for everyone by MGS Toolbox; MGS tracks get the catalogue's keywords and moods as tags.
   - Sound folders: Soundbrett, PF2e Creature Sounds (2,800+ creature takes), SoundFx Library and Moulinette downloads, plus any folders you list. Takes are named for their creature ("Rat Attack", "Owlbear Death") so they match the creatures on your scene.
   - Monk's Sound Enhancements: a selected actor's own sound leads its Creatures here row.
   - dScryb module: the dScryb music, ambience and effects your account owns join the library (director, soundscapes, creature sounds), streamed from dScryb to every player. Sounder's music stops dScryb's; a load-time reminder when both modules would switch combat music. A spot effect can also name a dScryb effect (`dscryb:Sword Clash`).
-- Mini player: Creatures here lists every creature on the scene when nothing is selected, those without a sound too, with a link to Creature sounds under each. Hidden creatures are listed for the GM too, marked with a crossed-out eye; the director's soundscapes still leave them out.
+- Mini player: Creatures here lists every creature on the scene when nothing is selected; those without a sound share one "No sounds yet" line that opens Creature sounds. Hidden creatures are listed for the GM too, marked with a crossed-out eye; the director's soundscapes still leave them out.
 - The paw button that opens Creature sounds is on the director line on every scene, and the mini player's "No sound matches yet" opens it too.
 - Creature sounds: wings, flybys and buzzing go only to creatures that fly, and crawlers (centipedes, scorpions, beetles, ants) are no longer "insects" with flying-insect sounds.
 - Creature sounds: a creature's own name beats the noises it's known for (a Wolf's howl before a lemur's), and a trait the name repeats (Kobold Warrior, kobold) leads its other traits.

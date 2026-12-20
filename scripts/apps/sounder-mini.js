@@ -150,7 +150,16 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     // Creatures with sounds first; the ones still waiting for a link after them.
     groups.sort((a, b) => Number(a.hidden) - Number(b.hidden) || Number(!a.sounds.length) - Number(!b.sounds.length));
-    return { ...value, open, groups, labelled: groups.length > 1 || !value.focus || groups.some((g) => g.hidden) };
+    // Creatures without a sound share one line at the bottom instead of a block each.
+    const matched = groups.filter((g) => g.sounds.length);
+    const unmatched = groups.filter((g) => !g.sounds.length).map((g) => ({ creature: g.creature, hidden: g.hidden }));
+    return {
+      ...value,
+      open,
+      groups: matched,
+      unmatched,
+      labelled: groups.length > 1 || !value.focus || groups.some((g) => g.hidden),
+    };
   }
 
   #musicContext() {

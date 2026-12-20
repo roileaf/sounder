@@ -86,9 +86,6 @@
       {{#if creatures.open}}
         {{#each creatures.groups}}
           {{#if ../creatures.labelled}}<div class="sounder-mini-creature-name {{#if hidden}}concealed{{/if}}" data-sounder-overflow>{{#if hidden}}<i class="fa-solid fa-eye-slash" data-tooltip="SOUNDER.Mini.HiddenCreature"></i> {{/if}}{{creature}}</div>{{/if}}
-          {{#unless sounds.length}}
-            <button type="button" class="sounder-mini-idle sounder-mini-link" data-action="creatureSounds" data-tooltip="SOUNDER.Creatures.Open"><i class="fa-solid fa-paw"></i> {{localize "SOUNDER.Mini.NoCreatureSounds"}}</button>
-          {{/unless}}
           <div class="sounder-mini-creature-sounds">
             {{#each sounds}}
               <span class="sounder-mini-creature {{#if syrinscape}}syr{{/if}}" data-uuids="{{uuidList}}">
@@ -97,9 +94,10 @@
               </span>
             {{/each}}
           </div>
-        {{else}}
-          <button type="button" class="sounder-mini-idle sounder-mini-link" data-action="creatureSounds" data-tooltip="SOUNDER.Creatures.Open"><i class="fa-solid fa-paw"></i> {{localize "SOUNDER.Mini.NoCreatureSounds"}}</button>
         {{/each}}
+        {{#if creatures.unmatched.length}}
+          <button type="button" class="sounder-mini-idle sounder-mini-link" data-action="creatureSounds" data-tooltip="SOUNDER.Mini.NoCreatureSoundsHint"><i class="fa-solid fa-paw"></i> {{#if creatures.labelled}}{{localize "SOUNDER.Mini.NoSoundsFor"}} {{#each creatures.unmatched}}<span class="sounder-mini-unmatched {{#if hidden}}concealed{{/if}}">{{#if hidden}}<i class="fa-solid fa-eye-slash"></i>{{/if}}{{creature}}</span>{{#unless @last}}, {{/unless}}{{/each}}{{else}}{{localize "SOUNDER.Mini.NoCreatureSounds"}}{{/if}}</button>
+        {{/if}}
       {{/if}}
     </div>
   {{/if}}

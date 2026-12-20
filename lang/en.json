@@ -422,7 +422,7 @@
       "Open": "Mini player",
       "OpenFull": "Open the full Sounder window",
       "NoAmbience": "No ambience",
-      "NoPads": "No quick effects",
+      "NoPads": "No effects",
       "Play": "Play",
       "CombatReady": "Combat music ready: {music}",
       "CombatOn": "In combat: {music}",
@@ -437,7 +437,9 @@
       "NoCreatureSounds": "No sound matches yet. Click to link its words in Creature sounds.",
       "PlayCreature": "Play for everyone: {name} ({creature}){variants}",
       "OwnSound": "Its own sound",
-      "HiddenCreature": "Hidden from the players. Its sounds still play for everyone when you click them."
+      "HiddenCreature": "Hidden from the players. Its sounds still play for everyone when you click them.",
+      "NoSoundsFor": "No sounds yet:",
+      "NoCreatureSoundsHint": "Open Creature sounds to link words to these creatures."
     },
     "OpenHint": "Click: Sounder window · Right-click: mini player",
     "Region": {
