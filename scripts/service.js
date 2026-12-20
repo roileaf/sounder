@@ -8,7 +8,7 @@ import { biomeOf, recordPlay, suggestMix } from './director.js';
 import { currentContext, directorPool, getItem, getLibrary, isLongSound, isMusicSound } from './library.js';
 import { normalizeActiveState, normalizeLayer, normalizeOneShot, normalizeSoundscape, fixMusicLayers, fixSyrinscapeMusic, splitLongEffects } from './model.js';
 import { creatureWords, mergeKin, soundscapeTagWeights, suggestCreatureEffects, suggestSpotEffects, systemTraits } from './spot-suggest.js';
-import { playPlaylist } from './music.js';
+import { playPlaylist, watchEnding } from './music.js';
 import * as syr from './syrinscape.js';
 import { isSyrinscapeUuid } from './syrinscape-catalog.js';
 import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape, getSoundscapes, setSetting } from './settings.js';
@@ -79,6 +79,8 @@ export function playingMusicUuids() {
  */
 export async function playMusic(uuid, { remember = true, fromPeak = false } = {}) {
   requireGM();
+  // Music started by hand (or by a fight) follows its own playlist; the director lets go.
+  watchEnding(null);
   if (isSyrinscapeUuid(uuid)) {
     const item = getItem(uuid);
     if (!item) return null;
@@ -106,6 +108,7 @@ export async function playMusic(uuid, { remember = true, fromPeak = false } = {}
 
 export async function stopMusic() {
   requireGM();
+  watchEnding(null);
   await Promise.all(playingMusicTracks().map((t) => t.parent.stopSound(t)));
   await syr.stopMusicElement();
 }
@@ -192,6 +195,8 @@ export async function applySuggestion({ musicUuid = null, ambienceUuids = [] }) 
   }
   for (const uuid of ambienceUuids) await rememberPlay(uuid);
   if (musicUuid) await playMusic(musicUuid);
+  // The director picked this music, so it picks what follows too.
+  if (musicUuid && !isSyrinscapeUuid(musicUuid) && getSetting(SETTINGS.directorContinues)) watchEnding(musicUuid);
 }
 
 /** Mark the start of director-picked combat music; live ambience keeps playing under it. */

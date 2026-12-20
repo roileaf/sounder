@@ -46,6 +46,33 @@ export function installFadePatch() {
   proto.__sounderFadePatched = true;
 }
 
+/**
+ * Music the director picked: as it nears its end the director chooses what follows, instead
+ * of the track's playlist. The handler returns false to leave it to the playlist after all.
+ */
+let watched = null;
+let endingHandler = null;
+export function setEndingHandler(fn) {
+  endingHandler = fn;
+}
+export function watchEnding(uuid) {
+  watched = uuid ? { uuid, fired: null } : null;
+}
+export const watchedTrack = () => watched?.uuid ?? null;
+
+function tickWatched() {
+  if (!watched || !endingHandler) return;
+  const track = fromUuidSync(watched.uuid);
+  const sound = track?.sound;
+  if (!track || track.repeat || !track.playing || !sound?.playing || watched.fired === sound) return;
+  const end = soundEnd(track, sound);
+  if (!Number.isFinite(end) || end <= 0) return;
+  // Start the next one while this fades out, a little before Foundry's own end handling.
+  if ((end - sound.currentTime) * 1000 > (track.fadeDuration || 0) + 500) return;
+  watched.fired = sound;
+  if (!endingHandler(track)) watched = null;
+}
+
 /** GM-side loop that starts the next track while the current one fades out. */
 export function startCrossfadeMonitor() {
   stopCrossfadeMonitor();
@@ -58,13 +85,15 @@ export function stopCrossfadeMonitor() {
 }
 
 function tickCrossfade() {
-  if (!isActiveGM() || game.audio.locked || !getSetting(SETTINGS.crossfadeEnabled)) return;
+  if (!isActiveGM() || game.audio.locked) return;
+  tickWatched();
+  if (!getSetting(SETTINGS.crossfadeEnabled)) return;
   for (const playlist of game.playlists) {
     // A single track has nothing to crossfade into; Foundry's own end handling covers it.
     if (!playlist.playing || !isSequentialMode(playlist.mode) || playlist.sounds.size < 2) continue;
     for (const track of playlist.sounds) {
       const sound = track.sound;
-      if (!track.playing || !sound?.playing) continue;
+      if (!track.playing || !sound?.playing || track.uuid === watched?.uuid) continue;
       const go = shouldAdvance({
         playing: true,
         repeat: track.repeat,

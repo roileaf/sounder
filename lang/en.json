@@ -312,6 +312,10 @@
         "Name": "Music fits the moment",
         "Hint": "Outside combat, the director avoids loud, busy music for quiet scenes (night, calm, sad, mystery), using how each track was heard to sound."
       },
+      "directorContinues": {
+        "Name": "The director keeps the music going",
+        "Hint": "When music the director picked ends, the director plays the next best fit for the scene (not one heard lately) instead of the next track in its playlist. Music you start yourself follows its playlist."
+      },
       "sampleRings": {
         "Name": "Sample rings on a mood's sounds",
         "Hint": "A ring beside each of a mood's sounds runs round from one sample to the next, as in Syrinscape. Needs Syrinscape playing inside Foundry."

@@ -1,16 +1,17 @@
 import { MODULE_ID } from './constants.js';
 import { isEscalation, readStage, stageMusic } from './combat-intensity.js';
 import { planCombatEnd, planCombatStart } from './combat-plan.js';
-import { nextPick, rank, spreadPicks, suggestMix } from './director.js';
+import { continuePick, nextPick, rank, spreadPicks, suggestMix } from './director.js';
 import { currentContext, directorPool } from './library.js';
 import { isSyrinscapeUuid } from './syrinscape-catalog.js';
 import { tagText } from './tagger.js';
-import { isActiveGM } from './music.js';
+import { isActiveGM, setEndingHandler, watchEnding } from './music.js';
 import * as service from './service.js';
 import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape } from './settings.js';
 
 /** Scene and combat automation. Runs only on the active GM so nothing fires twice. */
 export function registerAutomation() {
+  setEndingHandler(onDirectedEnding);
   Hooks.on('updateScene', onUpdateScene);
   Hooks.on('combatStart', onCombatStart);
   Hooks.on('updateCombat', onUpdateCombat);
@@ -29,6 +30,31 @@ export function registerAutomation() {
 }
 
 const autopilot = () => getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.auto;
+
+/** Tracks the director played lately, so it doesn't come back to them at once. */
+const recentDirected = [];
+const RECENT_DIRECTED = 8;
+
+/**
+ * A track the director picked is ending: play the next best fit for the scene.
+ * @returns {boolean} false to let the track's playlist carry on instead
+ */
+function onDirectedEnding(track) {
+  if (!getSetting(SETTINGS.directorContinues) || getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.off) return false;
+  if (getActiveState().combat || game.combats.active?.started) return false;
+  recentDirected.unshift(track.uuid);
+  recentDirected.splice(RECENT_DIRECTED);
+  const context = currentContext();
+  const history = context.scene ? service.sceneHistory(context.scene.id) : {};
+  const ranked = rank(directorPool(), context, { kind: 'music', history, limit: 15, minScore: 1 });
+  const pick = continuePick(ranked, { uuid: track.uuid, path: track.path }, recentDirected);
+  if (!pick) return false;
+  service
+    .playMusic(pick.item.uuid)
+    .then((played) => played && watchEnding(pick.item.uuid))
+    .catch((err) => console.error(`${MODULE_ID} | director could not continue the music`, err));
+  return true;
+}
 
 /** The director's pick for the current situation. */
 export function currentSuggestion() {

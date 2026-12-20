@@ -48,6 +48,7 @@ export const SETTINGS = Object.freeze({
   layerPause: 'layerPause',
   moodParts: 'moodParts',
   sampleRings: 'sampleRings',
+  directorContinues: 'directorContinues',
   compendiumPlaylists: 'compendiumPlaylists',
   mgsSounds: 'mgsSounds',
   dscrybSounds: 'dscrybSounds',
@@ -298,6 +299,14 @@ export function registerSettings() {
     type: Boolean,
     default: true,
     requiresReload: true,
+  });
+  reg(SETTINGS.directorContinues, {
+    name: name('directorContinues'),
+    hint: hint('directorContinues'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
   });
   reg(SETTINGS.sampleRings, {
     name: name('sampleRings'),

@@ -242,3 +242,13 @@ test('fight music played in a scene is not suggested there once the fight is ove
   assert.equal(scoreItem(calm, war, 10), scoreItem(calm, war, 0));
   assert.ok(scoreItem(calm, day, 3) > scoreItem(calm, day, 0));
 });
+
+test('after a director track, the next best fit plays: not the same file, not Syrinscape, not heard lately', async () => {
+  const { continuePick } = await import('../scripts/director.js');
+  const r = (uuid, path, source = 'playlist') => ({ item: { uuid, path, source } });
+  const ranked = [r('a', 'a.ogg'), r('a2', 'a.ogg'), r('s', null, 'syrinscape'), r('b', 'b.ogg'), r('c', 'c.ogg')];
+  assert.equal(continuePick(ranked, { uuid: 'a', path: 'a.ogg' }).item.uuid, 'b');
+  assert.equal(continuePick(ranked, { uuid: 'a', path: 'a.ogg' }, ['b']).item.uuid, 'c');
+  assert.equal(continuePick(ranked, { uuid: 'a', path: 'a.ogg' }, ['b', 'c']).item.uuid, 'b', 'all heard lately: still the best fit');
+  assert.equal(continuePick([r('a', 'a.ogg')], { uuid: 'a', path: 'a.ogg' }), null);
+});

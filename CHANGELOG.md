@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The director keeps the music going: when music it picked ends, it plays the next best fit for the scene, skipping what was heard lately, instead of the next track in that playlist. Music you start yourself still follows its playlist. Setting: "The director keeps the music going".
+
 ## 0.1.7
 
 - A mood's sound stopped at 0 stays listed after a reload, so it can be raised again (each browser remembers the sounds of its last 10 moods). Starting the mood again plays them all.

@@ -134,6 +134,20 @@ export function nextPick(picks, recent = []) {
 }
 
 /**
+ * The track to follow one the director picked: the best fit that isn't the one ending (or the
+ * same file in another playlist), nor Syrinscape (Sounder can't tell when that ends), preferring
+ * ones not heard lately.
+ * @param {{item:object}[]} ranked best first
+ * @param {{uuid:string, path?:string}} current
+ */
+export function continuePick(ranked, current, recent = []) {
+  const options = ranked.filter(
+    (p) => p.item.uuid !== current?.uuid && !(current?.path && p.item.path === current.path) && p.item.source !== 'syrinscape',
+  );
+  return nextPick(options, recent);
+}
+
+/**
  * One music track plus up to `maxAmbience` ambience layers that complement each other:
  * a second layer only joins if it brings a tag the first lacks (rain on top of forest).
  */
