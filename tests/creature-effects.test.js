@@ -152,3 +152,11 @@ test('crawlers get no flying-insect sounds; flyers keep them', () => {
   const wasp = suggestCreatureEffects(items, creatureWords([{ name: 'Giant Wasp', traits: ['animal'] }]), { limit: 4 });
   assert.ok(wasp.some((s) => s.name === 'Wasp Buzz'));
 });
+
+test('a sound naming another creature is not for this one', () => {
+  const items = [syr('Undead Dragon Roar', 'Dragons'), sfx('Undead Moan'), sfx('Dragon Roar')];
+  const shadow = suggestCreatureEffects(items, creatureWords([{ name: 'Shadow', traits: ['undead', 'incorporeal', 'shadow'] }]), { limit: 4 });
+  assert.deepEqual(shadow.map((s) => s.name), ['Undead Moan']);
+  const dracolich = suggestCreatureEffects(items, creatureWords([{ name: 'Dracolich', traits: ['undead', 'dragon'] }]), { limit: 4 });
+  assert.ok(dracolich.some((s) => s.name === 'Undead Dragon Roar'));
+});

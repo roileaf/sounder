@@ -11,6 +11,7 @@
   - dScryb module: the dScryb music, ambience and effects your account owns join the library (director, soundscapes, creature sounds), streamed from dScryb to every player. Sounder's music stops dScryb's; a load-time reminder when both modules would switch combat music. A spot effect can also name a dScryb effect (`dscryb:Sword Clash`).
 - Mini player: Creatures here lists every creature on the scene when nothing is selected; those without a sound share one "No sounds yet" line that opens Creature sounds. Hidden creatures are listed for the GM too, marked with a crossed-out eye; the director's soundscapes still leave them out.
 - The paw button that opens Creature sounds is on the director line on every scene, and the mini player's "No sound matches yet" opens it too.
+- Creature sounds: a sound that names another creature is that creature's (a Shadow, undead, no longer gets "Undead Dragon Roar"; a Dracolich still does).
 - Creature sounds: wings, flybys and buzzing go only to creatures that fly, and crawlers (centipedes, scorpions, beetles, ants) are no longer "insects" with flying-insect sounds.
 - Creature sounds: a creature's own name beats the noises it's known for (a Wolf's howl before a lemur's), and a trait the name repeats (Kobold Warrior, kobold) leads its other traits.
 - Mini player: a Creatures here row with sounds for the creatures on the scene, narrowed to the selected token's creature. Listen first (only you hear it), then play it for everyone.

@@ -466,8 +466,28 @@ export function creatureWords(creatures, kin = CREATURE_KIN) {
  * @param {Map<string, string>} words from creatureWords
  * @returns {Array<{name:string, srcs:string[], creature:string, source:string}>}
  */
+/** Kinds broad enough to describe many creatures ("Undead Dragon Roar" is undead, but a dragon's). */
+const BROAD_KINDS = new Set([
+  'undead', 'fiend', 'demon', 'devil', 'fey', 'beast', 'animal', 'insect', 'elemental', 'spirit', 'swarm', 'monster', 'creature',
+  'aberration', 'construct', 'giant', 'humanoid', 'ooze', 'plant', 'celestial', 'ghost', 'vermin', 'bird', 'reptile', 'amphibian',
+]);
+let specificNames = null;
+/** Every creature named in the kin table ("dragon", "wolf", "kobold"): words that make a sound someone's. */
+function creatureNouns() {
+  if (specificNames) return specificNames;
+  // Plus names sound libraries use that no row lists (or spell their own way).
+  specificNames = new Set(['spectre', 'specter', 'spector', 'succubus', 'incubus', 'banshee', 'lich', 'vampire', 'werewolf', 'mummy', 'skeleton', 'zombie', 'ghoul', 'wraith', 'kraken', 'mammoth', 'cyclops', 'minotaur', 'centaur', 'harpy', 'medusa', 'basilisk', 'hydra', 'treant', 'dryad', 'golem'].map(creatureStem));
+  for (const [key, list] of Object.entries(CREATURE_KIN)) {
+    for (const w of [key, ...list]) {
+      for (const t of tokenize(w)) if (!VOCAL_WORDS.has(t) && !BROAD_KINDS.has(t) && !CREATURE_NOISE.has(t)) specificNames.add(creatureStem(t));
+    }
+  }
+  return specificNames;
+}
+
 export function suggestCreatureEffects(items, words, { limit = 2, exclude = [], fight = false } = {}) {
   if (!words.size) return [];
+  const nouns = creatureNouns();
   const skip = new Set(exclude);
   const flies = [...words.keys()].some((w) => FLYERS.has(w) || FLYERS.has(creatureStem(w)));
   const groups = new Map();
@@ -485,6 +505,8 @@ export function suggestCreatureEffects(items, words, { limit = 2, exclude = [], 
         .filter((s) => words.has(s))
         .sort((a, b) => words.get(b).weight + 3 * words.get(b).trait - (words.get(a).weight + 3 * words.get(a).trait))[0];
     const own = best(tokens);
+    // A sound that names another creature is that creature's: a Shadow (undead) gets no "Undead Dragon Roar".
+    if (tokens.some((t) => nouns.has(creatureStem(t)) && !words.has(creatureStem(t)))) continue;
     const vocal = tokens.some((t) => VOCAL_WORDS.has(t));
     const fromSet = !own && vocal ? best(tokenize(item.playlistName ?? '')) : null;
     const creature = own ?? fromSet;
