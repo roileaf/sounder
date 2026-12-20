@@ -1666,6 +1666,13 @@ button.sounder-open {
   -webkit-appearance: none;
   appearance: none;
   height: 30px;
+  /* As wide as the chosen source, not the longest module name; the open list shows full names. */
+  width: auto;
+  max-width: 9.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  field-sizing: content;
   padding: 0 28px 0 12px;
   border: none;
   border-radius: 15px;
