@@ -89,7 +89,7 @@
           <div class="sounder-mini-creature-sounds">
             {{#each sounds}}
               <span class="sounder-mini-creature {{#if syrinscape}}syr{{/if}}" data-uuids="{{uuidList}}">
-                <button type="button" class="review {{#if reviewing}}on{{/if}}" data-action="reviewCreature" data-tooltip="SOUNDER.Mini.Review"><i class="fa-solid fa-headphones"></i></button>
+                <button type="button" class="review {{#if reviewing}}on{{/if}}" data-action="reviewCreature" data-tooltip="SOUNDER.Mini.Review"><i class="fa-solid fa-headphones"></i>{{#if syrinscape}}<i class="fa-solid fa-dragon sounder-syr-mark" aria-label="Syrinscape"></i>{{/if}}</button>
                 <button type="button" class="fire" data-action="fireCreature" data-tooltip="{{tip}}"><span>{{name}}</span></button>
               </span>
             {{/each}}

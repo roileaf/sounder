@@ -135,7 +135,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!value.sounds.length && !value.focus) return null;
     const open = getSetting(SETTINGS.miniState)?.creaturesOpen !== false;
     const reviewing = (uuids) => uuids.some((u) => (isSyrinscapeUuid(u) ? syr.isPreviewingSyrinscape(getItem(u)?.sid) : runner.isPreviewing(u)));
-    const sounds = value.sounds.map((s) => ({ ...s, uuidList: s.uuids.join(','), reviewing: reviewing(s.uuids), tip: game.i18n.format('SOUNDER.Mini.PlayCreature', { name: s.name, creature: s.creature, variants: s.uuids.length > 1 ? ` · ${s.uuids.length}` : '' }) }));
+    const sounds = value.sounds.map((s) => ({ ...s, uuidList: s.uuids.join(','), reviewing: reviewing(s.uuids), tip: game.i18n.format('SOUNDER.Mini.PlayCreature', { name: s.name, creature: s.creature, variants: s.uuids.length > 1 ? ` · ${s.uuids.length}` : '' }) + (s.syrinscape ? ' · Syrinscape' : '') }));
     // Under each creature's name, so it's clear which sound is whose.
     const groups = [];
     for (const sound of sounds) {
