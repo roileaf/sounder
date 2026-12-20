@@ -39,6 +39,10 @@ export const SETTINGS = Object.freeze({
   trimSilence: 'trimSilence',
   ambienceMusicCheck: 'ambienceMusicCheck',
   combatFromPeak: 'combatFromPeak',
+  directorBuilds: 'directorBuilds',
+  creatureEffects: 'creatureEffects',
+  creatureKin: 'creatureKin',
+  directorIntensity: 'directorIntensity',
   syrinscapeGenres: 'syrinscapeGenres',
   syrinscapeLive: 'syrinscapeLive',
   syrinscapeSession: 'syrinscapeSession',
@@ -233,6 +237,11 @@ export function registerSettings() {
     type: Boolean,
     default: true,
   });
+  for (const key of [SETTINGS.directorBuilds, SETTINGS.creatureEffects, SETTINGS.directorIntensity]) {
+    reg(key, { name: name(key), hint: hint(key), scope: 'world', config: true, type: Boolean, default: true });
+  }
+  // word -> the names its sounds go by, the GM's own rows over the built-in ones ([] hides a built-in row).
+  reg(SETTINGS.creatureKin, { scope: 'world', config: false, type: Object, default: {} });
   // uuid -> tags the GM picked by hand, replacing the automatic ones.
   reg(SETTINGS.tagOverrides, { scope: 'world', config: false, type: Object, default: {} });
   // '' = the director picks combat music, otherwise a playlist id.

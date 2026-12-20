@@ -1,5 +1,5 @@
 import { keyAffinity } from './audio-features.js';
-import { tagText } from './tagger.js';
+import { TAG_GROUPS, tagText } from './tagger.js';
 
 /**
  * Pure "what fits right now" logic. Turns the game's situation into weighted tags,
@@ -47,6 +47,21 @@ export function contextTags(ctx = {}) {
 /** How much a matching key counts: enough to break ties between fitting tracks, never to pick an unfitting one. */
 const KEY_WEIGHT = 1.5;
 
+/** Scenes that want quiet music: a loud, busy track there is wrong even when its tags fit. */
+const QUIET_TAGS = ['calm', 'sad', 'mystery', 'night'];
+
+/**
+ * How well a track's measured intensity (0 quiet and sparse, 1 loud and driving) suits the moment:
+ * a fight wants it high, a quiet night low, and everyday scenes anything but the most intense.
+ */
+export function intensityFit(intensity, context) {
+  if (!Number.isFinite(intensity)) return 0;
+  if (context.combat) return intensity;
+  const quiet = QUIET_TAGS.some((t) => (context.tags.get(t) ?? 0) >= 1);
+  const penalty = quiet ? 3 * Math.max(0, intensity - 0.45) : 1.5 * Math.max(0, intensity - 0.65);
+  return penalty ? -penalty : 0;
+}
+
 export function scoreItem(item, context, playCount = 0) {
   let score = 0;
   for (const tag of item.tags) score += context.tags.get(tag) ?? 0;
@@ -56,6 +71,8 @@ export function scoreItem(item, context, playCount = 0) {
     if (!context.combat && combatTrack) score -= 3;
     // A track in the same or a neighbouring key follows the current one smoothly.
     score += KEY_WEIGHT * keyAffinity(context.key, item.key);
+    // How it was heard to sound: quiet scenes get quiet music, fights get driving music.
+    score += intensityFit(item.intensity, context);
   }
   if (context.playlistId && item.playlistId === context.playlistId) score += 2;
   if (playCount > 0) score += 2 * Math.log2(1 + playCount);
@@ -138,6 +155,27 @@ export function suggestMix(items, context, { history = {}, maxAmbience = 2 } = {
     }
   }
   return { music: music[0] ?? null, musicAlternatives: music.slice(1), ambience: chosen };
+}
+
+const PLACES = new Set(TAG_GROUPS.place);
+const SKIES = ['rain', 'snow', 'wind'];
+
+/**
+ * The biome of the moment, for a soundscape the director builds once and reuses: the scene's
+ * strongest place, whether it's night, and the weather. Null when the scene names no place.
+ * @returns {{key: string, tags: string[]}|null}
+ */
+export function biomeOf(context) {
+  let place = null;
+  let best = 0;
+  for (const [tag, weight] of context.tags) {
+    if (PLACES.has(tag) && weight > best && tag !== 'snow') [place, best] = [tag, weight];
+  }
+  if (!place) return null;
+  const tags = [place];
+  if ((context.tags.get('night') ?? 0) >= 1) tags.push('night');
+  for (const sky of SKIES) if ((context.tags.get(sky) ?? 0) >= 1 && !tags.includes(sky)) tags.push(sky);
+  return { key: tags.join('-'), tags };
 }
 
 /** Most common tags across items, for filter chips. */

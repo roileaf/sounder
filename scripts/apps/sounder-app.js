@@ -18,6 +18,7 @@ import { SCAPE_DRAG_TYPE, soundscapeLink } from '../journal-links.js';
 import * as ppImport from '../playlist-plus-import.js';
 import { analysisStatus } from '../audio-analysis.js';
 import { paintRanges } from './ui.js';
+import { openCreatureSounds } from './creature-sounds.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -120,6 +121,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       preview: SounderApp.#onPreview,
       favorite: SounderApp.#onFavorite,
       addToScape: SounderApp.#onAddToScape,
+      buildScape: () => service.buildSceneSoundscapeFromUI(),
+      creatureSounds: () => openCreatureSounds(),
       editTags: SounderApp.#onEditTags,
       pause: SounderApp.#onPause,
       stopTrack: SounderApp.#onStopTrack,
@@ -482,11 +485,13 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       scenePlaylist: scene?.playlist?.name ?? null,
       linked: linked ? { id: linked.id, name: linked.name, icon: linked.icon, active: state.id === linked.id } : null,
       suggestion: null,
+      build: linked ? null : service.sceneBuildInfo(state),
     };
+    if (ctx.build?.active) ctx.build = null;
     // One line unless there is a strong pick to explain, or the GM opened the details.
     const finish = () => {
       ctx.compact = !this.directorOpen && (!ctx.suggestion || ctx.suggestion.weak);
-      ctx.canExpand = !!ctx.suggestion;
+      ctx.canExpand = !!ctx.suggestion || !!ctx.build;
       return ctx;
     };
     if (mode === DIRECTOR_MODES.off || linked) return finish();

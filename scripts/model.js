@@ -71,6 +71,8 @@ export function normalizeOneShot(raw = {}, random = Math.random) {
     maxDelay,
     pan: clamp(num(raw.pan, 0.7), 0, 1),
     enabled: raw.enabled !== false,
+    // Set on effects the director added for a creature on the scene ("wolf"), so it can swap them later.
+    creature: str(raw.creature) || null,
   };
 }
 
@@ -86,6 +88,8 @@ export function normalizeSoundscape(raw = {}, random = Math.random) {
       trackUuid: str(raw.music?.trackUuid) || null,
     },
     tags: parseSrcList(raw.tags),
+    // Set on soundscapes the director built for a biome ("forest-night"), which it reuses there.
+    biome: str(raw.biome) || null,
     layers: (Array.isArray(raw.layers) ? raw.layers : []).map((l) => normalizeLayer(l, random)),
     oneShots: (Array.isArray(raw.oneShots) ? raw.oneShots : []).map((o) => normalizeOneShot(o, random)),
     // Syrinscape mood and looping elements started with the soundscape (its music lives in music.trackUuid).

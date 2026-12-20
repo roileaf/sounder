@@ -1,0 +1,38 @@
+<section class="sounder-creatures-scene">
+  <p class="hint">{{localize "SOUNDER.Creatures.Intro" system=system}}</p>
+  {{#unless enabled}}<p class="sounder-hint"><i class="fa-solid fa-circle-info"></i> {{localize "SOUNDER.Creatures.Disabled"}}</p>{{/unless}}
+  <h3><i class="fa-solid fa-map"></i> {{localize "SOUNDER.Creatures.OnScene"}} <strong>{{sceneName}}</strong></h3>
+  {{#each creatures}}
+    <div class="sounder-creature">
+      <div class="sounder-creature-head">
+        <strong>{{name}}</strong>
+        <span class="sounder-chips small">
+          {{#each traits}}<span class="sounder-chip static trait">{{this}}</span>{{/each}}
+        </span>
+      </div>
+      <div class="sounder-creature-words"><small>{{localize "SOUNDER.Creatures.ListensFor"}}</small> {{#each words}}<span class="sounder-chip static">{{this}}</span>{{/each}}</div>
+      {{#if sounds.length}}
+        <ul class="sounder-creature-sounds">
+          {{#each sounds}}
+            <li>
+              <button type="button" class="icon small" data-action="preview" {{#if uuid}}data-uuid="{{uuid}}"{{else}}data-path="{{path}}"{{/if}} data-tooltip="SOUNDER.Editor.Preview"><i class="fa-solid fa-headphones"></i></button>
+              <span>{{name}}</span>
+              {{#if (gt count 1)}}<small>× {{count}}</small>{{/if}}
+              {{#if syrinscape}}<span class="sounder-badge syr">Syrinscape</span>{{/if}}
+            </li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <p class="sounder-creature-none"><i class="fa-solid fa-volume-xmark"></i> {{localize "SOUNDER.Creatures.NoSounds"}}</p>
+      {{/if}}
+      {{#if unlinked.length}}
+        <div class="sounder-creature-link"><small>{{localize "SOUNDER.Creatures.LinkWord"}}</small>
+          {{#each unlinked}}<button type="button" class="sounder-chip" data-action="addWord" data-word="{{this}}"><i class="fa-solid fa-plus"></i> {{this}}</button>{{/each}}
+        </div>
+      {{/if}}
+    </div>
+  {{else}}
+    <p class="sounder-hint">{{localize "SOUNDER.Creatures.NoCreatures"}}</p>
+  {{/each}}
+  {{#if hidden}}<p class="sounder-hint"><i class="fa-solid fa-eye-slash"></i> {{localize "SOUNDER.Creatures.Hidden" count=hidden}}</p>{{/if}}
+</section>

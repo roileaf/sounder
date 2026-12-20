@@ -1,0 +1,26 @@
+<section class="sounder-creatures-words">
+  <h3><i class="fa-solid fa-link"></i> {{localize "SOUNDER.Creatures.Words"}}</h3>
+  <p class="hint">{{localize "SOUNDER.Creatures.WordsHint"}}</p>
+  <div class="sounder-kin-add">
+    <input type="text" name="newWord" placeholder="{{localize 'SOUNDER.Creatures.NewWord'}}">
+    <i class="fa-solid fa-arrow-right"></i>
+    <input type="text" name="newList" placeholder="{{localize 'SOUNDER.Creatures.NewList'}}">
+    <button type="button" data-action="addRow"><i class="fa-solid fa-plus"></i> {{localize "SOUNDER.Creatures.Add"}}</button>
+  </div>
+  <input type="search" name="kinSearch" value="{{query}}" placeholder="{{localize 'SOUNDER.Creatures.Search'}}">
+  <ul class="sounder-kin-rows">
+    {{#each rows}}
+      <li class="sounder-kin-row {{#if hidden}}hidden-row{{/if}} {{#if mine}}mine{{/if}}" data-word="{{word}}">
+        <span class="sounder-kin-word">{{word}}</span>
+        <input type="text" value="{{list}}" data-kin-word="{{word}}" {{#if hidden}}disabled{{/if}}>
+        {{#if mine}}<span class="sounder-badge">{{localize "SOUNDER.Creatures.Yours"}}</span>{{else if changed}}<span class="sounder-badge">{{localize "SOUNDER.Creatures.Changed"}}</span>{{/if}}
+        {{#if changed}}<button type="button" class="icon small" data-action="resetRow" data-tooltip="SOUNDER.Creatures.Reset"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}
+        <button type="button" class="icon small" data-action="removeRow" data-tooltip="{{#if hidden}}SOUNDER.Creatures.Restore{{else}}SOUNDER.Creatures.Remove{{/if}}"><i class="fa-solid {{#if hidden}}fa-eye{{else}}fa-trash{{/if}}"></i></button>
+      </li>
+    {{/each}}
+  </ul>
+  <footer class="sounder-kin-footer">
+    <small>{{localize "SOUNDER.Creatures.Count" count=count}}</small>
+    <button type="button" class="sounder-go sounder-kin-save {{#if dirty}}dirty{{/if}}" data-action="save"><i class="fa-solid fa-floppy-disk"></i> {{localize "SOUNDER.Creatures.Save"}}</button>
+  </footer>
+</section>

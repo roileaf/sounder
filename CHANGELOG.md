@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The director builds soundscapes: one per biome ("Forest · Night"), with music, ambience, spot effects for the place and for the creatures on the scene. Build button in the director panel and the mini player; Autopilot builds and plays it by itself, and reuses it next time.
+- Creature sounds from your playlists and Syrinscape, matched by each creature's traits (first) and name, in any game system. Hidden tokens are left out; creatures placed or revealed mid-session join the playing soundscape.
+- New Creature sounds window: what each creature on the scene would sound like, and an editable table linking your system's traits to how sounds are named (Syrinscape uses D&D names).
+- Outside combat, the director avoids loud, busy music for quiet scenes, by how each track was heard to sound.
+- New world settings, all on by default: Director builds soundscapes, Creature sounds, Music fits the moment.
 - Soundscape editor: drag sounds from the Sounder library or soundboard (or Foundry's playlist sidebar) onto a spot effect, a layer, Add spot effect, Add layer or Music.
 - While a soundscape editor is open, library sounds and soundboard pads get a + that adds them to it: effects as spot effects, ambience as layers, music as its track.
 - Mood tags: festive is heard in the audio (bright, a lilting dance beat, a small band's narrow range) and is never also combat or tension; tavern dances no longer read as fights.

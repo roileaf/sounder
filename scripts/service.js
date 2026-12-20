@@ -1,13 +1,13 @@
 import { peakOf } from './audio-analysis.js';
 import { MODULE_ID } from './constants.js';
-import { recordPlay } from './director.js';
-import { getItem, getLibrary, isLongSound, isMusicSound } from './library.js';
+import { biomeOf, recordPlay, suggestMix } from './director.js';
+import { currentContext, directorPool, getItem, getLibrary, isLongSound, isMusicSound } from './library.js';
 import { normalizeActiveState, normalizeLayer, normalizeOneShot, normalizeSoundscape, fixMusicLayers, fixSyrinscapeMusic, splitLongEffects } from './model.js';
-import { soundscapeTagWeights, suggestSpotEffects } from './spot-suggest.js';
+import { creatureWords, mergeKin, soundscapeTagWeights, suggestCreatureEffects, suggestSpotEffects, systemTraits } from './spot-suggest.js';
 import { playPlaylist } from './music.js';
 import * as syr from './syrinscape.js';
 import { isSyrinscapeUuid } from './syrinscape-catalog.js';
-import { SETTINGS, getActiveState, getSetting, getSoundscape, getSoundscapes, setSetting } from './settings.js';
+import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape, getSoundscapes, setSetting } from './settings.js';
 
 /**
  * GM-side actions. Changing the world setting is what makes every client
@@ -511,4 +511,149 @@ export async function upgradeSoundscapes() {
     console.log(`${MODULE_ID} | soundscapes tidied: ${moved} loops moved out of effects, ${musicOff} music layers switched off`);
   }
   await setSetting(SETTINGS.dataVersion, DATA_VERSION);
+}
+
+/* -------------------------------------------- */
+/*  Soundscapes the director builds             */
+/* -------------------------------------------- */
+
+const BIOME_ICONS = {
+  forest: 'fa-solid fa-tree', swamp: 'fa-solid fa-frog', plains: 'fa-solid fa-wheat-awn', hills: 'fa-solid fa-mountain-sun',
+  mountain: 'fa-solid fa-mountain', cave: 'fa-solid fa-dungeon', dungeon: 'fa-solid fa-dungeon', ruins: 'fa-solid fa-landmark',
+  city: 'fa-solid fa-city', village: 'fa-solid fa-house-chimney', tavern: 'fa-solid fa-beer-mug-empty', castle: 'fa-solid fa-chess-rook',
+  temple: 'fa-solid fa-place-of-worship', water: 'fa-solid fa-water', camp: 'fa-solid fa-campground', desert: 'fa-solid fa-sun',
+  fey: 'fa-solid fa-hat-wizard', interior: 'fa-solid fa-house',
+};
+
+/** The word lists that link a system's creature types and traits to the names sounds go by. */
+export const creatureKin = () => mergeKin(getSetting(SETTINGS.creatureKin));
+
+/**
+ * The creatures on a scene that players can see, as names and whatever their system calls their
+ * type or traits. Hidden tokens stay out, so a sound never gives an ambush away.
+ */
+export function sceneCreatures(scene) {
+  const out = [];
+  const seen = new Set();
+  for (const token of scene?.tokens ?? []) {
+    const actor = token.actor;
+    if (token.hidden || !actor || actor.hasPlayerOwner) continue;
+    if (['loot', 'vehicle', 'party', 'army', 'hazard', 'group'].includes(actor.type)) continue;
+    const name = actor.name ?? token.name ?? '';
+    if (seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, traits: systemTraits(actor.system ?? {}) });
+  }
+  return out;
+}
+
+/** Spot effects for the creatures on the scene, not already among `scape`'s. */
+export function creatureShotsFor(scene, scape = null, { limit = 3, fight = false } = {}) {
+  if (!getSetting(SETTINGS.creatureEffects)) return [];
+  const words = creatureWords(sceneCreatures(scene), creatureKin());
+  const exclude = (scape?.oneShots ?? []).flatMap((o) => o.srcs);
+  return suggestCreatureEffects(directorPool(), words, { limit, exclude, fight }).map((e) =>
+    normalizeOneShot({ name: e.name, srcs: e.srcs, creature: e.creature, volume: 0.5, minDelay: 45, maxDelay: 140 }),
+  );
+}
+
+/** The director's soundscape for this biome ("forest-night"), if it built one. */
+export const biomeSoundscape = (key) => (key ? (getSoundscapes().find((s) => s.biome === key) ?? null) : null);
+
+/** Swap the creature effects of a director soundscape for the creatures on this scene now. */
+async function refreshCreatures(scape, scene) {
+  if (!getSetting(SETTINGS.creatureEffects)) return scape;
+  const words = creatureWords(sceneCreatures(scene), creatureKin());
+  const kept = scape.oneShots.filter((o) => !o.creature || words.has(o.creature));
+  const base = { ...scape, oneShots: kept };
+  const have = new Set(kept.filter((o) => o.creature).map((o) => o.creature));
+  const added = creatureShotsFor(scene, base).filter((o) => !have.has(o.creature));
+  if (kept.length === scape.oneShots.length && !added.length) return scape;
+  return saveSoundscape({ ...base, oneShots: [...kept, ...added] });
+}
+
+/**
+ * What the director's build button offers for the scene: its biome soundscape (built or not yet).
+ * Null when building is off, the director is off, or the scene has its own soundscape.
+ */
+export function sceneBuildInfo(state = getActiveState()) {
+  if (!game.user.isGM || !getSetting(SETTINGS.directorBuilds)) return null;
+  if (getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.off) return null;
+  const context = currentContext();
+  if (context.scene?.getFlag(MODULE_ID, 'soundscape')) return null;
+  const biome = biomeOf(context);
+  if (!biome) return null;
+  const scape = biomeSoundscape(biome.key);
+  const name = scape?.name ?? biome.tags.map((t) => game.i18n.localize(`SOUNDER.Tag.${t}`)).join(' · ');
+  const active = !!scape && state.id === scape.id;
+  return {
+    name,
+    exists: !!scape,
+    active,
+    icon: scape ? 'fa-play' : 'fa-hammer',
+    label: game.i18n.localize(scape ? 'SOUNDER.Build.Play' : 'SOUNDER.Build.Build'),
+    tip: game.i18n.format(scape ? 'SOUNDER.Build.PlayHint' : 'SOUNDER.Build.BuildHint', { name }),
+  };
+}
+
+/** Run the build button, telling the GM what happened. */
+export async function buildSceneSoundscapeFromUI() {
+  const { scape, built, reason } = await buildSceneSoundscape();
+  if (!scape) return ui.notifications.warn(game.i18n.localize(`SOUNDER.Build.${reason === 'noPlace' ? 'NoPlace' : 'Nothing'}`));
+  if (built) ui.notifications.info(game.i18n.format('SOUNDER.Build.Built', { name: scape.name, shots: scape.oneShots.length, layers: scape.layers.length + scape.syrinscape.layers.length }));
+  return scape;
+}
+
+/** Playing the director's soundscape for this scene's biome: bring its creature sounds up to date. */
+export async function refreshSceneCreatures() {
+  const context = currentContext();
+  const scape = getSoundscape(getActiveState().id);
+  if (!scape?.biome || scape.biome !== biomeOf(context)?.key) return;
+  await refreshCreatures(scape, context.scene);
+}
+
+/**
+ * Build (or reuse) the director's soundscape for the scene's biome and play it: fitting music,
+ * up to two ambience layers, spot effects for the place and for the creatures on the scene.
+ * The GM can edit it like any other; the director then keeps using their version.
+ * @returns {Promise<{scape: object|null, built: boolean, reason?: string}>}
+ */
+export async function buildSceneSoundscape({ play = true } = {}) {
+  requireGM();
+  const context = currentContext();
+  const biome = biomeOf(context);
+  if (!biome) return { scape: null, built: false, reason: 'noPlace' };
+  let scape = biomeSoundscape(biome.key);
+  let built = false;
+  if (scape) {
+    scape = await refreshCreatures(scape, context.scene);
+  } else {
+    // A soundscape for the place, not this fight: build it as if peaceful.
+    const tags = new Map(context.tags);
+    tags.delete('combat');
+    tags.delete('boss');
+    const calm = { ...context, tags, combat: false };
+    const history = context.scene ? sceneHistory(context.scene.id) : {};
+    const mix = suggestMix(directorPool(), calm, { history });
+    const ambience = mix.ambience.map((a) => a.item);
+    const draft = normalizeSoundscape({
+      name: biome.tags.map((t) => game.i18n.localize(`SOUNDER.Tag.${t}`)).join(' · '),
+      icon: BIOME_ICONS[biome.tags[0]] ?? 'fa-solid fa-wand-magic-sparkles',
+      biome: biome.key,
+      tags: biome.tags,
+      music: { playlistId: null, trackUuid: mix.music?.item.uuid ?? null },
+      layers: ambience.filter((i) => i.source !== 'syrinscape').map(layerFromItem),
+      syrinscape: {
+        mood: null,
+        layers: ambience.filter((i) => i.source === 'syrinscape' && !isSyrinscapeMusic(i.sid)).map((i) => ({ sid: i.sid, name: i.name })),
+      },
+    });
+    draft.oneShots = [...spotEffectsFor(draft, 4), ...creatureShotsFor(context.scene, draft)];
+    const empty = !draft.music.trackUuid && !draft.layers.length && !draft.syrinscape.layers.length && !draft.oneShots.length;
+    if (empty) return { scape: null, built: false, reason: 'nothing' };
+    scape = await saveSoundscape(draft);
+    built = true;
+  }
+  if (play && getActiveState().id !== scape.id) await activateSoundscape(scape.id);
+  return { scape, built };
 }

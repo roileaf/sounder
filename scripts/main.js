@@ -2,6 +2,7 @@ import { SounderApp } from './apps/sounder-app.js';
 import { SounderMini } from './apps/sounder-mini.js';
 import { analysisStatus, analyzeLibrary, startAudioAnalysis } from './audio-analysis.js';
 import { SounderAnalyzer } from './apps/sounder-analyzer.js';
+import { CreatureSounds, openCreatureSounds } from './apps/creature-sounds.js';
 import { installOverflowTooltips } from './apps/ui.js';
 import { SoundscapeEditor } from './apps/soundscape-editor.js';
 import { currentSuggestion, registerAutomation } from './automation.js';
@@ -22,6 +23,14 @@ import { restartSpotEffects, stopSpotEffects, triggerSpotEffect } from './spot-e
 
 Hooks.once('init', () => {
   registerSettings();
+  game.settings.registerMenu(MODULE_ID, 'creatureSoundsMenu', {
+    name: 'SOUNDER.Creatures.Title',
+    label: 'SOUNDER.Creatures.MenuLabel',
+    hint: 'SOUNDER.Creatures.MenuHint',
+    icon: 'fa-solid fa-paw',
+    type: CreatureSounds,
+    restricted: true,
+  });
   installOverflowTooltips();
   registerAreaSoundscapes();
   registerJournalLinks();
@@ -154,6 +163,10 @@ Hooks.once('ready', () => {
     analyzeAudio: (options) => analyzeLibrary(options),
     analysisStatus: () => analysisStatus(),
     analyzer: () => SounderAnalyzer.toggle(),
+    /** The window linking creature types and traits to effect names. */
+    creatureSounds: () => openCreatureSounds(),
+    /** Build (or reuse) the director's soundscape for the scene's biome and play it. */
+    buildSceneSoundscape: (options) => service.buildSceneSoundscape(options),
     open: () => SounderApp.instance.render({ force: true }),
     toggle: () => SounderApp.toggle(),
     mini: () => SounderMini.toggle(),

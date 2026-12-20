@@ -27,6 +27,16 @@ It then reads the active scene: its name, folders, background, playlist, darknes
 
 What you play on a scene is remembered, so the director learns your taste.
 
+### Soundscapes the director builds
+
+When the scene names a place (forest, swamp, cave, city…), the director can build a whole soundscape for it: fitting music, up to two ambience layers, spot effects for the place, and sounds for the **creatures** on the scene. Press **Build** in the director panel or the mini player. It is saved once per biome ("Forest · Night", "Swamp · Rain") and reused whenever you're in such a place again; edit it like any soundscape and the director keeps your version. On Autopilot it builds and plays by itself.
+
+**Creature sounds.** Sounder reads each visible creature's name and its type or traits, in any game system (PF2e and SF2e traits, D&D 5e types such as "fiend (demon)", plain fields elsewhere). Traits count more than names, and a narrow trait more than a broad one. It then finds effects voiced by them in your playlists and in Syrinscape: a wolf howls, a boggard croaks, a Shadow hisses like a specter. A Syrinscape one-shot named only "Growl 2" counts when its soundset names the creature. Attacks, deaths and spells are left out, and so are hidden tokens, so a sound never gives an ambush away. Place or reveal a creature mid-session and its sounds join the playing soundscape within a moment.
+
+The **Creature sounds** window (paw button, or the module settings) shows each creature on the scene, the words Sounder read from it, and the sounds it would get, with a preview. Below is the table that links your system's words to how sounds are named (Syrinscape uses D&D names): `boggard → frog, croak`, `fiend → demon, devil`. Change any row, add your own, or click a creature's unlinked word to start one.
+
+**Music that fits the moment.** Outside combat the director avoids loud, busy tracks for quiet scenes (night, calm, sad, mystery), going by how each track was heard to sound.
+
 ## Library and effects
 
 Every sound you own is in one list, best fit for the scene first. Filter it by kind and tags, or search. The play button does the right thing for each kind: music becomes the music, ambience is added as a layer, effects play once for everyone. The headphones button previews a sound for you alone.
@@ -118,6 +128,8 @@ sounder.syrinscape.stopAll();
 sounder.toggle();                  // open/close the window
 sounder.analyzer();                // open/close the track analyzer
 sounder.analyzeAudio({ force: true }); // listen to every track again
+sounder.buildSceneSoundscape();    // build (or reuse) the director's soundscape for this place and play it
+sounder.creatureSounds();          // open the creature sounds window
 ```
 
 ## License

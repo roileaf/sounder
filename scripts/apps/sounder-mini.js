@@ -65,6 +65,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       fireShot: (_event, target) => triggerSpotEffect(getActiveState().id, target.dataset.shotId),
       fireEffect: (_event, target) => service.fireEffect(target.dataset.uuid),
       applySuggestion: SounderMini.#onApplySuggestion,
+      buildScape: () => service.buildSceneSoundscapeFromUI(),
       removeLayer: (_event, target) => service.removeLayer(target.dataset.layerId),
       stopTrack: (_event, target) => {
         const track = fromUuidSync(target.dataset.uuid);
@@ -107,6 +108,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       pads: this.#pads(scape),
       combat: this.#combatContext(state),
       suggestion: this.#suggestion(state),
+      build: (({ build }) => (build && !build.active ? build : null))({ build: service.sceneBuildInfo(state) }),
     });
   }
 

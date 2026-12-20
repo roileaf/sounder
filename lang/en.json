@@ -299,6 +299,18 @@
       "combatFromPeak": {
         "Name": "Start combat music at its peak",
         "Hint": "When the director starts combat music, skip a slow intro and start where the track reaches full strength. Also in the track analyzer."
+      },
+      "directorBuilds": {
+        "Name": "Director builds soundscapes",
+        "Hint": "The director can build a whole soundscape for the scene's biome: music, ambience layers and fitting spot effects. It keeps one per biome (\"Forest · Night\") and reuses it there; on autopilot it plays it by itself."
+      },
+      "creatureEffects": {
+        "Name": "Creature sounds",
+        "Hint": "Soundscapes the director builds get spot effects for the creatures on the scene (wolves howl, boggards croak), from your files and Syrinscape alike. Hidden tokens are left out."
+      },
+      "directorIntensity": {
+        "Name": "Music fits the moment",
+        "Hint": "Outside combat, the director avoids loud, busy music for quiet scenes (night, calm, sad, mystery), using how each track was heard to sound."
       }
     },
     "Syrinscape": {
@@ -497,6 +509,45 @@
       "aeolian": "Aeolian: the plain (natural) minor scale. Sad, serious, dark.",
       "locrian": "Locrian: unstable and unsettling, rare outside horror.",
       "harmonicMinor": "Harmonic minor: minor with a raised seventh. Exotic, old-world, villainous."
+    },
+    "Build": {
+      "Build": "Build",
+      "Play": "Play",
+      "Can": "Director can build",
+      "Have": "Director's soundscape",
+      "BuildHint": "Build a soundscape for {name}: fitting music, ambience layers, spot effects for the place and for the creatures here. Sounder keeps it for this biome and reuses it; edit it like any soundscape.",
+      "PlayHint": "Play {name}, the director's soundscape for this biome, with sounds for the creatures on this scene.",
+      "Built": "Built \"{name}\": {layers} ambience layers and {shots} spot effects. Edit it like any soundscape; the director keeps your changes.",
+      "NoPlace": "The director can't tell what kind of place this scene is. Add a place to its name or folder (forest, cave, city…), or pin a tag.",
+      "Nothing": "Nothing in the library fits this scene well enough to build a soundscape."
+    },
+    "Creatures": {
+      "Title": "Creature sounds",
+      "Open": "Creature sounds: which sounds the creatures on this scene get",
+      "Intro": "The director gives the creatures players can see a few spot effects of their own. Sounder reads each creature's name and its type or traits in {system}, then looks for effects named like it in your playlists and in Syrinscape.",
+      "Disabled": "Creature sounds are off in the settings; this window still shows what would match.",
+      "OnScene": "On",
+      "ListensFor": "Listens for",
+      "NoSounds": "No effect matches yet. Link one of its words below to how sounds name it.",
+      "LinkWord": "Link a word:",
+      "NoCreatures": "No creatures players can see on this scene.",
+      "Hidden": "{count} hidden tokens left out, so a sound never gives them away.",
+      "Words": "Words that link creatures to sounds",
+      "WordsHint": "Left: a word from a creature's name, type or traits in your game system. Right: the names sounds of it go by in your files and Syrinscape, which uses D&D names (a boggard sounds like a frog, a fiend like a demon). Separate them with commas.",
+      "NewWord": "Trait or creature (boggard)",
+      "NewList": "Sounds named (frog, croak)",
+      "Add": "Add",
+      "Search": "Search words…",
+      "Yours": "yours",
+      "Changed": "changed",
+      "Reset": "Back to the built-in words",
+      "Remove": "Remove",
+      "Restore": "Bring back",
+      "Count": "{count} words",
+      "Save": "Save",
+      "Saved": "Creature sound words saved.",
+      "MenuLabel": "Creature sounds",
+      "MenuHint": "Link your game system's creature types and traits to the names effects go by, for the director's creature sounds."
     }
   },
   "TYPES": {

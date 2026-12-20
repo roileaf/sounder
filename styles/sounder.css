@@ -2158,3 +2158,54 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 .sounder-check-grid { display: grid; grid-template-columns: repeat(4, auto); gap: 4px 12px; }
 .sounder-check { display: flex; align-items: center; gap: 4px; text-transform: capitalize; }
 .sounder-analyzer .sounder-more { margin: 6px auto; width: auto; padding: 0 14px; display: block; }
+
+/* ---------- Director: build a soundscape ---------- */
+.sounder-build-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px dashed var(--sd-line-strong);
+  border-radius: var(--sd-radius);
+  color: var(--sd-text-dim);
+}
+.sounder-build-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sounder-build-row strong { color: var(--sd-text); }
+.sounder .sounder-build { color: var(--sd-teal); }
+
+/* ---------- Creature sounds window ---------- */
+.sounder-creatures .window-content { display: flex; flex-direction: column; gap: 10px; }
+.sounder-creatures h3 { display: flex; gap: 6px; align-items: center; margin: 4px 0; border: none; font-size: 13px; color: var(--sd-text); }
+.sounder-creatures-scene { flex: 0 1 auto; max-height: 48%; overflow-y: auto; }
+.sounder-creature {
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  background: var(--sd-surface);
+  border: 1px solid var(--sd-line);
+  border-radius: var(--sd-radius);
+}
+.sounder-creature-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sounder-creature-words, .sounder-creature-link { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.sounder-creature-words small, .sounder-creature-link small { color: var(--sd-text-faint); margin-right: 2px; }
+.sounder-creatures .sounder-chip.trait { color: var(--sd-amber); }
+.sounder-creature-sounds { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 10px; }
+.sounder-creature-sounds li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sounder-creature-sounds li span:not(.sounder-badge) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sounder-creature-sounds small { color: var(--sd-text-faint); }
+.sounder-creature-none { margin: 6px 0 0; color: var(--sd-red); font-size: 12px; }
+.sounder-creatures-words { flex: 1 1 0; min-height: 220px; display: flex; flex-direction: column; gap: 6px; }
+.sounder-kin-add { display: flex; gap: 6px; align-items: center; }
+.sounder-kin-add input { flex: 1; }
+.sounder-kin-add button { flex: 0 0 auto; width: auto; }
+.sounder-kin-rows { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; border-top: 1px solid var(--sd-line); }
+.sounder-kin-row { display: flex; gap: 6px; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--sd-line); }
+.sounder-kin-word { flex: 0 0 120px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.sounder-kin-row input { flex: 1; height: 26px; }
+.sounder-kin-row.mine .sounder-kin-word { color: var(--sd-teal); }
+.sounder-kin-row.hidden-row { opacity: 0.45; }
+.sounder-kin-row.hidden-row .sounder-kin-word { text-decoration: line-through; }
+.sounder-kin-footer { display: flex; justify-content: space-between; align-items: center; }
+.sounder-kin-footer small { color: var(--sd-text-faint); }
+.sounder .sounder-kin-save { width: auto; }
+.sounder .sounder-kin-save:not(.dirty) { opacity: 0.6; }

@@ -1,4 +1,4 @@
-import { audioTagsFor, durationOf, hasMusic, keyOf } from './audio-analysis.js';
+import { audioTagsFor, durationOf, hasMusic, intensityOf, keyOf } from './audio-analysis.js';
 import { contextTags } from './director.js';
 import { SETTINGS, getSetting } from './settings.js';
 import { syrinscapeItems } from './syrinscape.js';
@@ -85,6 +85,7 @@ export function getLibrary() {
       item.search += ' music';
     }
     if (item.kind !== 'music') continue;
+    item.intensity = getSetting(SETTINGS.directorIntensity) ? intensityOf(item.path) : null;
     const heard = audioTagsFor(item.path, item.tags).filter((t) => !item.tags.includes(t));
     if (!heard.length) continue;
     item.heardTags = heard;

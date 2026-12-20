@@ -95,6 +95,20 @@ export function scaleOf(path) {
   return Number.isInteger(o?.key) ? detectScale(f.chroma, o.key) : f.scale;
 }
 
+/**
+ * How intense a track sounds, 0 (quiet, sparse, no beat) to 1 (loud, busy, driving); null when
+ * not measured yet.
+ */
+export function intensityOf(path) {
+  const row = analysisFor(path);
+  if (!row) return null;
+  const f = features(row);
+  if (f.energy <= -100) return null;
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const value = 0.5 * clamp((f.flux - 0.14) / 0.08) + 0.3 * clamp((f.energy + 34) / 16) + 0.2 * clamp(f.pulse / 0.6);
+  return Math.round(value * 100) / 100;
+}
+
 /** Volume multiplier that brings a file to the library's usual loudness. */
 export const levelFor = (path) => {
   const row = analysisFor(path);

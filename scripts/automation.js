@@ -19,6 +19,13 @@ export function registerAutomation() {
   for (const hook of ['updateActor', 'updateCombatant', 'createCombatant', 'deleteCombatant']) {
     Hooks.on(hook, () => checkIntensitySoon());
   }
+  // Creatures arriving or leaving (or being revealed) change a director soundscape's creature sounds.
+  for (const hook of ['createToken', 'deleteToken', 'updateToken']) {
+    Hooks.on(hook, (token, changed) => {
+      if (hook === 'updateToken' && !('hidden' in (changed ?? {}))) return;
+      if (token.parent?.active) refreshCreaturesSoon();
+    });
+  }
 }
 
 const autopilot = () => getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.auto;
@@ -124,6 +131,10 @@ async function onUpdateScene(scene, changed) {
       return;
     }
     // Scenes with their own Foundry playlist already play it; don't fight it.
+    if (autopilot() && !scene.playlist && getSetting(SETTINGS.directorBuilds)) {
+      const { scape } = await service.buildSceneSoundscape();
+      if (scape) return;
+    }
     if (autopilot() && !scene.playlist) {
       const pick = currentSuggestion();
       if (pick.music || pick.ambience.length) {
@@ -141,6 +152,15 @@ async function onUpdateScene(scene, changed) {
     console.error(`${MODULE_ID} | scene audio failed`, err);
   }
 }
+
+const refreshCreaturesSoon = foundry.utils.debounce(async () => {
+  if (!isActiveGM() || !getSetting(SETTINGS.directorBuilds) || !getSetting(SETTINGS.creatureEffects)) return;
+  try {
+    await service.refreshSceneCreatures();
+  } catch (err) {
+    console.error(`${MODULE_ID} | creature sounds`, err);
+  }
+}, 1500);
 
 async function onCombatStart(combat) {
   if (!isActiveGM() || !getSetting(SETTINGS.combatAutomation)) return;

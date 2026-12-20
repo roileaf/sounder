@@ -92,7 +92,11 @@ export function cuesIn(name) {
     if (category) found.add(category);
   }
   // A creaking door is an indoor sound, not a ship's timbers.
-  if (found.has('creaks') && tokens.some((t) => t === 'door' || t === 'doors')) found.delete('creaks');
+  if (tokens.some((t) => t === 'door' || t === 'doors')) {
+    // A creaking or squeaking door is an indoor sound, not a ship's timbers or a cave's bats.
+    found.delete('creaks');
+    found.delete('vermin');
+  }
   return [...found];
 }
 
@@ -221,4 +225,287 @@ export function suggestSpotEffects(items, weights, { limit = 4, exclude = [] } =
     source: g.source,
     score: g.score,
   }));
+}
+
+/* -------------------------------------------- */
+/*  Creatures on the scene                      */
+/* -------------------------------------------- */
+
+/** Words in creature names and traits that say nothing about how they sound. */
+const CREATURE_NOISE = new Set([
+  'the', 'and', 'of', 'elite', 'weak', 'young', 'adult', 'ancient', 'old', 'greater', 'lesser', 'giant', 'dire', 'small', 'medium',
+  'large', 'huge', 'tiny', 'gargantuan', 'common', 'uncommon', 'rare', 'unique', 'npc', 'humanoid', 'human', 'mindless', 'evil', 'good',
+  'chaotic', 'lawful', 'neutral', 'holy', 'unholy', 'leader', 'boss', 'captain', 'chief', 'warrior', 'scout', 'guard', 'soldier',
+  'brute', 'champion', 'minion', 'swarm', 'pack', 'mount', 'companion', 'familiar', 'amphibious', 'aquatic', 'earth', 'air', 'water',
+  'fire', 'cold', 'electricity', 'acid', 'poison', 'sonic', 'mental', 'spirit', 'incorporeal', 'summoned', 'troop', 'hazard', 'trap',
+  // Kinds too broad to say how something sounds ("animal" would match a spell named Animal Friendship).
+  'animal', 'animals', 'beast', 'beasts', 'creature', 'creatures', 'monster', 'monstrosity', 'construct', 'magical', 'mythic', 'character',
+  'level', 'enormous', 'tear', 'lord', 'lords', 'lady', 'king', 'queen', 'sir', 'master', 'hunting', 'riding', 'war',
+  // Colours and places in names ("Black Tear Cutthroat", "Bog Strider") aren't what something sounds like.
+  'black', 'white', 'red', 'blue', 'green', 'gold', 'golden', 'silver', 'bronze', 'brass', 'copper', 'grey', 'gray', 'dark', 'shadowy',
+  'bog', 'swamp', 'hill', 'hills', 'forest', 'river', 'sea', 'stone', 'iron', 'blood', 'frost', 'storm', 'night', 'moon', 'sun',
+  // People: a noble or a guard shouldn't bark like a soldier in a war soundset.
+  'elf', 'elves', 'dwarf', 'dwarves', 'halfling', 'gnome', 'aiuvarin', 'dromaar', 'half', 'tiefling', 'nephilim', 'catfolk', 'kitsune',
+]);
+
+/** Sounds a creature makes. A one-shot named only for its noise counts when its soundset names the creature. */
+const VOCAL_WORDS = new Set([
+  'growl', 'growls', 'growling', 'howl', 'howls', 'howling', 'roar', 'roars', 'roaring', 'snarl', 'snarls', 'snarling', 'hiss', 'hisses',
+  'hissing', 'screech', 'screeches', 'screeching', 'shriek', 'shrieks', 'cackle', 'cackles', 'cackling', 'laugh', 'laughs', 'laughter',
+  'grunt', 'grunts', 'squeal', 'squeals', 'chitter', 'chittering', 'click', 'clicks', 'clicking', 'call', 'calls', 'cry', 'cries',
+  'moan', 'moans', 'groan', 'groans', 'wail', 'wails', 'whisper', 'whispers', 'bellow', 'bellows', 'snort', 'snorts', 'bark', 'barks',
+  'yelp', 'yelps', 'croak', 'croaks', 'buzz', 'buzzing', 'chant', 'chants', 'chanting', 'taunt', 'taunts', 'breathing',
+  'footsteps', 'steps', 'wings', 'flap', 'flapping', 'slither', 'slithering', 'skitter', 'skittering', 'scuttle', 'vocal', 'vocals', 'voice',
+]);
+
+/** Sounds of a creature fighting or dying: fine in a fight, wrong as background. */
+const STRIKE_WORDS = new Set([
+  'attack', 'attacks', 'bite', 'bites', 'claw', 'claws', 'slash', 'swing', 'hit', 'hits', 'impact', 'punch', 'kick', 'stab', 'death',
+  'dies', 'die', 'dying', 'killed', 'hurt', 'pain', 'injured', 'spell', 'cast', 'casting', 'explode', 'explosion', 'charge', 'stomp',
+  // Spells and magic named after creatures aren't the creature.
+  'summon', 'summoning', 'charm', 'friendship', 'speak', 'polymorph', 'shape', 'shapechange', 'wild', 'form', 'conjure', 'transformation',
+  'destroy', 'destroyed', 'statue', 'candy', 'breath', 'weapon', 'acid', 'magic', 'dust', 'teleport', 'teleportation', 'ring', 'sprinkle', 'trap', 'blast', 'beam', 'bolt', 'ray',
+]);
+
+/**
+ * PF2e traits and creatures, and the names their sounds go by elsewhere (Syrinscape is made for
+ * D&D): a "boggard" croaks like a frog, a "fiend" growls like a demon or devil.
+ */
+export const CREATURE_KIN = Object.freeze({
+  undead: ['zombie', 'skeleton', 'ghoul', 'ghost', 'wraith', 'specter', 'spectre', 'lich', 'mummy', 'vampire', 'banshee', 'undead'],
+  zombie: ['zombie', 'undead'],
+  skeleton: ['skeleton', 'bone', 'undead'],
+  ghost: ['ghost', 'spirit', 'specter', 'spectre', 'wraith', 'banshee', 'phantom'],
+  incorporeal: ['ghost', 'wraith', 'specter', 'spectre', 'phantom'],
+  fiend: ['demon', 'devil', 'fiend', 'imp'],
+  demon: ['demon', 'fiend'],
+  devil: ['devil', 'fiend', 'imp'],
+  daemon: ['demon', 'fiend'],
+  dragon: ['dragon', 'wyrm', 'drake', 'wyvern'],
+  drake: ['drake', 'dragon', 'wyvern'],
+  giant: ['giant', 'ogre', 'troll', 'cyclops'],
+  troll: ['troll'],
+  ogre: ['ogre'],
+  boggard: ['frog', 'toad', 'croak', 'bullfrog', 'lizardfolk'],
+  lizardfolk: ['lizardfolk', 'lizard', 'hiss'],
+  iruxi: ['lizardfolk', 'lizard'],
+  gnoll: ['gnoll', 'hyena'],
+  kholo: ['gnoll', 'hyena'],
+  goblin: ['goblin'],
+  hobgoblin: ['hobgoblin', 'goblin'],
+  bugbear: ['bugbear', 'goblin'],
+  kobold: ['kobold'],
+  orc: ['orc'],
+  mitflit: ['gremlin', 'goblin'],
+  gremlin: ['gremlin'],
+  fey: ['fairy', 'faerie', 'pixie', 'sprite', 'fey', 'dryad', 'nymph'],
+  sprite: ['pixie', 'sprite', 'fairy'],
+  leshy: ['plant', 'treant', 'dryad', 'leaf'],
+  plant: ['plant', 'vine', 'treant'],
+  ooze: ['ooze', 'slime', 'jelly', 'pudding'],
+  elemental: ['elemental'],
+  aberration: ['aberration', 'beholder'],
+  ghoul: ['ghoul', 'ghast', 'undead'],
+  werecreature: ['werewolf', 'wolf', 'howl'],
+  wolf: ['wolf', 'howl', 'warg'],
+  worg: ['wolf', 'warg', 'worg'],
+  bear: ['bear'],
+  boar: ['boar', 'pig'],
+  spider: ['spider', 'skitter'],
+  centipede: ['centipede', 'insect', 'skitter', 'scuttle', 'chitter'],
+  scorpion: ['scorpion', 'insect', 'skitter', 'chitter'],
+  beetle: ['beetle', 'insect', 'chitter'],
+  ant: ['ant', 'insect', 'chitter'],
+  wasp: ['wasp', 'bee', 'buzz', 'insect'],
+  vermin: ['rat', 'insect', 'skitter', 'squeak'],
+  worm: ['worm', 'slither'],
+  insect: ['insect', 'swarm', 'buzz'],
+  bird: ['bird', 'hawk', 'crow', 'raven'],
+  bat: ['bat'],
+  rat: ['rat', 'squeak'],
+  snake: ['snake', 'serpent', 'hiss'],
+  serpentfolk: ['snake', 'serpent', 'hiss'],
+  owlbear: ['owlbear', 'owl', 'bear'],
+  cultist: ['cultist', 'chant', 'chanting'],
+  hag: ['hag', 'witch', 'cackle'],
+  harpy: ['harpy'],
+  centaur: ['centaur', 'horse'],
+  horse: ['horse'],
+  cat: ['cat', 'lion', 'tiger', 'panther'],
+  griffon: ['griffon', 'griffin'],
+  wyvern: ['wyvern', 'dragon'],
+  bandit: ['bandit', 'brigand', 'thug'],
+});
+
+/** The built-in rows with the GM's own on top; an empty list hides a built-in row. */
+export function mergeKin(own = {}) {
+  const out = { ...CREATURE_KIN };
+  for (const [word, list] of Object.entries(own ?? {})) {
+    const key = String(word).trim().toLowerCase();
+    if (!key) continue;
+    const words = (Array.isArray(list) ? list : String(list).split(','))
+      .map((w) => String(w).trim().toLowerCase())
+      .filter(Boolean);
+    if (words.length) out[key] = words;
+    else delete out[key];
+  }
+  return out;
+}
+
+/**
+ * What a creature is, in any game system: its type, subtype and traits wherever the system keeps
+ * them (PF2e and SF2e traits, D&D 5e "fiend (demon)", plain string fields elsewhere).
+ * @param {object} system an actor's system data
+ * @returns {string[]}
+ */
+export function systemTraits(system = {}) {
+  const out = new Set();
+  const take = (value) => {
+    if (!value) return;
+    if (typeof value === 'string') {
+      for (const part of value.split(/[,;/()]+/)) if (part.trim()) out.add(part.trim().toLowerCase());
+    } else if (Array.isArray(value) || value instanceof Set) {
+      for (const v of value) take(typeof v === 'object' ? (v?.value ?? v?.label ?? v?.name) : v);
+    } else if (typeof value === 'object') {
+      take(value.value);
+      take(value.subtype);
+      take(value.custom);
+    }
+  };
+  take(system.traits?.value);
+  take(system.details?.type);
+  take(system.details?.creatureType);
+  take(system.details?.race);
+  take(system.details?.ancestry?.name ?? system.details?.ancestry);
+  take(system.creatureType);
+  take(system.type);
+  take(system.race);
+  take(system.species);
+  return [...out].filter((t) => t.length < 40);
+}
+
+/** "wolves" and "wolf", "goblins" and "goblin" are one creature. */
+export const creatureStem = (word) => {
+  const w = String(word).toLowerCase();
+  if (w.length > 4 && w.endsWith('ves')) return `${w.slice(0, -3)}f`;
+  if (w.length > 4 && w.endsWith('ies')) return `${w.slice(0, -3)}y`;
+  if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1);
+  return w;
+};
+
+/**
+ * What the creatures on a scene could sound like, as stems of their names and traits.
+ * @param {Array<{name?: string, traits?: string[]}>} creatures
+ * Traits come first: they say what a creature is, a name can be flavour ("Old Mother Wolf"). A word
+ * straight from a trait beats one it implies, and a narrow trait ("incorporeal": ghost, wraith)
+ * beats a broad one ("undead": every kind of dead).
+ * @returns {Map<string, {label: string, trait: boolean, weight: number}>}
+ */
+export function creatureWords(creatures, kin = CREATURE_KIN) {
+  const words = new Map();
+  const add = (word, trait = false, weight = 1) => {
+    const stem = creatureStem(word);
+    const had = words.get(stem);
+    if (!had) words.set(stem, { label: titleCase(stem), trait, weight });
+    else {
+      had.trait ||= trait;
+      had.weight = Math.max(had.weight, weight);
+    }
+  };
+  // Implied words count less the more of them a row lists.
+  const kinWeight = (list, trait) => (trait ? 1 : 0.5) * (list.length <= 6 ? 1.5 : 1);
+  for (const creature of creatures) {
+    const { name } = creature;
+    let traits = creature.traits ?? [];
+    // "Ezren (Level 5)": what's in brackets is a note, not the creature.
+    // People with a fey or spirit ancestry (gnomes) are still people: no pixie dust for them.
+    if (traits.some((t) => ['humanoid', 'human'].includes(String(t).toLowerCase()))) {
+      traits = traits.filter((t) => !['fey', 'spirit'].includes(String(t).toLowerCase()));
+    }
+    const nameWords = tokenize(String(name ?? '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' '));
+    const traitWords = traits.flatMap((t) => tokenize(t));
+    const kinOf = (word) => kin[creatureStem(word)] ?? kin[word] ?? [];
+    const vague = (word) => word.length < 3 || CREATURE_NOISE.has(word) || /\d/.test(word);
+    // A row can name a whole creature or trait ("mi-go", "swamp thing"), not only one word of it.
+    for (const [phrase, trait] of [[name, false], ...traits.map((t) => [t, true])]) {
+      const key = String(phrase ?? '').trim().toLowerCase();
+      const list = key ? (kin[key] ?? []) : [];
+      list.forEach((w) => add(w, trait, kinWeight(list, trait) + 0.5));
+    }
+    for (const word of nameWords) {
+      // In a name, "giant" is a size ("Giant Rat"); as a trait it's what the creature is.
+      if (vague(word)) continue;
+      add(word, false, 1);
+      const list = kinOf(word);
+      list.forEach((w) => add(w, false, kinWeight(list, false)));
+    }
+    for (const word of traitWords) {
+      const list = kinOf(word);
+      list.forEach((w) => add(w, true, kinWeight(list, true)));
+      if (!vague(word)) add(word, true, 2);
+    }
+  }
+  // Trait words first, so they lead wherever the words are listed.
+  return new Map([...words].sort((a, b) => Number(b[1].trait) - Number(a[1].trait) || b[1].weight - a[1].weight));
+}
+
+/**
+ * Spot effects voiced by the creatures on the scene: their growls, calls and footsteps, from
+ * playlists and Syrinscape alike. A one-shot counts when its name names the creature, or when its
+ * soundset does and its name is a creature noise ("Growl 2" in a Syrinscape "Wolves" set).
+ * Fight sounds (bites, deaths) are left out unless it's a fight.
+ * @param {object[]} items library items
+ * @param {Map<string, string>} words from creatureWords
+ * @returns {Array<{name:string, srcs:string[], creature:string, source:string}>}
+ */
+export function suggestCreatureEffects(items, words, { limit = 2, exclude = [], fight = false } = {}) {
+  if (!words.size) return [];
+  const skip = new Set(exclude);
+  const groups = new Map();
+  for (const item of items) {
+    if (item.kind !== 'sfx') continue;
+    const tokens = tokenize(item.name);
+    if (!fight && tokens.some((t) => STRIKE_WORDS.has(t))) continue;
+    // The best of its words: "Bog Mummy" is a mummy (a trait), not a bog (a name).
+    const best = (list) =>
+      list
+        .filter((t) => !CREATURE_NOISE.has(t))
+        .map(creatureStem)
+        .filter((s) => words.has(s))
+        .sort((a, b) => words.get(b).weight + 3 * words.get(b).trait - (words.get(a).weight + 3 * words.get(a).trait))[0];
+    const own = best(tokens);
+    const vocal = tokens.some((t) => VOCAL_WORDS.has(t));
+    const fromSet = !own && vocal ? best(tokenize(item.playlistName ?? '')) : null;
+    const creature = own ?? fromSet;
+    if (!creature) continue;
+    // A word from a name alone ("Aldori") is weak evidence: the sound must be a voice, or named for little else.
+    if (!words.get(creature).trait && !vocal && tokens.filter((t) => t.length > 2).length > 2) continue;
+    const src = item.source === 'syrinscape' ? item.uuid : item.path;
+    if (!src || skip.has(src)) continue;
+    const base = variantBase(item.name) || creature;
+    const key = `${creature}|${item.source === 'syrinscape' ? 's' : 'p'}|${base}`;
+    const group = groups.get(key) ?? {
+      name: own ? titleCase(base) : `${words.get(creature).label} ${titleCase(base)}`,
+      creature,
+      srcs: [],
+      source: item.source === 'syrinscape' ? 'syrinscape' : 'playlist',
+      // What its traits say it is beats its name; its voice beats a sound that just mentions it.
+      score: (words.get(creature).trait ? 3 : 0) + 2 * words.get(creature).weight + (vocal ? 2 : 0) + (own ? 1 : 0),
+    };
+    if (!group.srcs.includes(src)) group.srcs.push(src);
+    groups.set(key, group);
+  }
+  // Best first, one per creature before any creature gets a second.
+  const ranked = [...groups.values()].sort((a, b) => b.score - a.score || b.srcs.length - a.srcs.length || a.name.localeCompare(b.name));
+  const out = [];
+  const per = new Map();
+  for (const round of [1, 2]) {
+    for (const g of ranked) {
+      if (out.length >= limit) break;
+      if (out.includes(g) || (per.get(g.creature) ?? 0) >= round) continue;
+      per.set(g.creature, (per.get(g.creature) ?? 0) + 1);
+      out.push(g);
+    }
+  }
+  return out.map((g) => ({ name: g.name, srcs: g.srcs.slice(0, 12), creature: g.creature, source: g.source }));
 }

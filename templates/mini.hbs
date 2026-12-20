@@ -66,6 +66,13 @@
       <i class="fa-solid fa-wand-magic-sparkles sounder-mini-icon"></i>
       <span class="sounder-mini-title"><small>{{localize "SOUNDER.Director.Suggested"}}</small> <strong data-sounder-overflow>{{suggestion.names}}</strong></span>
       <button type="button" class="sounder-go small" data-action="applySuggestion" data-music="{{suggestion.music}}" data-ambience="{{suggestion.ambience}}">{{localize "SOUNDER.Mini.Play"}}</button>
+      {{#if build}}<button type="button" class="icon small sounder-build" data-action="buildScape" data-tooltip="{{build.tip}}" aria-label="{{build.label}}"><i class="fa-solid {{build.icon}}"></i></button>{{/if}}
+    </div>
+  {{else if build}}
+    <div class="sounder-mini-row suggest">
+      <i class="fa-solid fa-layer-group sounder-mini-icon"></i>
+      <span class="sounder-mini-title"><small>{{#if build.exists}}{{localize "SOUNDER.Build.Have"}}{{else}}{{localize "SOUNDER.Build.Can"}}{{/if}}</small> <strong data-sounder-overflow>{{build.name}}</strong></span>
+      <button type="button" class="sounder-go small" data-action="buildScape" data-tooltip="{{build.tip}}"><i class="fa-solid {{build.icon}}"></i> {{build.label}}</button>
     </div>
   {{/if}}
 
