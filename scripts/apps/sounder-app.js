@@ -137,6 +137,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       removeLayer: SounderApp.#onRemoveLayer,
       pauseLayer: (_event, target) => service.togglePauseLayer(target.dataset.layerId),
       syrPause: (_event, target) => syr.togglePauseLive(target.dataset.sid),
+      toggleMoodParts: () => syr.toggleMoodParts().then(() => SounderApp.refresh(['deck'])),
       saveLive: SounderApp.#onSaveLive,
       applySuggestion: SounderApp.#onApplySuggestion,
       altMusic: SounderApp.#onAltMusic,

@@ -390,7 +390,7 @@ export const elementVolume = (sid) => elementVolumes.get(sid) ?? null;
 let moodMix = { sid: null, level: 1, base: new Map() };
 
 /** The sounds of the playing mood, as last read from Syrinscape: { mood, parts, at }. */
-let moodPartsCache = { mood: null, parts: [], at: 0 };
+let moodPartsCache = { mood: null, parts: [], at: 0, seen: [] };
 const partNames = new Map();
 let partsLoading = null;
 const PARTS_MAX_AGE = 20000;
@@ -423,7 +423,10 @@ export function refreshMoodParts(moodSid) {
 
 async function readMoodParts(moodSid, playing) {
   const known = new Map((catalog ?? []).map(([sid, kind, name]) => [sid, { kind, name }]));
-  const sids = moodElementSids(playing, getSyrinscapeLive());
+  const now = moodElementSids(playing, getSyrinscapeLive());
+  // Everything the mood has played since it started; a new mood starts a new list.
+  const seen = moodPartsCache.mood === moodSid ? moodPartsCache.seen : [];
+  const sids = [...new Set([...seen, ...now])];
   // Elements the catalog doesn't name, and levels not seen yet: ask Syrinscape once each.
   await Promise.all(
     sids
@@ -438,9 +441,9 @@ async function readMoodParts(moodSid, playing) {
         }
       }),
   );
-  const parts = moodParts(sids, known, partNames);
+  const parts = moodParts(sids, known, partNames, new Set(now));
   const changed = moodPartsCache.mood !== moodSid || JSON.stringify(parts) !== JSON.stringify(moodPartsCache.parts);
-  moodPartsCache = { mood: moodSid, parts, at: Date.now() };
+  moodPartsCache = { mood: moodSid, parts, at: Date.now(), seen: sids };
   return changed;
 }
 
@@ -474,7 +477,9 @@ async function applyMoodVolume() {
   } catch (err) {
     return console.error(err);
   }
-  const sids = moodElementSids(state.playing, getSyrinscapeLive());
+  // The mood's quiet sounds too, so they come in at the mood's level when they start.
+  const seen = moodPartsCache.mood === mix.sid ? moodPartsCache.seen : [];
+  const sids = [...new Set([...moodElementSids(state.playing, getSyrinscapeLive()), ...seen])];
   // Elements met for the first time play at the mood's own level for them (nothing has scaled
   // them yet): that is their base. Read fresh; a cached level may be from before the mood.
   await Promise.all(
@@ -604,9 +609,39 @@ export async function toggleSyrinscapePreview(item, { onEnd } = {}) {
  */
 export function moodRow(mood, onChange) {
   if (!mood) return [];
-  const row = { sid: mood.sid, name: mood.name, mood: true, level: moodVolume(mood.sid), paused: !!mood.paused, parts: [] };
+  const open = !!getSetting(SETTINGS.miniState)?.moodPartsOpen;
+  const row = { sid: mood.sid, name: mood.name, mood: true, level: moodVolume(mood.sid), paused: !!mood.paused, parts: [], partsOpen: open };
   if (mood.paused || !getSetting(SETTINGS.moodParts)) return [row];
   if (moodPartsStale(mood.sid)) refreshMoodParts(mood.sid).then((changed) => changed && onChange());
+  if (open) watchMood(mood.sid, onChange);
   row.parts = moodPartsOf(mood.sid).map((p) => ({ ...p, level: elementVolume(p.sid) ?? 1 }));
   return [row];
+}
+
+/** While a mood's list is open, check every few seconds which of its sounds are playing. */
+let watch = null;
+const WATCH_MS = 5000;
+function watchMood(moodSid, onChange) {
+  if (watch?.mood === moodSid) {
+    watch.onChange = onChange;
+    return;
+  }
+  if (watch) clearInterval(watch.timer);
+  watch = { mood: moodSid, onChange };
+  watch.timer = setInterval(() => {
+    const live = getSyrinscapeLive();
+    const open = !!getSetting(SETTINGS.miniState)?.moodPartsOpen;
+    if (live.mood?.sid !== moodSid || live.mood.paused || !open || !getSetting(SETTINGS.moodParts)) {
+      clearInterval(watch.timer);
+      watch = null;
+      return;
+    }
+    refreshMoodParts(moodSid).then((changed) => changed && watch?.onChange());
+  }, WATCH_MS);
+}
+
+/** Fold the mood's sound list away, or open it (one choice for the mini and the mixer, kept per browser). */
+export async function toggleMoodParts() {
+  const state = getSetting(SETTINGS.miniState) ?? {};
+  await setSetting(SETTINGS.miniState, { ...state, moodPartsOpen: !state.moodPartsOpen });
 }

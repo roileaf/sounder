@@ -140,16 +140,18 @@ export function scaleMood(base, level) {
 }
 
 /**
- * The sounds a mood is made of, for listing under it: its playing elements, without music
- * (Sounder quiets a mood's music) or one-shots (they only flash by). Named from the catalog;
- * an element the catalog doesn't list keeps the name Syrinscape gave it, if any.
- * @param {string[]} sids    the mood's playing elements (moodElementSids)
+ * The sounds a mood is made of, for listing under it: every element it has played so far
+ * (moods bring sounds in and out over time), without music (Sounder quiets a mood's music).
+ * Each says whether it is playing now. Named from the catalog; an element the catalog doesn't
+ * list keeps the name Syrinscape gave it, if any.
+ * @param {string[]} sids    the mood's elements seen so far
  * @param {Map<string,{kind:string,name:string}>} known  catalog entries by sid
  * @param {Map<string,string>} [names]  names fetched from Syrinscape for unknown elements
+ * @param {Set<string>} [playing]  the elements playing now
  */
-export function moodParts(sids, known, names = new Map()) {
+export function moodParts(sids, known, names = new Map(), playing = new Set()) {
   return sids
-    .filter((sid) => !['music', 'sfx'].includes(known.get(sid)?.kind))
-    .map((sid) => ({ sid, name: known.get(sid)?.name || names.get(sid) || sid }))
+    .filter((sid) => known.get(sid)?.kind !== 'music')
+    .map((sid) => ({ sid, name: known.get(sid)?.name || names.get(sid) || sid, playing: playing.has(sid) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A mood's sound list folds away: the count and arrow beside the mood's name open or close it (closed at first, remembered per browser).
+- A mood's list keeps every sound the mood has played, its one-shots too, and lights up the ones playing now (checked every 5 seconds while the list is open). The mood slider reaches the quiet ones as well.
+- Fix: fight music played during a scene's fights is no longer suggested for that scene when nobody is fighting (and calm music played there doesn't count toward its fights).
+
 ## 0.1.4
 
 - The mini player shows ambience from a scene's own playlist (and looping or ambience-tagged tracks) in its Ambience block, with volumes, instead of under "Also playing from playlists". Its stop button stops them too. Setting: "Playlist ambience in the mini player".

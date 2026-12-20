@@ -228,3 +228,17 @@ test('a track in key with what is playing wins a tie', async () => {
   // Key never outweighs fitting the scene.
   assert.ok(scoreItem({ kind: 'music', tags: ['city'], key: 0 }, context) < scoreItem(offKey, context));
 });
+
+test('fight music played in a scene is not suggested there once the fight is over', async () => {
+  const { explainMatch } = await import('../scripts/director.js');
+  const fight = { uuid: 'f', name: 'Battle', kind: 'music', tags: ['combat', 'day'] };
+  const calm = { uuid: 'c', name: 'Morning', kind: 'music', tags: ['day'] };
+  const day = { tags: new Map([['day', 1]]), combat: false };
+  const war = { tags: new Map([['day', 1], ['combat', 4]]), combat: true };
+  assert.equal(scoreItem(fight, day, 10), scoreItem(fight, day, 0), 'fight plays do not count outside a fight');
+  assert.ok(rank([fight, calm], day, { kind: 'music', history: { f: 10 } }).every((r) => r.item.uuid !== 'f'));
+  assert.equal(explainMatch(fight, day, 10).learned, false);
+  assert.ok(scoreItem(fight, war, 3) > scoreItem(fight, war, 0), 'in a fight they still count');
+  assert.equal(scoreItem(calm, war, 10), scoreItem(calm, war, 0));
+  assert.ok(scoreItem(calm, day, 3) > scoreItem(calm, day, 0));
+});

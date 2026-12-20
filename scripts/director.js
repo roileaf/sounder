@@ -62,6 +62,14 @@ export function intensityFit(intensity, context) {
   return penalty ? -penalty : 0;
 }
 
+/**
+ * Did the plays a scene remembers happen in this kind of moment? Fight music played during
+ * this scene's fights says nothing about what fits it when nobody is fighting, and calm music
+ * says nothing about its fights.
+ */
+const historyCounts = (item, context) =>
+  item.kind !== 'music' || (item.tags.includes('combat') || item.tags.includes('boss')) === !!context.combat;
+
 export function scoreItem(item, context, playCount = 0) {
   let score = 0;
   for (const tag of item.tags) score += context.tags.get(tag) ?? 0;
@@ -75,7 +83,7 @@ export function scoreItem(item, context, playCount = 0) {
     score += intensityFit(item.intensity, context);
   }
   if (context.playlistId && item.playlistId === context.playlistId) score += 2;
-  if (playCount > 0) score += 2 * Math.log2(1 + playCount);
+  if (playCount > 0 && historyCounts(item, context)) score += 2 * Math.log2(1 + playCount);
   return Math.round(score * 100) / 100;
 }
 
@@ -254,7 +262,7 @@ export function explainMatch(item, context, playCount = 0) {
   const weight = tags.reduce((sum, t) => sum + context.tags.get(t), 0);
   const scenePlaylist = !!context.playlistId && item.playlistId === context.playlistId;
   const sameKey = item.kind === 'music' && keyAffinity(context.key, item.key) > 0;
-  return { tags, learned: playCount > 0, scenePlaylist, sameKey, strong: weight >= 1 || scenePlaylist };
+  return { tags, learned: playCount > 0 && historyCounts(item, context), scenePlaylist, sameKey, strong: weight >= 1 || scenePlaylist };
 }
 
 /** Does the context carry any real signal (more than a faint "it's daytime")? */

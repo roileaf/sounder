@@ -95,6 +95,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       removeLayer: (_event, target) => service.removeLayer(target.dataset.layerId),
       pauseLayer: (_event, target) => service.togglePauseLayer(target.dataset.layerId),
       syrPause: (_event, target) => syr.togglePauseLive(target.dataset.sid),
+      toggleMoodParts: () => syr.toggleMoodParts().then(() => SounderApp.refresh(['deck'])),
       stopTrack: (_event, target) => {
         const track = fromUuidSync(target.dataset.uuid);
         return track?.parent.stopSound(track);
@@ -221,7 +222,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       ...state.extra,
     ].map((l) => ({ id: l.id, name: l.name, level: state.mix[l.id] ?? l.volume, paused: state.paused.includes(l.id) }));
     const syrMix = [
-      ...syr.moodRow(live.mood, () => this.render()),
+      ...syr.moodRow(live.mood, () => SounderApp.refresh(['deck'])),
       ...live.layers.map((l) => ({ sid: l.sid, name: l.name, level: syr.elementVolume(l.sid) ?? 1, paused: !!l.paused })),
     ];
     return {

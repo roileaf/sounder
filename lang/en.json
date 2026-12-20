@@ -314,7 +314,7 @@
       },
       "moodParts": {
         "Name": "Show a Syrinscape mood's sounds",
-        "Hint": "Under a playing mood, the mini player and the mixer list the sounds it plays (rain, wind, birds), each with its own volume. The mood's music and one-shots aren't listed."
+        "Hint": "Under a playing mood, the mini player and the mixer list the sounds it plays (rain, wind, birds), each with its own volume. Sounds the mood brings in later join the list; the ones playing now are lit. The mood's music isn't listed."
       },
       "layerPause": {
         "Name": "Pause buttons on layers",
@@ -375,6 +375,8 @@
       "PreviewFailed": "Could not preview this Syrinscape sound.",
       "Mood": "Mood",
       "MoodVolume": "Mood volume",
+      "ShowMoodSounds": "Show the sounds of this mood",
+      "HideMoodSounds": "Hide the sounds of this mood",
       "MoodVolumeHint": "Turns every sound of the mood up or down together; each keeps its own level against the others.",
       "NotConnected": "Syrinscape not connected",
       "InLibrary": "{count} Syrinscape sounds in the library",
