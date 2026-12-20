@@ -10,9 +10,11 @@
 export const FEATURES = Object.freeze(['duration', 'energy', 'range', 'tempo', 'pulse', 'flux', 'brightness', 'majorness', 'build', 'key', 'version']);
 
 /** Bumped when the measuring changes, so older results are measured again. */
-export const ANALYSIS_VERSION = 4;
+export const ANALYSIS_VERSION = 5;
 
 const FRAME = 1024;
+/** How strongly onsets must repeat to count as a beat. */
+const MIN_PULSE = 0.12;
 const HOP = 256;
 
 /** In-place radix-2 FFT on separate real and imaginary arrays (length a power of two). */
@@ -236,15 +238,19 @@ export function analyzeSamples(samples, sampleRate, { duration = samples.length 
   const maxLag = Math.min(frames - 1, Math.ceil((60 / 60) * framesPerSec));
   let zero = 0;
   for (let i = 0; i < frames; i++) zero += env[i] * env[i];
-  const ac = new Float32Array(maxLag + 1);
+  const ac = new Float32Array(maxLag + 2);
+  for (let lag = minLag - 1; lag <= maxLag + 1; lag++) {
+    let s = 0;
+    for (let i = 0; i + lag < frames; i++) s += env[i] * env[i + lag];
+    ac[lag] = s / Math.max(1, frames - lag);
+  }
+  // Only a real peak is a beat: the match fades as the lag grows, so the global best of a track
+  // without a clear beat always sits at the fast end of the range.
   let bestLag = 0;
   let best = 0;
   for (let lag = minLag; lag <= maxLag; lag++) {
-    let s = 0;
-    for (let i = 0; i + lag < frames; i++) s += env[i] * env[i + lag];
-    s /= frames - lag;
-    ac[lag] = s;
-    if (s > best) {
+    const s = ac[lag];
+    if (s > best && s > ac[lag - 1] && s >= ac[lag + 1]) {
       best = s;
       bestLag = lag;
     }
@@ -259,10 +265,23 @@ export function analyzeSamples(samples, sampleRate, { duration = samples.length 
       best = ac[peak];
     }
   }
+  // A very fast count is usually the subdivision of a slower beat: say the slower one when it's
+  // nearly as strong (160 vs 80 BPM).
+  const doubleLag = bestLag * 2;
+  if (bestLag && (60 * framesPerSec) / bestLag > 140 && doubleLag <= maxLag + 1) {
+    let peak = doubleLag;
+    for (const lag of [doubleLag - 1, doubleLag + 1]) if (lag <= maxLag + 1 && ac[lag] > ac[peak]) peak = lag;
+    if (ac[peak] >= 0.7 * best) {
+      bestLag = peak;
+      best = ac[peak];
+    }
+  }
   // A peak at either end of the search is no beat at all, just the envelope drifting.
   const atEdge = bestLag <= minLag + 1 || bestLag >= maxLag - 1;
-  const pulse = zero && !atEdge ? Math.max(0, Math.min(1, best / (zero / frames))) : 0;
-  const tempo = bestLag && !atEdge ? (60 * framesPerSec) / bestLag : 0;
+  const strength = zero && !atEdge ? Math.max(0, Math.min(1, best / (zero / frames))) : 0;
+  // A faint peak is noise, not a beat.
+  const pulse = strength >= MIN_PULSE ? strength : 0;
+  const tempo = pulse && bestLag ? (60 * framesPerSec) / bestLag : 0;
   const fluxMean = flux.reduce((s, x) => s + x, 0) / frames;
   const tonal = detectKey(pitchProfile(samples, sampleRate));
   const brightness = centroidWeight ? centroidSum / centroidWeight / (sampleRate / 2) : 0;

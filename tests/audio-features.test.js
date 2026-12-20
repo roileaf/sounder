@@ -42,6 +42,11 @@ test('a steady beat is found near its tempo, and louder means more energy', () =
   assert.ok(loud.energy > quiet.energy + 20);
 });
 
+test('a track with no beat gets no tempo', () => {
+  // A held chord: no onsets to repeat.
+  assert.equal(features(analyzeSamples(tone(12, C_MAJOR), RATE)).tempo, 0);
+});
+
 test('the whole length is kept when only the start was analyzed', () => {
   assert.equal(features(analyzeSamples(tone(3, [440]), RATE, { duration: 240 })).duration, 240);
   // Too short to judge: only the length.
@@ -50,17 +55,17 @@ test('the whole length is kept when only the start was analyzed', () => {
 
 test('mood tags come from how a track sounds, never against its name', () => {
   // [duration, energy, range, tempo, pulse, flux, brightness, majorness, build, version]
-  const anthem = [200, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, 4];
+  const anthem = [200, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, 5];
   assert.deepEqual(audioTags(anthem), ['combat', 'heroic']);
-  const lullaby = [200, -30, 10, 70, 0.1, 0.14, 0.15, 0.15, 0, -1, 4];
+  const lullaby = [200, -30, 10, 70, 0.1, 0.14, 0.15, 0.15, 0, -1, 5];
   assert.deepEqual(audioTags(lullaby), ['calm']);
-  const dirge = [200, -28, 10, 70, 0.1, 0.15, 0.12, -0.2, 0, -1, 4];
+  const dirge = [200, -28, 10, 70, 0.1, 0.15, 0.12, -0.2, 0, -1, 5];
   assert.deepEqual(audioTags(dirge), ['dark', 'sad']);
-  const brute = [200, -18, 20, 140, 0.5, 0.2, 0.15, -0.2, 0, -1, 4];
+  const brute = [200, -18, 20, 140, 0.5, 0.2, 0.15, -0.2, 0, -1, 5];
   assert.deepEqual(audioTags(brute), ['combat', 'boss', 'dark']);
   // Silence, or too short to judge.
-  assert.deepEqual(audioTags([1, -120, 0, 0, 0, 0, 0, 0, 0, -1, 4]), []);
-  assert.deepEqual(audioTags([5, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, 4]), []);
+  assert.deepEqual(audioTags([1, -120, 0, 0, 0, 0, 0, 0, 0, -1, 5]), []);
+  assert.deepEqual(audioTags([5, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, 5]), []);
   // A track whose name says combat is never heard as sad or calm, and the reverse.
   assert.deepEqual(audioTags(dirge, ['combat']), ['dark']);
   assert.deepEqual(audioTags(anthem, ['calm']), []);
