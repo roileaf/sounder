@@ -407,6 +407,7 @@
       "dscryb": "dScryb",
       "compendium": "Compendiums",
       "folder": "Sound folders",
+      "find": "Find a source",
       "hint": "Where sounds come from"
     },
     "NothingPlaying": "Silence. Play the suggestion below or pick something from the library.",

@@ -207,6 +207,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return {
       rows,
       open: this.#sourcesOpen,
+      query: this.#sourcesQuery,
       any: !!picked.length,
       label: !picked.length ? all : picked.length === 1 ? picked[0].label : `${picked[0].label} +${picked.length - 1}`,
       allLabel: all,
@@ -216,6 +217,9 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Whether the sources menu is open; it stays open while sources are ticked. */
   #sourcesOpen = false;
   #sourcesAbort = null;
+  /** What's typed in the sources menu's search, kept while ticking; focus goes there when it opens. */
+  #sourcesQuery = '';
+  #focusSourcesFind = false;
 
   #setSources(update) {
     update(this.sources);
@@ -741,12 +745,44 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (menu) {
       menu.querySelector('[data-sources-toggle]').onclick = () => {
         this.#sourcesOpen = !this.#sourcesOpen;
+        this.#sourcesQuery = '';
+        this.#focusSourcesFind = this.#sourcesOpen;
         this.render({ parts: ['nav'] });
       };
+      const find = menu.querySelector('input[data-sources-find]');
+      if (find) {
+        const rows = [...menu.querySelectorAll('label[data-name]')];
+        const apply = () => {
+          this.#sourcesQuery = find.value;
+          const words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
+          for (const row of rows) {
+            const name = row.dataset.name.toLowerCase();
+            row.hidden = !words.every((w) => name.includes(w));
+          }
+        };
+        find.oninput = apply;
+        // Enter ticks the first source still shown.
+        find.onkeydown = (ev) => {
+          if (ev.key !== 'Enter') return;
+          ev.preventDefault();
+          const box = rows.find((r) => !r.hidden)?.querySelector('input[data-source]');
+          if (!box) return;
+          box.checked = !box.checked;
+          box.dispatchEvent(new Event('change'));
+        };
+        apply();
+        if (this.#focusSourcesFind) {
+          this.#focusSourcesFind = false;
+          find.focus();
+        }
+      }
       const all = menu.querySelector('[data-sources-all]');
       if (all) all.onclick = () => this.#setSources((set) => set.clear());
+      // Ticking keeps the search box focused, so several can be picked by typing.
+      const refocus = () => (this.#focusSourcesFind = !!this.#sourcesQuery);
       for (const box of menu.querySelectorAll('input[data-source]')) {
         box.onchange = (ev) => {
+          refocus();
           const id = ev.currentTarget.dataset.source;
           const on = ev.currentTarget.checked;
           this.#setSources((set) => (on ? set.add(id) : set.delete(id)));

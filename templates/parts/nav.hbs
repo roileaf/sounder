@@ -25,9 +25,10 @@
           </button>
           {{#if nav.sources.open}}
             <div class="sounder-sources-menu" role="listbox" aria-multiselectable="true">
+              <label class="sounder-sources-find"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-sources-find value="{{nav.sources.query}}" placeholder="{{localize 'SOUNDER.Source.find'}}" aria-label="{{localize 'SOUNDER.Source.find'}}"></label>
               <button type="button" class="sounder-sources-all {{#unless nav.sources.any}}active{{/unless}}" data-sources-all><i class="fa-solid fa-check"></i> {{nav.sources.allLabel}}</button>
               {{#each nav.sources.rows}}
-                <label class="{{#if active}}active{{/if}}"><input type="checkbox" data-source="{{id}}" {{#if active}}checked{{/if}}><span>{{label}}</span><em>{{count}}</em></label>
+                <label class="{{#if active}}active{{/if}}" data-name="{{label}}"><input type="checkbox" data-source="{{id}}" {{#if active}}checked{{/if}}><span>{{label}}</span><em>{{count}}</em></label>
               {{/each}}
             </div>
           {{/if}}

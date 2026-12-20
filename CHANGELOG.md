@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Pick several sources at once: the sources menu has a tick box for each, and stays open while you pick.
+- Pick several sources at once: the sources menu has a tick box for each, a search box at the top (Enter ticks the first match), and stays open while you pick.
 - Clear is a small round button, so the filter row stays on one line.
 - New tag words: chants, monks and prayers are temple sounds; gardens are calm.
 

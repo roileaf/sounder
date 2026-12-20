@@ -2422,3 +2422,36 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
   justify-content: center;
   flex: 0 0 auto;
 }
+.sounder .sounder-sources-menu > label[hidden] {
+  display: none;
+}
+.sounder .sounder-sources-menu > label.sounder-sources-find {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  margin: -4px -4px 2px;
+  padding: 6px 10px;
+  border-radius: 10px 10px 0 0;
+  background: var(--sd-ink);
+  border-bottom: 1px solid var(--sd-line);
+  cursor: text;
+}
+.sounder .sounder-sources-find > i {
+  font-size: 11px;
+  color: var(--sd-text-faint);
+}
+.sounder .sounder-sources-find > input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  font-size: 12px;
+  color: var(--sd-text);
+}
+.sounder .sounder-sources-find > input:focus {
+  outline: none;
+  box-shadow: none;
+}
