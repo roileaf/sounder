@@ -53,9 +53,11 @@ export const SETTINGS = Object.freeze({
   suggestionCycle: 'suggestionCycle',
   suggestionPreview: 'suggestionPreview',
   directorContinues: 'directorContinues',
+  genre: 'genre',
   compendiumPlaylists: 'compendiumPlaylists',
   mgsSounds: 'mgsSounds',
   trpgMusic: 'trpgMusic',
+  ivanDuchTags: 'ivanDuchTags',
   dscrybSounds: 'dscrybSounds',
   soundModules: 'soundModules',
   disabledModuleSounds: 'disabledModuleSounds',
@@ -114,6 +116,21 @@ export function registerSettings() {
       auto: 'SOUNDER.Director.Mode.auto',
     },
     default: DIRECTOR_MODES.suggest,
+  });
+  reg(SETTINGS.genre, {
+    name: name('genre'),
+    hint: hint('genre'),
+    scope: 'world',
+    config: true,
+    type: String,
+    choices: {
+      auto: 'SOUNDER.Genre.auto',
+      fantasy: 'SOUNDER.Genre.fantasy',
+      modern: 'SOUNDER.Genre.modern',
+      scifi: 'SOUNDER.Genre.scifi',
+      off: 'SOUNDER.Genre.off',
+    },
+    default: 'auto',
   });
   reg(SETTINGS.learnHistory, {
     name: name('learnHistory'),
@@ -309,6 +326,15 @@ export function registerSettings() {
   reg(SETTINGS.trpgMusic, {
     name: name('trpgMusic'),
     hint: hint('trpgMusic'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    requiresReload: true,
+  });
+  reg(SETTINGS.ivanDuchTags, {
+    name: name('ivanDuchTags'),
+    hint: hint('ivanDuchTags'),
     scope: 'world',
     config: true,
     type: Boolean,

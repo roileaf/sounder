@@ -315,6 +315,10 @@
         "Name": "Music fits the moment",
         "Hint": "Outside combat, the director avoids loud, busy music for quiet scenes (night, calm, sad, mystery), using how each track was heard to sound."
       },
+      "genre": {
+        "Name": "Keep to the game's genre",
+        "Hint": "The director leaves out tracks whose names point to another genre: a starship or laser track in a fantasy game, a dragon or wizard track in a sci-fi one. Tracks that don't say stay in. Automatic guesses the genre from the game system (PF2e and D&D are fantasy, Starfinder and Cyberpunk are sci-fi, Call of Cthulhu is modern)."
+      },
       "directorContinues": {
         "Name": "The director keeps the music going",
         "Hint": "When music the director picked ends, the director plays the next best fit for the scene (not one heard lately) instead of the next track in its playlist. Music you start yourself follows its playlist."
@@ -359,6 +363,10 @@
         "Name": "Playlists in compendiums",
         "Hint": "Also list the tracks in compendium playlists (Michael Ghelfi Studios, Baileywiki and most content modules ship their music this way), without importing them. Ambience and effects play straight from the pack; a music track's playlist is imported into a \"Sounder · imported sounds\" folder the first time it plays."
       },
+      "ivanDuchTags": {
+        "Name": "Ivan Duch's tags",
+        "Hint": "Tracks from Ivan Duch's music packs get the composer's own tags: moods, places, what's happening and themes, so the director can pick them by more than their names. His factions and music styles (orchestral, piano…) become search words. His sci-fi tracks count as sci-fi for Keep to the game's genre."
+      },
       "trpgMusic": {
         "Name": "Tabletop RPG Music tags",
         "Hint": "Tabletop RPG Music tracks (Patreon, Marketplace packs, the free module) get the composer's own tags: setting, type, timbre, scene and mood, read from the Filter & Importer module's data. The director then matches them by those."
@@ -383,6 +391,13 @@
         "Name": "dScryb",
         "Hint": "With the dScryb module, the dScryb music, ambience and effects your account owns join the library: the director, soundscapes and creature sounds can use them. Sounder's music stops dScryb's. A spot effect can also name a dScryb effect: dscryb:Sword Clash. Turn off dScryb's own combat music if Sounder runs combat audio."
       }
+    },
+    "Genre": {
+      "auto": "Automatic (from the game system)",
+      "fantasy": "Fantasy",
+      "modern": "Modern",
+      "scifi": "Sci-fi",
+      "off": "Off (any genre)"
     },
     "Syrinscape": {
       "Loading": "Sounder: loading your Syrinscape library…",

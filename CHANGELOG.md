@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.20
+
+- The director keeps to your game's genre. Music and ambience whose names point to another genre stay out of its picks: a starship or laser track in a fantasy game, a dragon or wizard track in a sci-fi one, a police-car track in either. Tracks whose names don't say stay in, and sound effects always do. The genre is guessed from the game system (PF2e and D&D are fantasy, Starfinder and Cyberpunk are sci-fi, Call of Cthulhu is modern), or set by hand (setting: *Keep to the game's genre*, which can also be turned off). Syrinscape sounds use Syrinscape's own fantasy and sci-fi sections.
+- Ivan Duch's music packs: Sounder reads the composer's own tags for every track (moods, places, what's happening, themes), so the director can pick his music by more than its names. His factions (vampires, orcs, fae…) and music styles (orchestral, piano…) become search words in the library, and his sci-fi tracks count as sci-fi for the genre setting. A track listed for many places at once isn't tagged with all of them, so it doesn't turn up in every scene (setting: *Ivan Duch's tags*).
+
 ## 0.1.19
 
 - Fight music doesn't fall silent any more. When a fight track the director picked ends, it plays the next fight track for how the fight stands (setting: *The director keeps the music going*). This covers music from the director's suggestion, from combat start and from a fight getting harder. A combat playlist or soundscape you set up still carries the fight's music itself.

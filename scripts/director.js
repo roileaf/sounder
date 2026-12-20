@@ -17,6 +17,7 @@ import { TAG_GROUPS, tagText } from './tagger.js';
  * @param {string} [ctx.weather]
  * @param {boolean} [ctx.inCombat]
  * @param {string[]} [ctx.extraTags]   tags the GM pinned by hand
+ * @param {string|null} [ctx.genre]   the game's genre ('fantasy' | 'modern' | 'scifi'); null lets every genre in
  */
 export function contextTags(ctx = {}) {
   const tags = new Map();
@@ -40,6 +41,7 @@ export function contextTags(ctx = {}) {
     tags,
     combat: !!ctx.inCombat,
     playlistId: ctx.playlistId ?? null,
+    genre: ctx.genre ?? null,
   };
 }
 
@@ -88,12 +90,20 @@ export function scoreItem(item, context, playCount = 0) {
 }
 
 /**
+ * Does a track belong in this game? Music or ambience whose name says another genre (a starship in
+ * a fantasy game) stays out; one that says nothing fits any game. Sound effects always fit: a
+ * "Modern Magic" spell or a robotic construct's attack works in any setting.
+ */
+export const genreFits = (item, context) =>
+  !context?.genre || !item?.genre || item.genre === context.genre || (item.kind !== 'music' && item.kind !== 'ambience' && item.kind !== 'mood');
+
+/**
  * Rank items of one kind (or all) for the context.
  * @returns {Array<{item:object, score:number}>}
  */
 export function rank(items, context, { kind = null, history = {}, limit = 20, minScore = 0.5 } = {}) {
   const ranked = items
-    .filter((item) => !kind || item.kind === kind)
+    .filter((item) => (!kind || item.kind === kind) && genreFits(item, context))
     .map((item) => ({ item, score: scoreItem(item, context, history[item.uuid] ?? 0) }))
     .filter((r) => r.score >= minScore)
     .sort(compareRanked);

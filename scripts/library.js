@@ -3,10 +3,11 @@ import { compendiumRows } from './compendium-sounds.js';
 import { contextTags } from './director.js';
 import { dscrybLibraryItems } from './dscryb.js';
 import { folderSoundItems } from './folder-sounds.js';
+import { withIvanTags } from './ivan-duch.js';
 import { mgsItems, mgsTagsFor } from './mgs.js';
 import { SETTINGS, getSetting } from './settings.js';
 import { syrinscapeItems } from './syrinscape.js';
-import { classifyKind, tagTrack, withTagOverride } from './tagger.js';
+import { classifyKind, genreOf, systemGenre, tagTrack, withTagOverride } from './tagger.js';
 import { trpgTagsFor, trpgTitleFor } from './trpg-music.js';
 
 /**
@@ -160,8 +161,33 @@ export function getLibrary() {
     item.search += ` ${heard.join(' ')}`;
   }
   const overrides = getSetting(SETTINGS.tagOverrides) ?? {};
-  cache = [...items, ...syrinscapeItems(), ...mgsItems()].map((item) => withTagOverride(item, overrides));
+  cache = [...items, ...syrinscapeItems(), ...mgsItems()].map((item) => {
+    // Ivan Duch's own tags join first, so a GM's hand-picked tags still replace them.
+    const tagged = withTagOverride(withIvanTags(item), overrides);
+    tagged.genre = trackGenre(tagged);
+    return tagged;
+  });
   return cache;
+}
+
+/** Syrinscape files its sounds under a genre, Ivan Duch tags his; other tracks get theirs from their words. */
+const SYRINSCAPE_GENRES = { 'sci-fi': 'scifi', 'general-fantasy': 'fantasy', pathfinder: 'fantasy', 'dungeons-and-dragons': 'fantasy' };
+
+function trackGenre(item) {
+  if (item.source === 'syrinscape' && SYRINSCAPE_GENRES[item.subcategory]) return SYRINSCAPE_GENRES[item.subcategory];
+  if (item.genreHint) return item.genreHint;
+  return genreOf(item.search, item.path ?? '');
+}
+
+/**
+ * The genre the director keeps to: the GM's pick, or a guess from the game system. Null lets
+ * every genre in (the setting is off, or the system says nothing).
+ */
+export function gameGenre() {
+  const choice = getSetting(SETTINGS.genre);
+  if (choice === 'off') return null;
+  if (choice && choice !== 'auto') return choice;
+  return systemGenre(game.system?.id);
 }
 
 /** What the director may pick from: everything, or only playlist tracks if Syrinscape is kept out of it. */
@@ -194,6 +220,7 @@ export function currentContext({ extraTags = [] } = {}) {
       weather: scene?.weather ?? '',
       inCombat: !!combat,
       extraTags,
+      genre: gameGenre(),
     }),
   };
 }

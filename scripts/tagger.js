@@ -213,3 +213,69 @@ export function classifyKind({ path = '', name = '', playlistName = '', channel 
   if (channel === 'interface') return 'sfx';
   return 'music';
 }
+
+/**
+ * Genre words: what kind of game a track belongs to. Matched as whole words on the track's name,
+ * playlist, folders and file path (module folders like "scifi-ambience" count).
+ */
+const GENRE_WORDS = Object.freeze({
+  scifi: [
+    'sci-?fi', 'scifi', 'science[\\s_-]?fiction', '(?:deep|outer)[\\s_-]?space', 'spaceship', 'spaceships', 'starship', 'starships', 'spaceport', 'starport',
+    'space[\\s_-]?station', 'starfinder', 'cyber\\w*', 'synthwave', 'android', 'androids', 'robot', 'robots', 'robotic', 'droid', 'droids',
+    'laser', 'lasers', 'blaster', 'blasters', 'plasma', 'galaxy', 'galactic', 'planet', 'futuristic',
+    'hyperspace', 'mech', 'mechs', 'dystopia\\w*', 'orbital', 'asteroid', 'asteroids', 'nebula', 'spacecraft', 'warp[\\s_-]?drive',
+  ],
+  modern: [
+    // Not offices, elevators, gunshots or heists: Pathfinder has those too (and sirens are sea monsters).
+    'modern', 'police', 'cop', 'cops', 'car', 'cars', 'traffic', 'highway', 'freeway', 'subway', 'telephone', 'radio',
+    'television', 'helicopter', 'airport', 'hospital', 'suburb\\w*', 'mall', 'motel', 'diner',
+  ],
+  fantasy: [
+    'fantasy', 'medieval', 'dragon', 'dragons', 'elf', 'elves', 'elven', 'dwarf', 'dwarves', 'dwarven', 'wizard', 'wizards',
+    'sorcer\\w*', 'knight', 'knights', 'goblin', 'goblins', 'orc', 'orcs', 'orcish', 'kingdom', 'mage', 'mages', 'necromancer',
+    'paladin', 'druid', 'druids', 'druidic', 'kobold', 'kobolds', 'troll', 'trolls', 'ogre', 'ogres', 'pathfinder', 'golarion', 'faerun',
+  ],
+});
+const GENRE_RES = Object.entries(GENRE_WORDS).map(([genre, words]) => [genre, new RegExp(`(?<![a-z])(?:${words.join('|')})(?![a-z])`, 'g')]);
+
+export const GENRES = Object.freeze(['fantasy', 'modern', 'scifi']);
+
+/** The genre a piece of text points to ('fantasy' | 'modern' | 'scifi'), or null when it says nothing or is torn. */
+export function genreOf(...texts) {
+  const text = texts
+    .map((t) => String(t ?? ''))
+    .join(' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/%20/g, ' ');
+  let best = null;
+  let bestCount = 0;
+  let tie = false;
+  for (const [genre, re] of GENRE_RES) {
+    const count = text.match(re)?.length ?? 0;
+    if (count > bestCount) [best, bestCount, tie] = [genre, count, false];
+    else if (count && count === bestCount) tie = true;
+  }
+  return tie ? null : best;
+}
+
+/** Game systems (Foundry system ids) and the genre they're played in. Systems not listed: no guess. */
+const SYSTEM_GENRES = Object.freeze({
+  fantasy: [
+    'pf2e', 'pf1', 'dnd5e', 'dnd4e', 'a5e', 'ose', 'dcc', 'shadowdark', 'wfrp4e', 'archmage', 'dragonbane', 'forbidden-lands',
+    'black-flag', 'pf2e-playtest', 'twodsix-fantasy', 'cairn', 'knave', 'mouseguard', 'torgeternity-fantasy', 'theonering', 'tor2e',
+    'symbaroum', 'ironsworn', 'od6s-fantasy', 'fbl', 'level-up', 'demonlord', 'shadowofthedemonlord', 'wwn', 'pbta-dungeonworld', 'dungeonworld',
+  ],
+  modern: ['coc7', 'delta-green', 'deltagreen', 'vtm5e', 'wod5e', 'cof', 'monsterhearts', 'motw', 'city-of-mist', 'kult4e', 'dg', 'bitd-modern', 'vaesen'],
+  scifi: [
+    'sfrpg', 'sf2e', 'starfinder', 'cyberpunk-red-core', 'cyberpunk', 'alienrpg', 'mothership', 'swnr', 'swn', 'mgt2e', 'twodsix',
+    'starwarsffg', 'sw5e', 'lancer', 'shadowrun5e', 'shadowrun6-eden', 'sr6', 'coriolis', 'yzecoriolis', 'blade-runner', 'impmal', 'wh40k-rpg',
+  ],
+});
+
+/** The genre a game system is played in, or null for a generic or unknown one. */
+export function systemGenre(systemId) {
+  const id = String(systemId ?? '').toLowerCase();
+  for (const [genre, ids] of Object.entries(SYSTEM_GENRES)) if (ids.includes(id)) return genre;
+  return null;
+}

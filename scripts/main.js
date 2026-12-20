@@ -6,6 +6,7 @@ import { CreatureSounds, openCreatureSounds } from './apps/creature-sounds.js';
 import { loadCompendiumSounds } from './compendium-sounds.js';
 import { loadMgs } from './mgs.js';
 import { loadTrpg } from './trpg-music.js';
+import { loadIvanDuch } from './ivan-duch.js';
 import { loadFolderSounds } from './folder-sounds.js';
 import { loadDscryb } from './dscryb.js';
 import { installOverflowTooltips } from './apps/ui.js';
@@ -78,6 +79,7 @@ Hooks.once('ready', () => {
     loadCompendiumSounds().catch((err) => console.error(`${MODULE_ID} | compendium playlists`, err)),
     loadMgs().catch((err) => console.error(`${MODULE_ID} | MGS`, err)),
     loadTrpg().catch((err) => console.error(`${MODULE_ID} | Tabletop RPG Music`, err)),
+    loadIvanDuch().catch((err) => console.error(`${MODULE_ID} | Ivan Duch`, err)),
     loadFolderSounds().catch((err) => console.error(`${MODULE_ID} | sound folders`, err)),
     loadDscryb(() => {
       invalidateLibrary();
