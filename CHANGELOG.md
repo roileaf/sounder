@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3
 
 - Pre-analysed music packs also match copies: a pack file copied, moved or renamed into your own folders is recognised by its size and first 64 KB (one small download, no decoding) and gets the shipped analysis too.
 
