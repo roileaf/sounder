@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The library flows into two or more columns when the Sounder window is wide; a narrow window stays one column. Setting: "Library in columns".
+- The sources menu stays inside the window instead of running off its side.
 - Pick several sources at once: the sources menu has a tick box for each, a search box at the top (Enter ticks the first match), and stays open while you pick.
 - Clear is a small round button, so the filter row stays on one line.
 - New tag words: chants, monks and prayers are temple sounds; gardens are calm.

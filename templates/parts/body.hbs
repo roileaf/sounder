@@ -3,7 +3,7 @@
     <p class="sounder-count">
       {{body.total}} {{localize "SOUNDER.Results"}}{{#if body.order}} · {{body.order}}{{/if}}
     </p>
-    <ol class="sounder-list">
+    <ol class="sounder-list {{#if body.columns}}columns{{/if}}">
       {{#each body.items}}
         <li class="sounder-row kind-{{kind}} {{#if playing}}playing{{/if}} {{#if syrinscape}}syr-row{{/if}}" data-uuid="{{uuid}}" {{#if @root.isGM}}draggable="true"{{/if}}>
           <button type="button" class="icon big sounder-play" data-action="play" data-tooltip="SOUNDER.PlayHint.{{kind}}">

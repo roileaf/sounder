@@ -2343,6 +2343,7 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
   background: var(--sd-amber-soft);
 }
 .sounder-sources-menu {
+  box-sizing: border-box;
   position: absolute;
   z-index: 50;
   top: calc(100% + 4px);
@@ -2454,4 +2455,18 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 .sounder .sounder-sources-find > input:focus {
   outline: none;
   box-shadow: none;
+}
+
+/* Library in columns: a wide window fits two or more rows side by side; a narrow one stays one column. */
+.sounder-list.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
+  column-gap: 14px;
+  row-gap: 1px;
+}
+.sounder-list.columns > .sounder-empty {
+  grid-column: 1 / -1;
+}
+.sounder-list.columns > .sounder-row {
+  min-width: 0;
 }

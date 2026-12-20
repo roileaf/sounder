@@ -48,6 +48,7 @@ export const SETTINGS = Object.freeze({
   layerPause: 'layerPause',
   moodParts: 'moodParts',
   sampleRings: 'sampleRings',
+  libraryColumns: 'libraryColumns',
   directorContinues: 'directorContinues',
   compendiumPlaylists: 'compendiumPlaylists',
   mgsSounds: 'mgsSounds',
@@ -327,6 +328,15 @@ export function registerSettings() {
     config: true,
     type: Boolean,
     default: true,
+  });
+  reg(SETTINGS.libraryColumns, {
+    name: name('libraryColumns'),
+    hint: hint('libraryColumns'),
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => foundry.applications.instances.get('sounder-app')?.render({ parts: ['body'] }),
   });
   reg(SETTINGS.sampleRings, {
     name: name('sampleRings'),

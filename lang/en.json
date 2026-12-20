@@ -316,6 +316,10 @@
         "Name": "The director keeps the music going",
         "Hint": "When music the director picked ends, the director plays the next best fit for the scene (not one heard lately) instead of the next track in its playlist. Music you start yourself follows its playlist."
       },
+      "libraryColumns": {
+        "Name": "Library in columns",
+        "Hint": "When the Sounder window is wide, the library list flows into two or more columns, so more sounds fit on screen. A narrow window stays one column."
+      },
       "sampleRings": {
         "Name": "Sample rings on a mood's sounds",
         "Hint": "A ring beside each of a mood's sounds runs round from one sample to the next, as in Syrinscape. Needs Syrinscape playing inside Foundry."

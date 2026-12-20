@@ -228,6 +228,21 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.render({ parts: ['nav', 'body'] });
   }
 
+  /** Keep a drop-down menu inside the window: narrower when the window is, and shifted left near its edge. */
+  static #fitMenu(menu, win) {
+    if (!menu || !win) return;
+    const bounds = win.getBoundingClientRect();
+    const gap = 8;
+    menu.style.left = '';
+    menu.style.maxWidth = `${Math.max(160, bounds.width - gap * 2)}px`;
+    menu.style.minWidth = `${Math.min(240, bounds.width - gap * 2)}px`;
+    const room = bounds.bottom - menu.getBoundingClientRect().top - gap;
+    if (room > 120) menu.style.maxHeight = `${Math.min(320, room)}px`;
+    const rect = menu.getBoundingClientRect();
+    const over = rect.right - (bounds.right - gap);
+    if (over > 0) menu.style.left = `${-Math.min(over, rect.left - (bounds.left + gap))}px`;
+  }
+
   static #remember(cache, key, value, size = 8) {
     cache.delete(key);
     cache.set(key, value);
@@ -624,6 +639,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
         total: ordered.length,
         hasMore: ordered.length > this.limit,
         order: this.query ? null : game.i18n.localize(hasStrongContext(director) ? 'SOUNDER.RankedForScene' : 'SOUNDER.RankedAZ'),
+        columns: getSetting(SETTINGS.libraryColumns),
       };
     }
     if (this.tab === 'effects') {
@@ -771,6 +787,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
           box.dispatchEvent(new Event('change'));
         };
         apply();
+        SounderApp.#fitMenu(menu.querySelector('.sounder-sources-menu'), this.element);
         if (this.#focusSourcesFind) {
           this.#focusSourcesFind = false;
           find.focus();
