@@ -412,9 +412,10 @@
       "FromPlaylists": "Also playing from playlists",
       "Close": "Close the mini player (drag it by any empty spot to move it)",
       "Creatures": "Creatures here ({count})",
-      "CreaturesHint": "Sounds for the creatures on this scene. Select a creature's token to see only its sounds (hidden ones too).",
+      "CreaturesHint": "Sounds for the creatures on this scene: the headphones let you listen first (only you), the name plays it for everyone. Select a creature's token to see only its sounds (hidden ones too).",
       "Review": "Listen first: only you hear it",
-      "NoCreatureSounds": "No sound matches yet: link its words in Creature sounds (paw button in the director panel)."
+      "NoCreatureSounds": "No sound matches yet: link its words in Creature sounds (paw button in the director panel).",
+      "PlayCreature": "Play for everyone: {name} ({creature}){variants}"
     },
     "OpenHint": "Click: Sounder window · Right-click: mini player",
     "Region": {

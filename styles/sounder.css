@@ -2219,15 +2219,22 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 .sounder-mini .sounder-mini-creatures .sounder-mini-heading strong { color: var(--sd-amber); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sounder-mini .sounder-mini-creatures .sounder-mini-heading .fa-chevron-up,
 .sounder-mini .sounder-mini-creatures .sounder-mini-heading .fa-chevron-down { margin-left: auto; font-size: 9px; }
-.sounder-mini-creature-sounds { display: flex; flex-wrap: wrap; gap: 4px; }
-.sounder-mini-creature { display: inline-flex; max-width: 100%; border: 1px solid var(--sd-line-strong); border-radius: 999px; overflow: hidden; background: var(--sd-surface); }
-.sounder-mini-creature.syr { border-color: rgb(167 139 250 / 40%); }
+.sounder-mini-creature-sounds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.sounder-mini-creature-sounds > small { grid-column: 1 / -1; }
+.sounder-mini-creature { display: flex; min-width: 0; border: 1px solid var(--sd-line-strong); border-radius: 999px; overflow: hidden; background: var(--sd-surface); }
+/* Syrinscape sounds in its purple, like everywhere else in Sounder. */
+.sounder-mini-creature.syr { border-color: var(--sd-violet); background: var(--sd-violet-soft); }
+.sounder-mini .sounder-mini-creature.syr button.fire { color: var(--sd-violet); }
+.sounder-mini .sounder-mini-creature.syr button.review { color: var(--sd-violet); border-right-color: var(--sd-violet-soft); }
 .sounder-mini .sounder-mini-creature button {
   border: none; border-radius: 0; background: none; box-shadow: none; height: 22px; line-height: 22px; padding: 0 7px;
   font-size: 11px; color: var(--sd-text); width: auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0;
 }
 .sounder-mini .sounder-mini-creature button.review { color: var(--sd-text-faint); border-right: 1px solid var(--sd-line); padding: 0 6px; }
 .sounder-mini .sounder-mini-creature button.review.on { color: var(--sd-teal); background: var(--sd-teal-soft); }
-.sounder-mini .sounder-mini-creature button.fire span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.sounder-mini .sounder-mini-creature button.fire { flex: 1; justify-content: space-between; }
+.sounder-mini .sounder-mini-creature button.fire span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sounder-mini .sounder-mini-creature button.fire i { font-size: 9px; color: var(--sd-amber); }
 .sounder-mini .sounder-mini-creature button:hover { background: var(--sd-surface-hover); }
+.sounder-mini-creature-name { margin: 4px 2px 2px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sd-amber); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sounder-mini-creature-name:first-child { margin-top: 0; }
