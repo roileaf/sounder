@@ -1,0 +1,85 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { analyzeSamples, audioTags, detectKey, features, keyAffinity, keyName, majorness } from '../scripts/audio-features.js';
+
+const RATE = 11025;
+
+function tone(seconds, freqs, { amp = 0.3, clickBpm = 0 } = {}) {
+  const n = Math.floor(seconds * RATE);
+  const out = new Float32Array(n);
+  const beat = clickBpm ? Math.round((60 / clickBpm) * RATE) : 0;
+  for (let i = 0; i < n; i++) {
+    let x = 0;
+    for (const f of freqs) x += Math.sin((2 * Math.PI * f * i) / RATE);
+    x = (x / freqs.length) * amp;
+    if (beat) {
+      const t = i % beat;
+      // A short decaying noise burst on each beat.
+      if (t < 400) x += (Math.random() * 2 - 1) * 0.8 * Math.exp(-t / 80);
+    }
+    out[i] = x;
+  }
+  return out;
+}
+
+const C_MAJOR = [261.63, 329.63, 392.0];
+const A_MINOR = [220.0, 261.63, 329.63];
+
+test('major and minor chords read as major and minor', () => {
+  const major = features(analyzeSamples(tone(6, C_MAJOR), RATE));
+  const minor = features(analyzeSamples(tone(6, A_MINOR), RATE));
+  assert.ok(major.majorness > 0, `major ${major.majorness}`);
+  assert.ok(minor.majorness < 0, `minor ${minor.majorness}`);
+  assert.ok(majorness([1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0]) > 0);
+});
+
+test('a steady beat is found near its tempo, and louder means more energy', () => {
+  const drums = features(analyzeSamples(tone(12, [110], { amp: 0.1, clickBpm: 120 }), RATE));
+  assert.ok(Math.abs(drums.tempo - 120) <= 8 || Math.abs(drums.tempo - 60) <= 4, `tempo ${drums.tempo}`);
+  assert.ok(drums.pulse > 0.2, `pulse ${drums.pulse}`);
+  const quiet = features(analyzeSamples(tone(6, C_MAJOR, { amp: 0.02 }), RATE));
+  const loud = features(analyzeSamples(tone(6, C_MAJOR, { amp: 0.5 }), RATE));
+  assert.ok(loud.energy > quiet.energy + 20);
+});
+
+test('the whole length is kept when only the start was analyzed', () => {
+  assert.equal(features(analyzeSamples(tone(3, [440]), RATE, { duration: 240 })).duration, 240);
+  // Too short to judge: only the length.
+  assert.equal(analyzeSamples(new Float32Array(100), RATE)[0], 0);
+});
+
+test('mood tags come from how a track sounds, never against its name', () => {
+  // [duration, energy, range, tempo, pulse, flux, brightness, majorness, build, version]
+  const anthem = [200, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, 3];
+  assert.deepEqual(audioTags(anthem), ['combat', 'heroic']);
+  const lullaby = [200, -30, 10, 70, 0.1, 0.14, 0.15, 0.15, 0, -1, 3];
+  assert.deepEqual(audioTags(lullaby), ['calm']);
+  const dirge = [200, -28, 10, 70, 0.1, 0.15, 0.12, -0.2, 0, -1, 3];
+  assert.deepEqual(audioTags(dirge), ['dark', 'sad']);
+  const brute = [200, -18, 20, 140, 0.5, 0.2, 0.15, -0.2, 0, -1, 3];
+  assert.deepEqual(audioTags(brute), ['combat', 'boss', 'dark']);
+  // Silence, or too short to judge.
+  assert.deepEqual(audioTags([1, -120, 0, 0, 0, 0, 0, 0, 0, -1, 3]), []);
+  assert.deepEqual(audioTags([5, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, 3]), []);
+  // A track whose name says combat is never heard as sad or calm, and the reverse.
+  assert.deepEqual(audioTags(dirge, ['combat']), ['dark']);
+  assert.deepEqual(audioTags(anthem, ['calm']), []);
+});
+
+test('the key is found, named, and matched with its neighbours', () => {
+  const C = 0;
+  const G = 7;
+  const Am = 12 + 9;
+  const Em = 12 + 4;
+  // C major scale weighted like a tune in C.
+  assert.equal(detectKey([6, 0, 3, 0, 4, 4, 0, 5, 0, 3, 0, 2]).key, C);
+  assert.equal(features(analyzeSamples(tone(6, C_MAJOR), RATE)).key, C);
+  assert.equal(keyName(Am), 'A minor');
+  assert.equal(keyName(-1), null);
+  assert.equal(keyAffinity(C, C), 1);
+  assert.equal(keyAffinity(C, Am), 0.8); // relative minor
+  assert.equal(keyAffinity(C, G), 0.8); // a fifth up
+  assert.equal(keyAffinity(Am, Em), 0.8);
+  assert.equal(keyAffinity(C, 6), 0); // F# major: far away
+  assert.equal(keyAffinity(C, -1), 0);
+});

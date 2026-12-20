@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Sounder listens to your tracks: tempo, energy, brightness, major or minor and length are measured once in the GM's browser (off the main thread) and shared in `Data/sounder-data`. Music earns mood tags by how it sounds (never against its name) and a musical key: the director prefers the next track in the same or a neighbouring key. Real lengths keep long loops out of spot effects. Syrinscape audio can't be read, so its music keeps name-based tags. New setting to turn it off.
+- Track analyzer window, opened from the Sounder window's header: progress, pause, redo, mood filters, sortable tempo/energy/mode columns and previews.
+- Combat music: a lone foe nearly beaten now turns the fight to heroic music, and the director keeps following a fight after a reload.
 - Hebrew scene and soundscape names are understood by the director (מנהרה, מערה, חורבות, יער…); time of day alone no longer picks an ambience.
 - Syrinscape music always goes to the music slot, never the ambience layers.
 - Mini player lists playlist tracks playing outside Sounder, with volume and stop.

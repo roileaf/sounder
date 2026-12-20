@@ -105,7 +105,8 @@
       "Suggested": "Suggested",
       "NothingShort": "Nothing stands out for this scene.",
       "Details": "Show why and alternatives",
-      "Less": "Show less"
+      "Less": "Show less",
+      "SameKey": "in key with what’s playing"
     },
     "Tag": {
       "forest": "Forest",
@@ -274,6 +275,10 @@
       "syrinscapeMoodMusic": {
         "Name": "Soundscape music over Syrinscape mood music",
         "Hint": "Syrinscape moods often bring their own music. When a soundscape that has music starts a mood, stop the mood's music elements so only the soundscape's music plays."
+      },
+      "audioAnalysis": {
+        "Name": "Listen to tracks",
+        "Hint": "The GM's browser listens to each playlist file once, in the background, measuring tempo, energy, brightness and major or minor. Music gets mood tags by how it sounds, and every file its real length. Results are saved in Data/sounder-data and shared by every world."
       }
     },
     "Syrinscape": {
@@ -403,6 +408,34 @@
       "Undone": "Put {count} journal pages back the way they were.",
       "Done": "Imported {scapes} soundscapes and updated links in {pages} journal pages.",
       "NothingFound": "No Playlist Plus soundscapes were found in this world."
+    },
+    "Listening": "Listening to tracks: {done} of {total}",
+    "ListeningHint": "Sounder is measuring each track's tempo, energy, key and mood once, in the background. Click to open the track analyzer.",
+    "Analyzer": {
+      "Title": "Track analyzer",
+      "Heard": "Listened to {heard} of {total} tracks",
+      "Start": "Listen to the rest",
+      "Pause": "Pause",
+      "RedoAll": "Listen again",
+      "RedoAllHint": "Measure every track again, for example after replacing files.",
+      "RedoAllConfirm": "Listen to every track again? It runs in the background and can take a while for a big library.",
+      "MoodsHint": "Mood tags music earned by how it sounds. Click one to see those tracks.",
+      "Name": "Track",
+      "Length": "Length",
+      "Tempo": "BPM",
+      "Energy": "Energy",
+      "Mode": "Mode",
+      "Heard Tags": "Mood tags",
+      "Major": "Major",
+      "Minor": "Minor",
+      "Mixed": "Mixed",
+      "Failed": "Can't read",
+      "Empty": "No tracks match.",
+      "ShowMore": "Show more ({shown} of {total})",
+      "LegendHeard": "heard in the audio",
+      "LegendNamed": "from the name",
+      "Key": "Key",
+      "KeyMatch": "Same or neighbouring key as the music playing now: it follows smoothly."
     }
   },
   "TYPES": {

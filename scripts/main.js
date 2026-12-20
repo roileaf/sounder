@@ -1,5 +1,7 @@
 import { SounderApp } from './apps/sounder-app.js';
 import { SounderMini } from './apps/sounder-mini.js';
+import { analysisStatus, analyzeLibrary, startAudioAnalysis } from './audio-analysis.js';
+import { SounderAnalyzer } from './apps/sounder-analyzer.js';
 import { installOverflowTooltips } from './apps/ui.js';
 import { SoundscapeEditor } from './apps/soundscape-editor.js';
 import { currentSuggestion, registerAutomation } from './automation.js';
@@ -55,6 +57,16 @@ Hooks.once('ready', () => {
     else foundry.applications.instances.get('sounder-mini')?.close({ keepOpenState: true });
   });
   SounderMini.restore();
+  startAudioAnalysis().catch((err) => console.error(`${MODULE_ID} | audio analysis`, err));
+  Hooks.on(`${MODULE_ID}.analysisProgress`, (progress) => {
+    SounderAnalyzer.refresh();
+    const line = document.querySelector('#sounder-app .sounder-listening span');
+    if (line && progress.running) line.textContent = game.i18n.format('SOUNDER.Listening', progress);
+    else SounderApp.refresh(['nav']);
+  });
+  onSettingChange(SETTINGS.audioAnalysis, (on) => {
+    if (on && isActiveGM()) analyzeLibrary().catch((err) => console.error(`${MODULE_ID} | audio analysis`, err));
+  });
   if (isActiveGM()) service.upgradeSoundscapes().catch((err) => console.error(`${MODULE_ID} | soundscape upgrade`, err));
   game.socket.on(SOCKET, (msg) => {
     if (msg?.action === 'oneShot') runner.playOneShot(msg);
@@ -136,6 +148,10 @@ Hooks.once('ready', () => {
   startSyrinscapePlayer();
 
   game.modules.get(MODULE_ID).api = {
+    /** Listen to library tracks not analyzed yet (force: all of them again). */
+    analyzeAudio: (options) => analyzeLibrary(options),
+    analysisStatus: () => analysisStatus(),
+    analyzer: () => SounderAnalyzer.toggle(),
     open: () => SounderApp.instance.render({ force: true }),
     toggle: () => SounderApp.toggle(),
     mini: () => SounderMini.toggle(),

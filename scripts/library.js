@@ -1,3 +1,4 @@
+import { audioTagsFor, durationOf, keyOf } from './audio-analysis.js';
 import { contextTags } from './director.js';
 import { SETTINGS, getSetting } from './settings.js';
 import { syrinscapeItems } from './syrinscape.js';
@@ -12,6 +13,9 @@ let cache = null;
 let byUuid = null;
 let kindsByPath = null;
 let version = 0;
+
+/** A file this long or longer is a loop or a track, not a spot effect. */
+const LONG_SECONDS = 30;
 
 export function invalidateLibrary() {
   cache = null;
@@ -71,6 +75,18 @@ export function getLibrary() {
       });
     }
   }
+  // How a track sounds (when Sounder has listened to it) adds mood tags to music and gives every
+  // file its real length.
+  for (const item of items) {
+    item.duration = durationOf(item.path);
+    item.key = keyOf(item.path);
+    if (item.kind !== 'music') continue;
+    const heard = audioTagsFor(item.path, item.tags).filter((t) => !item.tags.includes(t));
+    if (!heard.length) continue;
+    item.heardTags = heard;
+    item.tags = [...item.tags, ...heard];
+    item.search += ` ${heard.join(' ')}`;
+  }
   const overrides = getSetting(SETTINGS.tagOverrides) ?? {};
   cache = [...items, ...syrinscapeItems()].map((item) => withTagOverride(item, overrides));
   return cache;
@@ -94,6 +110,8 @@ export function currentContext({ extraTags = [] } = {}) {
   const combat = game.combats.find((c) => c.started && (!c.scene || c.scene.id === scene?.id));
   return {
     scene,
+    // The key of the music playing now, so the next track can follow it smoothly.
+    key: playingMusicKey(),
     ...contextTags({
       sceneName: scene?.name ?? '',
       folderNames: folderChain(scene),
@@ -106,6 +124,17 @@ export function currentContext({ extraTags = [] } = {}) {
       extraTags,
     }),
   };
+}
+
+function playingMusicKey() {
+  for (const playlist of game.playlists?.playing ?? []) {
+    for (const sound of playlist.sounds) {
+      if (!sound.playing) continue;
+      const item = getItem(sound.uuid);
+      if (item?.kind === 'music' && item.key >= 0) return item.key;
+    }
+  }
+  return -1;
 }
 
 /**
@@ -137,6 +166,9 @@ export function isLongSound(src) {
     const kind = getItem(src)?.kind;
     return kind === 'ambience' || kind === 'music';
   }
+  // Its measured length decides when Sounder has listened to it.
+  const seconds = durationOf(src);
+  if (seconds > 0) return seconds >= LONG_SECONDS;
   const kinds = pathKinds().get(src);
   return !!kinds && [...kinds].every((k) => k === 'ambience' || k === 'music');
 }

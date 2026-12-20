@@ -1,3 +1,4 @@
+import { keyAffinity } from './audio-features.js';
 import { tagText } from './tagger.js';
 
 /**
@@ -43,6 +44,9 @@ export function contextTags(ctx = {}) {
 }
 
 /** Score one library item. Items are {uuid, kind, tags[], playlistId}. */
+/** How much a matching key counts: enough to break ties between fitting tracks, never to pick an unfitting one. */
+const KEY_WEIGHT = 1.5;
+
 export function scoreItem(item, context, playCount = 0) {
   let score = 0;
   for (const tag of item.tags) score += context.tags.get(tag) ?? 0;
@@ -50,6 +54,8 @@ export function scoreItem(item, context, playCount = 0) {
   if (item.kind === 'music') {
     if (context.combat && !combatTrack) score -= 2;
     if (!context.combat && combatTrack) score -= 3;
+    // A track in the same or a neighbouring key follows the current one smoothly.
+    score += KEY_WEIGHT * keyAffinity(context.key, item.key);
   }
   if (context.playlistId && item.playlistId === context.playlistId) score += 2;
   if (playCount > 0) score += 2 * Math.log2(1 + playCount);
@@ -208,7 +214,8 @@ export function explainMatch(item, context, playCount = 0) {
     .sort((a, b) => context.tags.get(b) - context.tags.get(a));
   const weight = tags.reduce((sum, t) => sum + context.tags.get(t), 0);
   const scenePlaylist = !!context.playlistId && item.playlistId === context.playlistId;
-  return { tags, learned: playCount > 0, scenePlaylist, strong: weight >= 1 || scenePlaylist };
+  const sameKey = item.kind === 'music' && keyAffinity(context.key, item.key) > 0;
+  return { tags, learned: playCount > 0, scenePlaylist, sameKey, strong: weight >= 1 || scenePlaylist };
 }
 
 /** Does the context carry any real signal (more than a faint "it's daytime")? */

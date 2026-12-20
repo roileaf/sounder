@@ -13,8 +13,10 @@ import * as syr from '../syrinscape.js';
 import { TAG_GROUPS, tagText } from '../tagger.js';
 import { SoundscapeEditor } from './soundscape-editor.js';
 import { SounderMini } from './sounder-mini.js';
+import { SounderAnalyzer } from './sounder-analyzer.js';
 import { SCAPE_DRAG_TYPE, soundscapeLink } from '../journal-links.js';
 import * as ppImport from '../playlist-plus-import.js';
+import { analysisStatus } from '../audio-analysis.js';
 import { paintRanges } from './ui.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -88,6 +90,12 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       resizable: true,
       controls: [
         {
+          icon: 'fa-solid fa-wave-square',
+          label: 'SOUNDER.Analyzer.Title',
+          action: 'openAnalyzer',
+          visible: () => game.user.isGM,
+        },
+        {
           icon: 'fa-solid fa-file-import',
           label: 'SOUNDER.Import.Title',
           action: 'importPlaylistPlus',
@@ -104,6 +112,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       copyScapeLink: SounderApp.#onCopyScapeLink,
       importPlaylistPlus: SounderApp.#onImportPlaylistPlus,
       openMini: SounderApp.#onOpenMini,
+      openAnalyzer: () => SounderAnalyzer.toggle(),
       tag: SounderApp.#onTag,
       clearFilters: SounderApp.#onClearFilters,
       more: SounderApp.#onMore,
@@ -488,6 +497,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (tagsMatched.length) why.push(game.i18n.format('SOUNDER.Director.Fits', { tags: tagsMatched.join(', ') }));
       if (reasons.some((r) => r.scenePlaylist)) why.push(game.i18n.localize('SOUNDER.Director.FromScenePlaylist'));
       if (reasons.some((r) => r.learned)) why.push(game.i18n.localize('SOUNDER.Director.PlayedBefore'));
+      if (reasons.some((r) => r.sameKey)) why.push(game.i18n.localize('SOUNDER.Director.SameKey'));
       const verb = pick.music && pick.ambience.length ? 'PlayBoth' : pick.music ? 'PlayMusic' : 'PlayAmbience';
       ctx.suggestion = {
         why: why.join(' · '),
@@ -506,6 +516,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   #navContext() {
+    const listening = analysisStatus();
     const hasMoods = getLibrary().some((i) => i.kind === 'mood');
     const kinds = [null, 'music', 'ambience', 'sfx', ...(hasMoods ? ['mood'] : [])].map((k) => ({
       id: k ?? '',
@@ -546,6 +557,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       lessTags: this.showAllTags && ordered.length > TAG_CHIPS,
       query: this.query,
       filtered: !!(this.query || this.tags.size || (!effects && this.kind) || this.source),
+      listening: listening.running && this.tab === 'library' ? game.i18n.format('SOUNDER.Listening', listening) : null,
     };
   }
 

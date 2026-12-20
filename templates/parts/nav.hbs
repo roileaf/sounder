@@ -8,6 +8,7 @@
       <input type="search" data-sounder-search value="{{nav.query}}" placeholder="{{localize 'SOUNDER.Search'}}">
     </label>
   </div>
+  {{#if nav.listening}}<button type="button" class="sounder-listening" data-action="openAnalyzer" data-tooltip="SOUNDER.ListeningHint"><i class="fa-solid fa-ear-listen"></i> <span>{{nav.listening}}</span></button>{{/if}}
   {{#if nav.showFilters}}
     <div class="sounder-filters">
       {{#if nav.kinds}}

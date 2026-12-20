@@ -1,0 +1,75 @@
+<section class="sounder-analyzer-body">
+  <header class="sounder-analyzer-status">
+    <div class="sounder-analyzer-progress" style="--pct: {{status.percent}}%">
+      <i class="fa-solid fa-ear-listen"></i>
+      <span>{{status.line}}</span>
+    </div>
+    <div class="sounder-analyzer-buttons">
+      {{#if status.running}}
+        <button type="button" data-action="pause"><i class="fa-solid fa-pause"></i> {{localize "SOUNDER.Analyzer.Pause"}}</button>
+      {{else}}
+        {{#if status.missing}}
+          <button type="button" class="primary" data-action="start"><i class="fa-solid fa-play"></i> {{localize "SOUNDER.Analyzer.Start"}}</button>
+        {{/if}}
+        <button type="button" data-action="redoAll" data-tooltip="SOUNDER.Analyzer.RedoAllHint"><i class="fa-solid fa-rotate"></i> {{localize "SOUNDER.Analyzer.RedoAll"}}</button>
+      {{/if}}
+    </div>
+  </header>
+
+  <div class="sounder-analyzer-filters">
+    <div class="sounder-segment">
+      {{#each kinds}}
+        <button type="button" class="{{#if active}}active{{/if}}" data-action="kind" data-kind="{{id}}">{{label}}</button>
+      {{/each}}
+    </div>
+    <label class="sounder-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="search" data-analyzer-search value="{{query}}" placeholder="{{localize 'SOUNDER.Search'}}">
+    </label>
+  </div>
+  {{#if moods}}
+    <div class="sounder-analyzer-moods" data-tooltip="SOUNDER.Analyzer.MoodsHint" data-tooltip-direction="UP">
+      {{#each moods}}
+        <button type="button" class="sounder-chip {{#if active}}active{{/if}}" data-action="mood" data-mood="{{id}}">{{id}} <small>{{count}}</small></button>
+      {{/each}}
+    </div>
+  {{/if}}
+
+  <div class="sounder-analyzer-table">
+    <div class="sounder-analyzer-head">
+      <span></span>
+      {{#each columns}}
+        <button type="button" class="col-{{id}} {{#if sorted}}sorted {{sorted}}{{/if}}" data-action="sort" data-sort="{{id}}">{{label}}{{#if sorted}} <i class="fa-solid fa-caret-{{#if (eq sorted 'desc')}}down{{else}}up{{/if}}"></i>{{/if}}</button>
+      {{/each}}
+      <span>{{localize "SOUNDER.Analyzer.Heard Tags"}}</span>
+    </div>
+    <div class="sounder-analyzer-rows">
+      {{#each rows}}
+        <div class="sounder-analyzer-row {{#unless heard}}unheard{{/unless}}">
+          <button type="button" class="icon {{#if playing}}on{{/if}}" data-action="preview" data-uuid="{{uuid}}" data-path="{{path}}" data-tooltip="SOUNDER.Editor.Preview">
+            <i class="fa-solid {{#if playing}}fa-stop{{else}}fa-headphones{{/if}}"></i>
+          </button>
+          <span class="col-name"><span class="name" data-sounder-overflow>{{name}}</span><small data-sounder-overflow>{{playlist}}</small></span>
+          <span class="col-duration">{{length}}</span>
+          <span class="col-tempo">{{bpm}}</span>
+          <span class="col-energy">{{#if heard}}<span class="sounder-analyzer-meter" style="--pct: {{energyPct}}%" data-tooltip-text="{{energyText}}"></span>{{/if}}</span>
+          <span class="col-majorness {{modeClass}}">{{mode}}</span>
+          <span class="col-key {{#if keyMatch}}match{{/if}}" {{#if keyMatch}}data-tooltip="SOUNDER.Analyzer.KeyMatch"{{/if}}>{{keyText}}</span>
+          <span class="col-tags">
+            {{#each heardTags}}<span class="tag heard">{{this}}</span>{{/each}}
+            {{#each nameTags}}<span class="tag named">{{this}}</span>{{/each}}
+          </span>
+        </div>
+      {{else}}
+        <p class="sounder-empty">{{localize "SOUNDER.Analyzer.Empty"}}</p>
+      {{/each}}
+      {{#if hasMore}}
+        <button type="button" class="sounder-more" data-action="more">{{localize "SOUNDER.Analyzer.ShowMore" shown=shown total=total}}</button>
+      {{/if}}
+    </div>
+  </div>
+  <footer class="sounder-analyzer-legend">
+    <span class="tag heard">{{localize "SOUNDER.Analyzer.LegendHeard"}}</span>
+    <span class="tag named">{{localize "SOUNDER.Analyzer.LegendNamed"}}</span>
+  </footer>
+</section>

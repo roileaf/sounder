@@ -2039,3 +2039,66 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 .sounder-mini-heading i { margin-right: 4px; }
 .sounder-mini-other .sounder-mini-layer span small { color: var(--sd-text-faint); }
 .sounder-mini-other .sounder-mini-layer { padding-left: 18px; }
+
+/* Audio analysis progress. */
+.sounder .sounder-listening { all: unset; display: block; padding: 2px 10px 0; color: var(--sd-text-faint); font-size: var(--font-size-11); cursor: pointer; }
+.sounder .sounder-listening:hover { color: var(--sd-teal); }
+.sounder-listening i { color: var(--sd-teal); margin-right: 3px; }
+
+/* ---------- Analyzer ---------- */
+.sounder-analyzer .window-content { padding: 10px 12px; }
+.sounder-analyzer-body { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+.sounder-analyzer-status { display: flex; align-items: center; gap: 10px; }
+.sounder-analyzer-progress {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: var(--sd-radius);
+  background: linear-gradient(90deg, var(--sd-teal-soft) var(--pct), var(--sd-surface) var(--pct));
+  box-shadow: inset 0 0 0 1px var(--sd-line);
+  color: var(--sd-text);
+}
+.sounder-analyzer-progress i { color: var(--sd-teal); }
+.sounder-analyzer-buttons { display: flex; gap: 6px; }
+.sounder-analyzer-buttons button { width: auto; white-space: nowrap; padding: 0 10px; }
+.sounder-analyzer-buttons button.primary { background: var(--sd-amber); color: var(--sd-ink); border-color: transparent; }
+.sounder-analyzer-filters { display: flex; gap: 8px; align-items: center; }
+.sounder-analyzer-filters .sounder-search { flex: 1; }
+.sounder-analyzer-moods { display: flex; flex-wrap: wrap; gap: 4px; }
+.sounder-analyzer-moods .sounder-chip { width: auto; text-transform: capitalize; }
+.sounder-analyzer-moods .sounder-chip small { opacity: 0.6; margin-left: 2px; }
+.sounder-analyzer-table { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sounder-analyzer-head,
+.sounder-analyzer-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 2.2fr) 58px 44px 70px 54px 68px minmax(0, 1.5fr);
+  gap: 8px;
+  align-items: center;
+}
+.sounder-analyzer-head { padding: 0 6px 4px; border-bottom: 1px solid var(--sd-line); color: var(--sd-text-faint); font-size: var(--font-size-11); text-transform: uppercase; letter-spacing: 0.04em; }
+.sounder-analyzer-head button { all: unset; cursor: pointer; }
+.sounder-analyzer-head button:hover,
+.sounder-analyzer-head button.sorted { color: var(--sd-amber); }
+.sounder-analyzer-rows { flex: 1; overflow-y: auto; min-height: 0; padding-top: 2px; }
+.sounder-analyzer-row { padding: 3px 6px; border-radius: 8px; font-size: var(--font-size-12); color: var(--sd-text-dim); }
+.sounder-analyzer-row:nth-child(even) { background: var(--sd-surface); }
+.sounder-analyzer-row:hover { background: var(--sd-surface-hover); }
+.sounder-analyzer-row.unheard { opacity: 0.55; }
+.sounder-analyzer-row .col-name { display: flex; flex-direction: column; min-width: 0; }
+.sounder-analyzer-row .col-name .name { color: var(--sd-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sounder-analyzer-row .col-name small { color: var(--sd-text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-10); }
+.sounder-analyzer-row .col-duration,
+.sounder-analyzer-row .col-tempo { font-variant-numeric: tabular-nums; }
+.sounder-analyzer-meter { display: block; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--sd-amber) var(--pct), var(--sd-surface-2) var(--pct)); }
+.sounder-analyzer-row .col-majorness.major { color: var(--sd-amber); }
+.sounder-analyzer-row .col-majorness.minor { color: var(--sd-violet, #b48cf0); }
+.sounder-analyzer-row .col-key { white-space: nowrap; }
+.sounder-analyzer-row .col-key.match { color: var(--sd-teal); font-weight: 600; }
+.sounder-analyzer-row .col-tags { display: flex; flex-wrap: wrap; gap: 3px; }
+.sounder-analyzer .tag { padding: 0 6px; border-radius: 999px; font-size: var(--font-size-10); line-height: 16px; }
+.sounder-analyzer .tag.heard { background: var(--sd-teal-soft); color: var(--sd-teal); box-shadow: inset 0 0 0 1px rgb(95 196 163 / 30%); }
+.sounder-analyzer .tag.named { background: var(--sd-surface-2); color: var(--sd-text-faint); }
+.sounder-analyzer-legend { display: flex; gap: 8px; justify-content: flex-end; }
+.sounder-analyzer .sounder-more { margin: 6px auto; width: auto; padding: 0 14px; display: block; }

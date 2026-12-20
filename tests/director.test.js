@@ -216,3 +216,15 @@ test('time of day alone suggests no ambience', () => {
   const tunnel = contextTags({ sceneName: 'Hex 10.20 — מנהרת העין', darkness: 0.8 });
   assert.deepEqual(suggestMix(items, tunnel).ambience.map((r) => r.item.uuid), ['cave']);
 });
+
+test('a track in key with what is playing wins a tie', async () => {
+  const { scoreItem } = await import('../scripts/director.js');
+  const context = { tags: new Map([['forest', 2]]), combat: false, key: 0 };
+  const inKey = { kind: 'music', tags: ['forest'], key: 9 + 12 }; // A minor, relative of C
+  const offKey = { kind: 'music', tags: ['forest'], key: 6 };
+  const unknown = { kind: 'music', tags: ['forest'], key: -1 };
+  assert.ok(scoreItem(inKey, context) > scoreItem(offKey, context));
+  assert.equal(scoreItem(offKey, context), scoreItem(unknown, context));
+  // Key never outweighs fitting the scene.
+  assert.ok(scoreItem({ kind: 'music', tags: ['city'], key: 0 }, context) < scoreItem(offKey, context));
+});

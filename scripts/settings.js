@@ -34,6 +34,7 @@ export const SETTINGS = Object.freeze({
   syrinscapePlayer: 'syrinscapePlayer',
   syrinscapeInDirector: 'syrinscapeInDirector',
   syrinscapeMoodMusic: 'syrinscapeMoodMusic',
+  audioAnalysis: 'audioAnalysis',
   syrinscapeGenres: 'syrinscapeGenres',
   syrinscapeLive: 'syrinscapeLive',
   syrinscapeSession: 'syrinscapeSession',
@@ -274,6 +275,14 @@ export function registerSettings() {
   reg(SETTINGS.syrinscapeInDirector, {
     name: name('syrinscapeInDirector'),
     hint: hint('syrinscapeInDirector'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  reg(SETTINGS.audioAnalysis, {
+    name: name('audioAnalysis'),
+    hint: hint('audioAnalysis'),
     scope: 'world',
     config: true,
     type: Boolean,
