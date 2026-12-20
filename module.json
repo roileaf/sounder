@@ -1,7 +1,7 @@
 {
   "id": "sounder",
   "title": "Sounder",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Immersive soundscapes and a better music player: layered looping ambience, randomized spot effects with stereo placement, true crossfading between tracks, and scene and combat automation.",
   "authors": [
     {

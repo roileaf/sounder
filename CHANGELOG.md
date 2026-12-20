@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.5
 
 - A mood's sound list folds away: the count and arrow beside the mood's name open or close it (closed at first, remembered per browser).
 - A mood's list keeps every sound the mood has played, its one-shots too, and lights up the ones playing now (checked every 5 seconds while the list is open). The mood slider reaches the quiet ones as well.
