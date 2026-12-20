@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.12
 
 - The sources menu lists modules whose tracks you imported into your own playlists (the MGS ambience packs, for one): a track from a module's folder counts under that module too.
 
