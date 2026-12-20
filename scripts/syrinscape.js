@@ -6,6 +6,7 @@ import {
   moodParts,
   partAction,
   rememberMoodParts,
+  ringState,
   normalizeSyrinscapeLive,
   parseSid,
   parseSyrinscapeState,
@@ -676,6 +677,7 @@ export function moodRow(mood, onChange) {
   if (mood.paused || !getSetting(SETTINGS.moodParts)) return [row];
   if (moodPartsStale(mood.sid)) refreshMoodParts(mood.sid).then((changed) => changed && onChange());
   if (open) watchMood(mood.sid, onChange);
+  row.rings = !!getSetting(SETTINGS.sampleRings);
   row.parts = moodPartsOf(mood.sid).map((p) => {
     const level = elementVolume(p.sid) ?? 1;
     // At 0 it's silent (and soon stopped): shown as not playing.
@@ -710,4 +712,45 @@ function watchMood(moodSid, onChange) {
 export async function toggleMoodParts() {
   const state = getSetting(SETTINGS.miniState) ?? {};
   await setSetting(SETTINGS.miniState, { ...state, moodPartsOpen: !state.moodPartsOpen });
+}
+
+/* -------------------------------------------- */
+/*  Sample rings                                */
+/* -------------------------------------------- */
+
+/**
+ * Syrinscape's player in this page tells when each sample of an element starts and how long
+ * until the next one: a ring on the element's row runs round in that time, as in Syrinscape.
+ * Only when Syrinscape plays inside Foundry (the Syrinscape app sends nothing here).
+ */
+const samples = new Map();
+
+export function noteSample(elementId, timeToStop, timeToNext) {
+  if (!getSetting(SETTINGS.sampleRings)) return;
+  const next = Number(timeToNext) > 0 ? Number(timeToNext) : Number(timeToStop);
+  if (!(next > 0)) return;
+  const sid = `e:${elementId}`;
+  samples.set(sid, { at: Date.now(), next });
+  for (const el of document.querySelectorAll(`[data-sample-ring="${sid}"]`)) startRing(el, sid);
+}
+
+export function noteElementStop(elementId) {
+  const sid = `e:${elementId}`;
+  samples.delete(sid);
+  for (const el of document.querySelectorAll(`[data-sample-ring="${sid}"]`)) el.classList.remove('on');
+}
+
+function startRing(el, sid) {
+  const state = ringState(samples.get(sid), Date.now());
+  el.classList.remove('on');
+  if (!state) return;
+  el.style.setProperty('--ring-ms', `${state.total}ms`);
+  el.style.setProperty('--ring-delay', `${-state.elapsed}ms`);
+  void el.offsetWidth; // restart the animation
+  el.classList.add('on');
+}
+
+/** After a redraw: put each ring back where its sample is. */
+export function paintRings(root) {
+  for (const el of root?.querySelectorAll?.('[data-sample-ring]') ?? []) startRing(el, el.dataset.sampleRing);
 }

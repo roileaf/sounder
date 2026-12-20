@@ -145,3 +145,11 @@ test('a mood\'s sounds are remembered per mood, newest first, a few moods kept',
   assert.deepEqual(store['m:1'].seen, ['e:1', 'e:2', 'e:4']);
   assert.equal(Object.keys(rememberMoodParts(store, 'm:3', { seen: [], stopped: [] }, 2)).length, 2);
 });
+
+test('a sample ring runs from the sample start to the next one, then stops', async () => {
+  const { ringState } = await import('../scripts/syrinscape-catalog.js');
+  assert.deepEqual(ringState({ at: 1000, next: 4000 }, 2500), { total: 4000, elapsed: 1500 });
+  assert.equal(ringState({ at: 1000, next: 4000 }, 5000), null);
+  assert.equal(ringState(undefined, 0), null);
+  assert.equal(ringState({ at: 0, next: 0 }, 0), null);
+});

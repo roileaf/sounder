@@ -2282,3 +2282,13 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 }
 .sounder .sounder-mood-toggle:hover { color: var(--sd-text); }
 .sounder-mood-toggle i { font-size: 0.8em; }
+
+/* A mood sound's sample ring: runs round from one sample to the next. */
+@property --sd-ring { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+.sounder-ring {
+  display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: -1px; border-radius: 50%;
+  background: conic-gradient(var(--sd-amber) var(--sd-ring), rgb(255 255 255 / 12%) 0);
+  -webkit-mask: radial-gradient(circle, transparent 2.5px, #000 3px); mask: radial-gradient(circle, transparent 2.5px, #000 3px);
+}
+.sounder-ring.on { animation: sd-ring var(--ring-ms, 1s) linear var(--ring-delay, 0ms) forwards; }
+@keyframes sd-ring { from { --sd-ring: 0%; } to { --sd-ring: 100%; } }

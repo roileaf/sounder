@@ -175,3 +175,14 @@ export function rememberMoodParts(store, moodSid, { seen, stopped }, max = 10) {
   const rest = Object.entries(store ?? {}).filter(([sid]) => sid !== moodSid);
   return Object.fromEntries([[moodSid, { seen: [...seen], stopped: [...stopped] }], ...rest].slice(0, max));
 }
+
+/**
+ * Where a sample's progress ring stands: the time from this sample to the next one (or to its
+ * end), and how much of it has passed. Null once it has run out.
+ * @param {{at:number, next:number}|undefined} sample  when it started (ms clock) and how long it runs
+ */
+export function ringState(sample, now) {
+  if (!sample || !(sample.next > 0)) return null;
+  const elapsed = Math.max(0, now - sample.at);
+  return elapsed < sample.next ? { total: sample.next, elapsed } : null;
+}

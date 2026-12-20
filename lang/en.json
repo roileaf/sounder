@@ -312,6 +312,10 @@
         "Name": "Music fits the moment",
         "Hint": "Outside combat, the director avoids loud, busy music for quiet scenes (night, calm, sad, mystery), using how each track was heard to sound."
       },
+      "sampleRings": {
+        "Name": "Sample rings on a mood's sounds",
+        "Hint": "A ring beside each of a mood's sounds runs round from one sample to the next, as in Syrinscape. Needs Syrinscape playing inside Foundry."
+      },
       "moodParts": {
         "Name": "Show a Syrinscape mood's sounds",
         "Hint": "Under a playing mood, the mini player and the mixer list the sounds it plays (rain, wind, birds), each with its own volume. Sounds the mood brings in later join the list; the ones playing now are lit. The mood's music isn't listed."

@@ -1,6 +1,6 @@
 import { MODULE_ID } from './constants.js';
 import { SETTINGS, getSetting, onSettingChange, setSetting } from './settings.js';
-import { syrinscapeToken } from './syrinscape.js';
+import { noteElementStop, noteSample, syrinscapeToken } from './syrinscape.js';
 
 /**
  * Optional: hear Syrinscape inside Foundry. Loads Syrinscape's official web player
@@ -26,6 +26,23 @@ function loadScript(src) {
 
 /** Another module already runs a Syrinscape player in this page; let it. */
 const otherPlayer = () => !!game.modules.get('syrinscape-control')?.active || !!globalThis.syrinscape?.player;
+
+/**
+ * The player's sample events, for the rings on a mood's sounds. Syrinscape's events are
+ * signals with addListener; if this player version has none, they arrive as document events.
+ */
+function listenSamples(syrinscape) {
+  const handlers = {
+    startSample: (d) => d?.elementId != null && noteSample(d.elementId, d.timeToStop, d.timeToStopOrNextSample),
+    stopElement: (d) => d?.elementId != null && noteElementStop(d.elementId),
+  };
+  for (const [name, handle] of Object.entries(handlers)) {
+    const signal = syrinscape.events?.[name];
+    const fn = (e) => handle(e?.detail ?? e);
+    if (typeof signal?.addListener === 'function') signal.addListener(fn);
+    else document.addEventListener(`syrinscape.${name}`, fn);
+  }
+}
 
 export async function startSyrinscapePlayer() {
   if (started || !getSetting(SETTINGS.syrinscapeEnabled) || !getSetting(SETTINGS.syrinscapePlayer)) return;
@@ -56,6 +73,7 @@ export async function startSyrinscapePlayer() {
       },
       onInactive() {},
     });
+    listenSamples(syrinscape);
     Hooks.on('globalAmbientVolumeChanged', (volume) => syrinscape.player?.audioSystem?.setLocalVolume(volume));
     onSettingChange(SETTINGS.syrinscapeSession, (value) => {
       if (!game.user.isGM && value) syrinscape.config.sessionId = value;

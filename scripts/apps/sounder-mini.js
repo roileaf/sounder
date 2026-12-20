@@ -315,6 +315,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const input of html.querySelectorAll('input[data-syr-element]')) {
       input.oninput = (ev) => syr.setElementVolume(ev.currentTarget.dataset.syrElement, ev.currentTarget.value);
     }
+    syr.paintRings(html);
     for (const input of html.querySelectorAll('input[data-syr-part]')) {
       input.oninput = (ev) => {
         const { mood, syrPart } = ev.currentTarget.dataset;
