@@ -155,3 +155,13 @@ export function moodParts(sids, known, names = new Map(), playing = new Set()) {
     .map((sid) => ({ sid, name: known.get(sid)?.name || names.get(sid) || sid, playing: playing.has(sid) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/**
+ * What a mood sound's slider asks of Syrinscape: at 0 the sound stops (silent and not
+ * running), above 0 a stopped one plays again, otherwise only its volume changes.
+ * @returns {'stop'|'play'|'volume'|null} null when a stopped sound stays at 0
+ */
+export function partAction(volume, stopped) {
+  if (volume <= 0) return stopped ? null : 'stop';
+  return stopped ? 'play' : 'volume';
+}

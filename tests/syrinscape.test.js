@@ -126,3 +126,11 @@ test('a mood lists its sounds by name, not its music, and marks what plays now',
     { sid: 'e:3', name: 'Thunder', playing: false },
   ]);
 });
+
+test('a mood sound stops at 0 and plays again above it', async () => {
+  const { partAction } = await import('../scripts/syrinscape-catalog.js');
+  assert.equal(partAction(0, false), 'stop');
+  assert.equal(partAction(0, true), null);
+  assert.equal(partAction(0.4, true), 'play');
+  assert.equal(partAction(0.4, false), 'volume');
+});

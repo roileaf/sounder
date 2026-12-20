@@ -4,6 +4,7 @@ import {
   compactCatalog,
   moodElementSids,
   moodParts,
+  partAction,
   normalizeSyrinscapeLive,
   parseSid,
   parseSyrinscapeState,
@@ -425,6 +426,7 @@ async function readMoodParts(moodSid, playing) {
   const known = new Map((catalog ?? []).map(([sid, kind, name]) => [sid, { kind, name }]));
   const now = moodElementSids(playing, getSyrinscapeLive());
   // Everything the mood has played since it started; a new mood starts a new list.
+  if (moodPartsCache.mood !== moodSid) stoppedParts.clear();
   const seen = moodPartsCache.mood === moodSid ? moodPartsCache.seen : [];
   const sids = [...new Set([...seen, ...now])];
   // Elements the catalog doesn't name, and levels not seen yet: ask Syrinscape once each.
@@ -449,10 +451,39 @@ async function readMoodParts(moodSid, playing) {
 
 /** One of the mood's sounds set by hand: the mood slider scales it from its new level. */
 export function setMoodPartVolume(moodSid, sid, volume) {
-  setElementVolume(sid, volume);
-  if (moodMix.sid === moodSid && moodMix.level > 0) {
-    moodMix.base.set(sid, Math.max(0, Math.min(1, Number(volume) / moodMix.level)));
-  }
+  const parsed = parseSid(sid);
+  if (!canControlSyrinscape() || parsed?.type !== 'element') return;
+  const v = Math.max(0, Math.min(1, Number(volume) || 0));
+  elementVolumes.set(sid, v);
+  if (moodMix.sid === moodSid && moodMix.level > 0) moodMix.base.set(sid, Math.min(1, v / moodMix.level));
+  // Decided once the slider settles, so a drag through 0 doesn't stop and restart it.
+  debounced(`part:${sid}`, async (value) => {
+    try {
+      const action = partAction(value, stoppedParts.has(sid));
+      if (action === 'stop') {
+        await stop(sid);
+        stoppedParts.add(sid);
+        markPart(sid, false);
+      } else if (action === 'play') {
+        await play(sid);
+        stoppedParts.delete(sid);
+        await command(`elements/${parsed.id}/set-current-volume/${value.toFixed(2)}/`);
+        markPart(sid, true);
+      } else if (action === 'volume') {
+        await command(`elements/${parsed.id}/set-current-volume/${value.toFixed(2)}/`);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  })(v);
+}
+
+/** Mood sounds stopped by setting them to 0 (a new mood starts with none). */
+const stoppedParts = new Set();
+
+/** Show a mood sound as playing or not right away, before the next check. */
+function markPart(sid, playing) {
+  moodPartsCache = { ...moodPartsCache, parts: moodPartsCache.parts.map((p) => (p.sid === sid ? { ...p, playing } : p)) };
 }
 
 /** The mood slider's position (1 until it is moved, and again for each new mood). */
@@ -614,7 +645,11 @@ export function moodRow(mood, onChange) {
   if (mood.paused || !getSetting(SETTINGS.moodParts)) return [row];
   if (moodPartsStale(mood.sid)) refreshMoodParts(mood.sid).then((changed) => changed && onChange());
   if (open) watchMood(mood.sid, onChange);
-  row.parts = moodPartsOf(mood.sid).map((p) => ({ ...p, level: elementVolume(p.sid) ?? 1 }));
+  row.parts = moodPartsOf(mood.sid).map((p) => {
+    const level = elementVolume(p.sid) ?? 1;
+    // At 0 it's silent (and soon stopped): shown as not playing.
+    return { ...p, level, playing: p.playing && level > 0 };
+  });
   return [row];
 }
 

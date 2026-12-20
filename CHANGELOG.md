@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A mood's sound set to 0 stops in Syrinscape and shows as not playing; raising it plays it again.
+
 ## 0.1.5
 
 - A mood's sound list folds away: the count and arrow beside the mood's name open or close it (closed at first, remembered per browser).
