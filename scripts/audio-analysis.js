@@ -1,4 +1,4 @@
-import { ANALYSIS_VERSION, FEATURES, analyzeSamples, audioTags } from './audio-features.js';
+import { ANALYSIS_VERSION, FEATURES, analyzeSamples, audioTags, combinePieces, detectScale, features, levelGain, similarity, soundsLikeMusic } from './audio-features.js';
 import { MODULE_ID } from './constants.js';
 import { getLibrary, invalidateLibrary } from './library.js';
 import { isActiveGM } from './music.js';
@@ -18,8 +18,19 @@ const MAX_BYTES = 3_000_000;
 const MAX_SECONDS = 150;
 /** A file that could not be decoded; not tried again. */
 const FAILED = 0;
+/** A long mix is heard in pieces from across it, not just its start. */
+const LONG_SECONDS = 600;
+const PIECE_SECONDS = 35;
+const PIECES = [0.3, 0.55, 0.8];
+/** An Ogg file's start holds the codec setup: a piece from later on decodes only behind it. */
+const HEADER_BYTES = 65_536;
+const TAIL_BYTES = 400_000;
 
-let data = { version: 1, tracks: {} };
+/**
+ * tracks: path -> measured row (see audio-features.js), or FAILED.
+ * overrides: path -> what the GM corrected by hand ({tags, key, scale, at}); always wins.
+ */
+let data = { version: 1, tracks: {}, overrides: {} };
 let loaded = false;
 const status = { running: false, done: 0, total: 0 };
 let stopRequested = false;
@@ -43,14 +54,107 @@ const isCurrent = (row) => Array.isArray(row) && row.length === FEATURES.length 
 /** Sounder tried this file and could not decode it. */
 export const analysisFailed = (path) => data.tracks[path] === FAILED;
 
+/** What the GM set by hand for a file, if anything. */
+export const overrideFor = (path) => {
+  const o = data.overrides[path];
+  return o && (o.tags || Number.isInteger(o.key) || o.scale !== undefined) ? o : null;
+};
+
+/**
+ * Correct the analysis by hand. Pass undefined for a field to leave it, null to go back to what
+ * was heard.
+ * @param {string} path
+ * @param {{tags?: string[]|null, key?: number|null, scale?: string|null}} patch
+ */
+export async function setOverride(path, patch) {
+  const next = { ...(data.overrides[path] ?? {}) };
+  for (const [field, value] of Object.entries(patch)) {
+    if (value === undefined) continue;
+    if (value === null) delete next[field];
+    else next[field] = value;
+  }
+  next.at = Date.now();
+  data.overrides[path] = next;
+  changed();
+  await save();
+}
+
 /** A file's musical key (see audio-features.js), or -1. */
-export const keyOf = (path) => analysisFor(path)?.[9] ?? -1;
+export const keyOf = (path) => {
+  const key = overrideFor(path)?.key;
+  return Number.isInteger(key) ? key : (analysisFor(path)?.[9] ?? -1);
+};
+
+/** A file's scale mode (see SCALES), or null. */
+export function scaleOf(path) {
+  const o = overrideFor(path);
+  if (o?.scale !== undefined) return o.scale;
+  const row = analysisFor(path);
+  if (!row) return null;
+  const f = features(row);
+  return Number.isInteger(o?.key) ? detectScale(f.chroma, o.key) : f.scale;
+}
+
+/** Volume multiplier that brings a file to the library's usual loudness. */
+export const levelFor = (path) => {
+  const row = analysisFor(path);
+  return row ? levelGain(row[1]) : 1;
+};
+
+/** Dead air at a file's start and end, in seconds. */
+export function silenceFor(path) {
+  const row = analysisFor(path);
+  if (!row) return { lead: 0, tail: 0, duration: null };
+  const f = features(row);
+  return { lead: f.lead, tail: f.tail, duration: f.duration };
+}
+
+/** Skipping further in than this leaves too little of the track, or too much of it unheard. */
+const MAX_PEAK_SECONDS = 90;
+
+/**
+ * Where a slow build reaches full strength, in seconds: 0 when it starts strong, is unknown, or
+ * peaks so late that starting there would leave little of it.
+ */
+export const peakOf = (path) => {
+  const row = analysisFor(path);
+  if (!row) return 0;
+  const { peak, duration } = features(row);
+  return peak > 0 && peak <= MAX_PEAK_SECONDS && peak <= duration / 2 ? peak : 0;
+};
+
+/** An ambience file that has music in it. */
+export const hasMusic = (path) => {
+  const row = analysisFor(path);
+  return row ? soundsLikeMusic(row) : false;
+};
+
+/**
+ * The files that sound most like this one.
+ * @param {string} path
+ * @param {string[]} candidates
+ * @param {number} [limit]
+ * @returns {Array<{path: string, score: number}>}
+ */
+export function similarTo(path, candidates, limit = 12) {
+  const row = analysisFor(path);
+  if (!row) return [];
+  return candidates
+    .filter((p) => p !== path)
+    .map((p) => ({ path: p, row: analysisFor(p) }))
+    .filter((c) => c.row)
+    .map((c) => ({ path: c.path, score: similarity(row, c.row) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+}
 
 /** A file's length in seconds, when known. */
 export const durationOf = (path) => analysisFor(path)?.[0] ?? null;
 
 /** Mood tags a music file earns by how it sounds. */
 export function audioTagsFor(path, nameTags = []) {
+  const tags = overrideFor(path)?.tags;
+  if (tags) return [...tags];
   const row = analysisFor(path);
   return row ? audioTags(row, nameTags) : [];
 }
@@ -67,7 +171,7 @@ function changed() {
 }
 
 export async function loadAnalysis() {
-  data = { version: 1, tracks: await readSaved() };
+  data = { version: 1, ...(await readSaved()) };
   loaded = true;
   changed();
 }
@@ -76,17 +180,25 @@ export async function loadAnalysis() {
 async function readSaved() {
   try {
     const response = await fetch(`${DIR}/${FILE}?t=${Date.now()}`, { cache: 'no-store' });
-    if (!response.ok) return {};
+    if (!response.ok) return { tracks: {}, overrides: {} };
     const json = await response.json();
-    return json && typeof json.tracks === 'object' ? json.tracks : {};
+    return {
+      tracks: json && typeof json.tracks === 'object' ? json.tracks : {},
+      overrides: json && typeof json.overrides === 'object' ? json.overrides : {},
+    };
   } catch {
-    return {};
+    return { tracks: {}, overrides: {} };
   }
 }
 
 async function save() {
   // Keep what others saved meanwhile; this browser's newer results win.
-  data.tracks = { ...(await readSaved()), ...data.tracks };
+  const saved = await readSaved();
+  data.tracks = { ...saved.tracks, ...data.tracks };
+  // A correction made in another browser meanwhile stays unless this one is newer.
+  for (const [path, theirs] of Object.entries(saved.overrides)) {
+    if ((data.overrides[path]?.at ?? 0) < (theirs?.at ?? 0)) data.overrides[path] = theirs;
+  }
   const FilePicker = foundry.applications.apps.FilePicker.implementation;
   await FilePicker.createDirectory('data', DIR).catch(() => null);
   const file = new File([JSON.stringify(data)], FILE, { type: 'application/json' });
@@ -98,7 +210,7 @@ let nextJob = 0;
 const jobs = new Map();
 
 /** Measure in a worker when the browser allows one; otherwise here. */
-function measure(samples, rate, duration) {
+function measure(samples, rate, duration, tail = null, sampled = false) {
   if (!worker && typeof Worker !== 'undefined') {
     try {
       worker = new Worker(new URL('./audio-worker.js', import.meta.url), { type: 'module' });
@@ -112,11 +224,11 @@ function measure(samples, rate, duration) {
       worker = false;
     }
   }
-  if (!worker) return Promise.resolve(analyzeSamples(samples, rate, { duration }));
+  if (!worker) return Promise.resolve(analyzeSamples(samples, rate, { duration, tail, sampled }));
   const id = ++nextJob;
   return new Promise((resolve, reject) => {
     jobs.set(id, { resolve, reject });
-    worker.postMessage({ id, samples, rate, duration }, [samples.buffer]);
+    worker.postMessage({ id, samples, rate, duration, tail, sampled }, [samples.buffer, ...(tail ? [tail.buffer] : [])]);
   });
 }
 
@@ -135,23 +247,105 @@ export async function analyzeFile(path) {
   throw lastError;
 }
 
+/** Decode to mono at the analysis rate, keeping at most `maxSeconds` from `fromSample` on. */
+async function decodeMono(bytes, { fromSample = 0, maxSeconds = MAX_SECONDS } = {}) {
+  const audio = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes);
+  const mix = (from, length) => {
+    const out = new Float32Array(Math.max(0, length));
+    for (let c = 0; c < audio.numberOfChannels; c++) {
+      const channel = audio.getChannelData(c);
+      for (let i = 0; i < out.length; i++) out[i] += channel[from + i] / audio.numberOfChannels;
+    }
+    return out;
+  };
+  const length = Math.min(audio.length - fromSample, maxSeconds * RATE);
+  // Cut short: keep the last seconds too, for the silence after the sound.
+  const tailLength = Math.min(20 * RATE, audio.length - fromSample - length);
+  return {
+    mono: mix(fromSample, length),
+    end: tailLength > 0 ? mix(audio.length - tailLength, tailLength) : null,
+    seconds: audio.duration,
+  };
+}
+
+async function fetchBytes(path, from, to) {
+  const response = await fetch(path, { headers: { Range: `bytes=${from}-${to}` } });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+/** Where the next Ogg page starts in a chunk cut at a random byte. */
+function oggPage(bytes) {
+  for (let i = 0; i + 3 < bytes.length; i++) {
+    if (bytes[i] === 0x4f && bytes[i + 1] === 0x67 && bytes[i + 2] === 0x67 && bytes[i + 3] === 0x53) return i;
+  }
+  return -1;
+}
+
+/**
+ * A piece from inside a file, decoded. An Ogg piece goes behind the file's header pages; what the
+ * header decodes to itself is dropped again. An MP3 piece decodes on its own.
+ */
+async function decodePiece(path, header, headerSamples, from, to) {
+  const chunk = await fetchBytes(path, from, to);
+  if (!header) return (await decodeMono(chunk.buffer)).mono;
+  const at = oggPage(chunk);
+  if (at < 0) throw new Error('no Ogg page in piece');
+  const joined = new Uint8Array(header.length + chunk.length - at);
+  joined.set(header);
+  joined.set(chunk.subarray(at), header.length);
+  return (await decodeMono(joined.buffer, { fromSample: headerSamples })).mono;
+}
+
+function concat(parts) {
+  const out = new Float32Array(parts.reduce((s, p) => s + p.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
 async function analyzeStart(path, maxBytes) {
   const response = await fetch(path, maxBytes ? { headers: { Range: `bytes=0-${maxBytes - 1}` } } : {});
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const total = Number(response.headers.get('Content-Range')?.split('/')[1]) || null;
   const buffer = await response.arrayBuffer();
   const bytes = buffer.byteLength;
-  const audio = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(buffer);
-  const length = Math.min(audio.length, MAX_SECONDS * RATE);
-  const mono = new Float32Array(length);
-  for (let c = 0; c < audio.numberOfChannels; c++) {
-    const channel = audio.getChannelData(c);
-    for (let i = 0; i < length; i++) mono[i] += channel[i] / audio.numberOfChannels;
-  }
+  const start = new Uint8Array(buffer.slice(0, HEADER_BYTES));
+  const { mono, end, seconds } = await decodeMono(buffer);
   // Only the start was fetched: estimate the whole length from the file size.
   const partial = response.status === 206 && total && total > bytes;
-  const duration = partial ? (audio.duration * total) / bytes : audio.duration;
-  return measure(mono, RATE, duration);
+  const duration = partial ? (seconds * total) / bytes : seconds;
+  if (!partial) return measure(mono, RATE, duration, end);
+
+  const ogg = oggPage(start) === 0;
+  const header = ogg ? start : null;
+  let headerSamples = 0;
+  if (ogg) {
+    try {
+      headerSamples = Math.round((await decodeMono(header.slice().buffer)).seconds * RATE);
+    } catch {
+      return measure(mono, RATE, duration);
+    }
+  }
+  // The end of the file, for the silence after the sound.
+  const tail = await decodePiece(path, header, headerSamples, Math.max(bytes, total - TAIL_BYTES), total - 1).catch(() => null);
+  if (duration < LONG_SECONDS) return measure(mono, RATE, duration, tail);
+
+  // A long mix: its start says little about the hour after it. Hear pieces from across it.
+  const pieceBytes = Math.round((PIECE_SECONDS * total) / duration);
+  const parts = [mono.subarray(0, PIECE_SECONDS * RATE)];
+  for (const at of PIECES) {
+    const from = Math.floor(total * at);
+    const piece = await decodePiece(path, header, headerSamples, from, Math.min(total - 1, from + pieceBytes)).catch(() => null);
+    if (piece?.length) parts.push(piece.subarray(0, PIECE_SECONDS * RATE));
+  }
+  if (parts.length < 2) return measure(parts[0], RATE, duration, tail);
+  const pieces = [];
+  for (const part of parts) pieces.push(await measure(part.slice(), RATE, duration, null, true));
+  return combinePieces(await measure(concat(parts), RATE, duration, tail, true), pieces);
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

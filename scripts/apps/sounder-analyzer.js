@@ -1,12 +1,29 @@
-import { analysisFailed, analysisFor, analysisStatus, analyzeLibrary, stopAnalysis } from '../audio-analysis.js';
-import { CLEARLY, features, keyAffinity, keyName } from '../audio-features.js';
-
-/** Scales that sound bright (a major third); the rest sound dark. */
-const BRIGHT = new Set(['ionian', 'lydian', 'mixolydian']);
+import {
+  analysisFailed,
+  analysisFor,
+  analysisStatus,
+  analyzeLibrary,
+  hasMusic,
+  keyOf,
+  levelFor,
+  overrideFor,
+  peakOf,
+  scaleOf,
+  setOverride,
+  similarTo,
+  stopAnalysis,
+} from '../audio-analysis.js';
+import { CLEARLY, SCALES, features, keyAffinity, keyName } from '../audio-features.js';
 import { MODULE_ID } from '../constants.js';
 import { formatTime } from '../crossfade.js';
 import { currentContext, getLibrary, libraryVersion } from '../library.js';
 import { runner } from '../runner.js';
+import { SETTINGS, getSetting, setSetting } from '../settings.js';
+
+/** Scales that sound bright (a major third); the rest sound dark. */
+const BRIGHT = new Set(['ionian', 'lydian', 'mixolydian']);
+/** What the analysis changes about playback, switchable right here. */
+const OPTIONS = ['combatFromPeak', 'levelVolume', 'trimSilence', 'ambienceMusicCheck'];
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -52,6 +69,10 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
       sort: SounderAnalyzer.#onSort,
       more: SounderAnalyzer.#onMore,
       preview: SounderAnalyzer.#onPreview,
+      option: SounderAnalyzer.#onOption,
+      edit: SounderAnalyzer.#onEdit,
+      like: SounderAnalyzer.#onLike,
+      clearLike: SounderAnalyzer.#onClearLike,
     },
   };
 
@@ -65,6 +86,8 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
   sortBy = 'name';
   sortDesc = false;
   limit = PAGE;
+  /** Showing the tracks that sound like this one. */
+  likePath = null;
   #rowsKey = null;
   #rows = [];
   #timer = null;
@@ -76,13 +99,16 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** One row per file of the chosen kind, with what was heard in it. */
   #allRows() {
-    const key = `${libraryVersion()}|${this.kind}`;
+    const key = `${libraryVersion()}|${this.kind}|${this.#overrideStamp}`;
     if (key === this.#rowsKey) return this.#rows;
     const byPath = new Map();
     for (const item of getLibrary()) {
       if (!item.path || item.source === 'syrinscape' || item.kind !== this.kind || byPath.has(item.path)) continue;
       const row = analysisFor(item.path);
       const f = features(row);
+      const scale = scaleOf(item.path);
+      const key = keyOf(item.path);
+      const corrected = !!overrideFor(item.path);
       byPath.set(item.path, {
         uuid: item.uuid,
         path: item.path,
@@ -94,10 +120,16 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
         tempo: f?.tempo ?? null,
         energy: f?.energy ?? null,
         majorness: f?.majorness ?? null,
-        scale: f?.scale ?? null,
-        scaleName: f?.scale ? game.i18n.localize(`SOUNDER.Scale.${f.scale}`) : null,
+        scale,
+        scaleName: scale ? game.i18n.localize(`SOUNDER.Scale.${scale}`) : null,
         build: f?.build ?? null,
-        key: f && f.key >= 0 ? f.key : null,
+        key: key >= 0 ? key : null,
+        corrected,
+        hasMusic: this.kind === 'ambience' && !!f && hasMusic(item.path),
+        lead: f?.lead ?? 0,
+        tail: f?.tail ?? 0,
+        peak: f ? peakOf(item.path) : 0,
+        level: f ? levelFor(item.path) : 1,
         heardTags: item.heardTags ?? [],
         nameTags: (item.tags ?? []).filter((t) => MOODS.includes(t) && !(item.heardTags ?? []).includes(t)),
         search: `${item.name} ${item.playlistName ?? ''} ${(item.tags ?? []).join(' ')}`.toLowerCase(),
@@ -122,7 +154,15 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
     let rows = all.filter((r) => (!query || r.search.includes(query)) && (!this.mood || r.heardTags.includes(this.mood)));
     const dir = this.sortDesc ? -1 : 1;
     const key = this.sortBy;
-    rows = rows.toSorted((a, b) => {
+    // "More like this": the closest-sounding tracks, best first, instead of the sorted list.
+    const like = this.likePath ? all.find((r) => r.path === this.likePath) : null;
+    if (like) {
+      const scores = new Map(similarTo(like.path, rows.map((r) => r.path), 25).map((s) => [s.path, s.score]));
+      rows = rows
+        .filter((r) => scores.has(r.path))
+        .map((r) => ({ ...r, likeScore: Math.round(scores.get(r.path) * 100) }))
+        .sort((a, b) => b.likeScore - a.likeScore);
+    } else rows = rows.toSorted((a, b) => {
       if (key === 'name') return dir * a.name.localeCompare(b.name);
       const av = a[key];
       const bv = b[key];
@@ -155,6 +195,13 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
           ? MOODS.map((m) => ({ id: m, count: moodCounts[m], active: this.mood === m }))
           : null,
       query: this.query,
+      like: like ? { name: like.name } : null,
+      options: OPTIONS.map((id) => ({
+        id,
+        on: getSetting(SETTINGS[id]),
+        label: i18n.localize(`SOUNDER.Analyzer.Option.${id}`),
+        hint: `SOUNDER.Settings.${id}.Hint`,
+      })),
       columns: [
         ['name', 'Name'],
         ['duration', 'Length'],
@@ -180,11 +227,25 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
         playing: runner.isPreviewing(r.uuid),
         keyText: r.key === null ? '—' : keyName(r.key),
         keyMatch: playingKey >= 0 && keyAffinity(playingKey, r.key) > 0,
+        lengthHint: this.#lengthHint(r),
+        levelText: r.level === 1 ? '' : `${r.level > 1 ? '+' : ''}${Math.round(20 * Math.log10(r.level))} dB`,
       })),
       shown: Math.min(rows.length, this.limit),
       total: rows.length,
       hasMore: rows.length > this.limit,
     };
+  }
+
+  /** Bumped when the GM corrects a track, so the rows are rebuilt. */
+  #overrideStamp = 0;
+
+  /** Dead air and the peak, for the length cell's tooltip. */
+  #lengthHint(r) {
+    const i18n = game.i18n;
+    const parts = [];
+    if (r.lead >= 0.3 || r.tail >= 0.3) parts.push(i18n.format('SOUNDER.Analyzer.SilenceHint', { lead: r.lead.toFixed(1), tail: r.tail.toFixed(1) }));
+    if (r.peak > 0) parts.push(i18n.format('SOUNDER.Analyzer.PeakHint', { time: formatTime(r.peak) }));
+    return parts.join(' · ');
   }
 
   _onRender(context, options) {
@@ -237,6 +298,75 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
       this.sortBy = by;
       this.sortDesc = by !== 'name';
     }
+    this.render({ parts: ['main'] });
+  }
+
+  static async #onOption(_event, target) {
+    const key = SETTINGS[target.dataset.option];
+    await setSetting(key, !getSetting(key));
+    this.render({ parts: ['main'] });
+  }
+
+  static #onLike(_event, target) {
+    this.likePath = this.likePath === target.dataset.path ? null : target.dataset.path;
+    this.render({ parts: ['main'] });
+  }
+
+  static #onClearLike() {
+    this.likePath = null;
+    this.render({ parts: ['main'] });
+  }
+
+  /** Correct what was heard: mood tags, key and scale. The correction always wins. */
+  static async #onEdit(_event, target) {
+    const { path } = target.dataset;
+    const row = this.#allRows().find((r) => r.path === path);
+    if (!row) return;
+    const i18n = game.i18n;
+    const o = overrideFor(path) ?? {};
+    const tags = o.tags ?? row.heardTags;
+    const esc = foundry.utils.escapeHTML;
+    const moodBoxes = MOODS.map(
+      (m) => `<label class="sounder-check"><input type="checkbox" name="mood" value="${m}" ${tags.includes(m) ? 'checked' : ''}> ${m}</label>`,
+    ).join('');
+    const keyOptions = [`<option value="">${i18n.localize('SOUNDER.Analyzer.AsHeard')}</option>`]
+      .concat(Array.from({ length: 24 }, (_, k) => `<option value="${k}" ${o.key === k ? 'selected' : ''}>${keyName(k)}</option>`))
+      .join('');
+    const scaleOptions = [`<option value="">${i18n.localize('SOUNDER.Analyzer.AsHeard')}</option>`]
+      .concat(Object.keys(SCALES).map((s) => `<option value="${s}" ${o.scale === s ? 'selected' : ''}>${i18n.localize(`SOUNDER.Scale.${s}`)}</option>`))
+      .join('');
+    const content = `
+      <p>${i18n.format('SOUNDER.Analyzer.EditIntro', { name: esc(row.name) })}</p>
+      <fieldset><legend>${i18n.localize('SOUNDER.Analyzer.Heard Tags')}</legend><div class="sounder-check-grid">${moodBoxes}</div></fieldset>
+      <div class="form-group"><label>${i18n.localize('SOUNDER.Analyzer.Key')}</label><select name="key">${keyOptions}</select></div>
+      <div class="form-group"><label>${i18n.localize('SOUNDER.Analyzer.Scale')}</label><select name="scale">${scaleOptions}</select></div>`;
+    const choice = await foundry.applications.api.DialogV2.wait({
+      window: { title: 'SOUNDER.Analyzer.Edit', icon: 'fa-solid fa-pen' },
+      classes: ['sounder'],
+      content,
+      rejectClose: false,
+      buttons: [
+        {
+          action: 'save',
+          label: 'SOUNDER.Analyzer.SaveCorrection',
+          icon: 'fa-solid fa-check',
+          default: true,
+          callback: (_e, button) => {
+            const form = button.form;
+            return {
+              tags: [...form.querySelectorAll('input[name="mood"]:checked')].map((i) => i.value),
+              key: form.elements.key.value === '' ? null : Number(form.elements.key.value),
+              scale: form.elements.scale.value || null,
+            };
+          },
+        },
+        { action: 'reset', label: 'SOUNDER.Analyzer.ResetCorrection', icon: 'fa-solid fa-rotate-left', callback: () => 'reset' },
+      ],
+    });
+    if (!choice) return;
+    const patch = choice === 'reset' ? { tags: null, key: null, scale: null } : choice;
+    await setOverride(path, patch);
+    this.#overrideStamp += 1;
     this.render({ parts: ['main'] });
   }
 

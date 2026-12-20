@@ -39,7 +39,16 @@ Sounder doesn't only read track names: the GM's browser listens to each playlist
 
 Syrinscape music can't be listened to (Syrinscape doesn't let other sites read its audio), so it keeps the tags from its name and soundset.
 
-The **Track analyzer** (wave button in the Sounder window's header) shows what was heard in each track, lets you preview and sort by tempo, energy or mode, and pause or redo the listening. Results are saved once in `Data/sounder-data` and shared by every world and every GM browser.
+What it hears also shapes playback, each part with its own setting:
+
+- **Even volume**: quiet tracks play a little louder and loud ones softer, so changing tracks never jumps in volume. Your volume sliders still work on top.
+- **Skip silence**: music and ambience start where the sound begins and end where it stops, and loops leave out the dead air.
+- **No music in ambience**: ambience files with music in them are marked, and the director never picks them as ambience.
+- **Combat music from its peak**: when the director starts combat music that builds up slowly, it starts where the track reaches full strength.
+
+Long mixes (over 10 minutes) are heard in pieces from across the whole file, not just their start.
+
+The **Track analyzer** (wave button in the Sounder window's header) shows what was heard in each track: length, tempo, energy, scale and key, and mood tags. Preview and sort tracks, pause or redo the listening, and switch the four options above from its footer. **Click a track's scale, key or tags to correct them**: your correction always wins, also for the director. The **More like this** button on a row lists the tracks that sound most like it. Results are saved once in `Data/sounder-data` and shared by every world and every GM browser.
 
 ## Soundscapes
 

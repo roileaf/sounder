@@ -5,13 +5,16 @@
  * Kept as a compact array per file so the shared analysis file stays small:
  *   [duration s, energy dB, dynamic range dB, tempo bpm, pulse 0-1, flux, brightness 0-1, majorness -1..1, build dB,
  *    key (0-11 major from C, 12-23 minor from C, -1 unknown),
- *    chroma (how much of each pitch class from C, 0-1: key and scale can be worked out again from it), version]
+ *    chroma (how much of each pitch class from C, 0-1: key and scale can be worked out again from it),
+ *    tonality 0-1 (how clearly it has a key: music high, rain and wind low),
+ *    lead s and tail s (silence before the sound starts and after it ends),
+ *    peak s (where a slow build reaches full strength, 0 when it starts strong), version]
  */
 
-export const FEATURES = Object.freeze(['duration', 'energy', 'range', 'tempo', 'pulse', 'flux', 'brightness', 'majorness', 'build', 'key', 'chroma', 'version']);
+export const FEATURES = Object.freeze(['duration', 'energy', 'range', 'tempo', 'pulse', 'flux', 'brightness', 'majorness', 'build', 'key', 'chroma', 'tonality', 'lead', 'tail', 'peak', 'version']);
 
 /** Bumped when the measuring changes, so older results are measured again. */
-export const ANALYSIS_VERSION = 6;
+export const ANALYSIS_VERSION = 7;
 
 const FRAME = 1024;
 /** How strongly onsets must repeat to count as a beat. */
@@ -93,7 +96,7 @@ export function detectKey(chroma) {
   const best = Math.max(major, minor);
   // A weak fit means no clear tonal centre (drums, noise, atonal scores).
   const key = best < 0.5 ? -1 : major >= minor ? majorKey : 12 + minorKey;
-  return { key, majorness: major - minor };
+  return { key, majorness: major - minor, strength: Math.max(0, best) };
 }
 
 /** How major (positive) or minor (negative) a pitch-class profile sounds. */
@@ -222,13 +225,15 @@ const db = (x) => 20 * Math.log10(Math.max(x, 1e-6));
 /**
  * @param {Float32Array} samples mono
  * @param {number} sampleRate
- * @param {{duration?: number}} [options] the whole file's length when `samples` is only its start
+ * @param {{duration?: number, tail?: Float32Array|null, sampled?: boolean}} [options]
+ *   duration: the whole file's length when `samples` is only part of it; tail: the file's last
+ *   seconds when they aren't in `samples`; sampled: `samples` are pieces from across a long file
  * @returns {number[]} see FEATURES
  */
-export function analyzeSamples(samples, sampleRate, { duration = samples.length / sampleRate } = {}) {
+export function analyzeSamples(samples, sampleRate, { duration = samples.length / sampleRate, tail = null, sampled = false } = {}) {
   const frames = Math.max(0, Math.floor((samples.length - FRAME) / HOP) + 1);
   const round = (x, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
-  if (frames < 8) return [round(duration, 1), -120, 0, 0, 0, 0, 0, 0, 0, -1, null, ANALYSIS_VERSION];
+  if (frames < 8) return [round(duration, 1), -120, 0, 0, 0, 0, 0, 0, 0, -1, null, 0, 0, 0, 0, ANALYSIS_VERSION];
 
   const window = new Float32Array(FRAME).map((_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (FRAME - 1)));
   const re = new Float32Array(FRAME);
@@ -341,7 +346,11 @@ export function analyzeSamples(samples, sampleRate, { duration = samples.length 
   const fluxMean = flux.reduce((s, x) => s + x, 0) / frames;
   const chroma = pitchProfile(samples, sampleRate);
   const tonal = detectKey(chroma);
-  const peak = Math.max(...chroma) || 1;
+  const loudestPitch = Math.max(...chroma) || 1;
+  // The whole file was decoded: its end is in the samples.
+  const whole = !sampled && Math.abs(duration - samples.length / sampleRate) < 1;
+  const edges = silenceEdges(samples, sampleRate);
+  const tailEdges = tail ? silenceEdges(tail, sampleRate) : whole ? edges : null;
   const brightness = centroidWeight ? centroidSum / centroidWeight / (sampleRate / 2) : 0;
 
   return [
@@ -355,9 +364,67 @@ export function analyzeSamples(samples, sampleRate, { duration = samples.length 
     round(tonal.majorness, 3),
     round(build, 1),
     tonal.key,
-    chroma.map((c) => round(c / peak)),
+    chroma.map((c) => round(c / loudestPitch)),
+    round(tonal.strength),
+    round(edges.lead, 1),
+    round(tailEdges?.tail ?? 0, 1),
+    sampled ? 0 : round(peakTime(rms, sampleRate / HOP), 1),
     ANALYSIS_VERSION,
   ];
+}
+
+/** Below this a stretch is silence (about -50 dB). */
+const SILENT = 0.003;
+const SILENCE_WINDOW = 0.05;
+
+/**
+ * Silence before the sound starts and after it ends, in seconds. Capped so a quiet intro or a
+ * long fade is never cut: only true dead air goes.
+ */
+export function silenceEdges(samples, sampleRate) {
+  const size = Math.max(1, Math.round(SILENCE_WINDOW * sampleRate));
+  const windows = Math.floor(samples.length / size);
+  let first = -1;
+  let last = -1;
+  for (let w = 0; w < windows; w++) {
+    let sum = 0;
+    for (let i = w * size; i < (w + 1) * size; i++) sum += samples[i] * samples[i];
+    if (Math.sqrt(sum / size) > SILENT) {
+      if (first < 0) first = w;
+      last = w;
+    }
+  }
+  if (first < 0) return { lead: 0, tail: 0 };
+  return {
+    lead: Math.min(10, first * SILENCE_WINDOW),
+    tail: Math.min(15, (windows - 1 - last) * SILENCE_WINDOW),
+  };
+}
+
+/**
+ * Where a track that builds up reaches full strength, a couple of seconds early so the hit lands.
+ * 0 when it starts near full strength or never builds much.
+ * @param {Float32Array} rms per-frame level
+ * @param {number} framesPerSec
+ */
+export function peakTime(rms, framesPerSec) {
+  const span = Math.max(1, Math.round(4 * framesPerSec));
+  if (rms.length < span * 4) return 0;
+  // Level of each 4-second stretch, in dB.
+  const smooth = [];
+  let sum = 0;
+  for (let i = 0; i < rms.length; i++) {
+    sum += rms[i] * rms[i];
+    if (i >= span) sum -= rms[i - span] * rms[i - span];
+    if (i >= span - 1) smooth.push(10 * Math.log10(Math.max(sum / span, 1e-12)));
+  }
+  const top = Math.max(...smooth);
+  const opening = smooth[Math.min(smooth.length - 1, Math.round(4 * framesPerSec))];
+  if (top - opening < 4) return 0;
+  const reach = smooth.findIndex((l) => l >= top - 1.5);
+  // smooth[i] covers frames i .. i + span - 1; the build arrives near its end.
+  const seconds = (reach + span) / framesPerSec - 2;
+  return seconds >= 12 ? seconds : 0;
 }
 
 /** Moods that can't both be true of one piece of music. */
@@ -368,6 +435,69 @@ const CLASHES = Object.fromEntries([
   ...QUIET.map((t) => [t, ACTIVE.concat(['action', 'battle'])]),
   ['dark', ['tavern', 'peaceful', 'calm', 'festive', 'town', 'city']],
 ]);
+
+/**
+ * Gain that brings a track to the library's usual loudness, as a multiplier. Quiet tracks are lifted
+ * less than loud ones are lowered, so nothing clips.
+ */
+export const LEVEL_TARGET_DB = -25;
+export function levelGain(energy) {
+  if (!Number.isFinite(energy) || energy <= -100) return 1;
+  const db = Math.max(-9, Math.min(6, LEVEL_TARGET_DB - energy));
+  return Math.round(10 ** (db / 20) * 100) / 100;
+}
+
+/**
+ * Does an ambience file have music in it? A clear key or a steady beat with notes is music; rain,
+ * wind and crowds have neither.
+ */
+export function soundsLikeMusic(row) {
+  const f = features(row);
+  if (!f || f.energy <= -100 || f.duration < 10) return false;
+  // A crowd, a choir drone or a temple's hum can be as tonal as a tune: it takes a beat as well.
+  return (f.tonality >= 0.75 && f.pulse >= 0.2) || f.tonality >= 0.9;
+}
+
+/** How alike two tracks sound, 0-1: tempo, energy, busyness, brightness, mood and key. */
+export function similarity(a, b) {
+  const x = features(a);
+  const y = features(b);
+  if (!x || !y) return 0;
+  const near = (p, q, scale) => Math.max(0, 1 - Math.abs(p - q) / scale);
+  const tempo = x.tempo && y.tempo ? Math.max(near(x.tempo, y.tempo, 30), near(x.tempo, y.tempo * 2, 30), near(x.tempo * 2, y.tempo, 30)) : x.tempo || y.tempo ? 0.3 : 0.8;
+  const parts = [
+    [tempo, 1],
+    [near(x.energy, y.energy, 10), 1],
+    [near(x.flux, y.flux, 0.05), 1.5],
+    [near(x.pulse, y.pulse, 0.4), 1],
+    [near(x.brightness, y.brightness, 0.1), 1],
+    [near(x.majorness, y.majorness, 0.25), 1.5],
+    [keyAffinity(x.key, y.key), 0.5],
+  ];
+  const weight = parts.reduce((s, [, w]) => s + w, 0);
+  return parts.reduce((s, [v, w]) => s + v * w, 0) / weight;
+}
+
+/**
+ * One row for a long mix heard in pieces: the whole (for key and tone) with each piece's rhythm.
+ * A mix changes tracks, so its beat doesn't line up across pieces; the busiest pieces say what it is.
+ * @param {number[]} whole row measured over all pieces together
+ * @param {number[][]} pieces rows measured per piece
+ */
+export function combinePieces(whole, pieces) {
+  const at = Object.fromEntries(FEATURES.map((name, i) => [name, i]));
+  const heard = pieces.filter((p) => p[at.energy] > -100);
+  if (!heard.length) return whole;
+  const row = [...whole];
+  const beat = heard.reduce((a, b) => (b[at.pulse] > a[at.pulse] ? b : a));
+  row[at.tempo] = beat[at.tempo];
+  row[at.pulse] = beat[at.pulse];
+  const busiest = heard.map((p) => p[at.flux]).sort((a, b) => b - a).slice(0, 2);
+  row[at.flux] = Math.round((busiest.reduce((s, x) => s + x, 0) / busiest.length) * 1000) / 1000;
+  row[at.build] = 0;
+  row[at.peak] = 0;
+  return row;
+}
 
 /** Named view of a stored feature array, with the scale worked out from its pitch profile. */
 export function features(row) {

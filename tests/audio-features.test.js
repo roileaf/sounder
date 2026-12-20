@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeSamples, audioTags, detectKey, detectScale, features, keyAffinity, keyName, majorness } from '../scripts/audio-features.js';
+import { analyzeSamples, audioTags, detectKey, combinePieces, detectScale, features, keyAffinity, keyName, levelGain, majorness, peakTime, silenceEdges, similarity, soundsLikeMusic } from '../scripts/audio-features.js';
 
 const RATE = 11025;
 
@@ -55,22 +55,22 @@ test('the whole length is kept when only the start was analyzed', () => {
 
 test('mood tags come from how a track sounds, never against its name', () => {
   // [duration, energy, range, tempo, pulse, flux, brightness, majorness, build, version]
-  const anthem = [200, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, null, 6];
+  const anthem = [200, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, null, 0, 0, 0, 0, 7];
   assert.deepEqual(audioTags(anthem), ['combat', 'heroic']);
-  const lullaby = [200, -30, 10, 70, 0.1, 0.14, 0.15, 0.15, 0, -1, null, 6];
+  const lullaby = [200, -30, 10, 70, 0.1, 0.14, 0.15, 0.15, 0, -1, null, 0, 0, 0, 0, 7];
   assert.deepEqual(audioTags(lullaby), ['calm']);
-  const dirge = [200, -28, 10, 70, 0.1, 0.15, 0.12, -0.2, 0, -1, null, 6];
+  const dirge = [200, -28, 10, 70, 0.1, 0.15, 0.12, -0.2, 0, -1, null, 0, 0, 0, 0, 7];
   assert.deepEqual(audioTags(dirge), ['dark', 'sad']);
-  const brute = [200, -18, 20, 140, 0.5, 0.2, 0.12, -0.2, 0, -1, null, 6];
+  const brute = [200, -18, 20, 140, 0.5, 0.2, 0.12, -0.2, 0, -1, null, 0, 0, 0, 0, 7];
   assert.deepEqual(audioTags(brute), ['combat', 'boss', 'dark']);
   // Silence, or too short to judge.
-  assert.deepEqual(audioTags([1, -120, 0, 0, 0, 0, 0, 0, 0, -1, null, 6]), []);
-  assert.deepEqual(audioTags([5, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, null, 6]), []);
+  assert.deepEqual(audioTags([1, -120, 0, 0, 0, 0, 0, 0, 0, -1, null, 0, 0, 0, 0, 7]), []);
+  assert.deepEqual(audioTags([5, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, null, 0, 0, 0, 0, 7]), []);
   // A track whose name says combat is never heard as sad or calm, and the reverse.
   assert.deepEqual(audioTags(dirge, ['combat']), ['dark']);
   assert.deepEqual(audioTags(anthem, ['calm']), []);
   // Minor isn't dark by itself: a minor tavern dance with a lilting beat and a bright sound isn't.
-  const jig = [200, -27, 10, 99, 0.63, 0.2, 0.166, -0.12, 0, 9, null, 6];
+  const jig = [200, -27, 10, 99, 0.63, 0.2, 0.166, -0.12, 0, 9, null, 0, 0, 0, 0, 7];
   assert.ok(!audioTags(jig).includes('dark'));
   assert.ok(!audioTags(dirge, ['tavern']).includes('dark'));
 });
@@ -114,4 +114,72 @@ test('the scale is found on the keynote', () => {
   assert.equal(detectScale(tune([[7, 1], [9, 0.5], [11, 0.7], [0, 0.5], [2, 0.8], [4, 0.5], [6, 0.6]]), G), 'ionian');
   assert.equal(detectScale(dorian, -1), null);
   assert.equal(detectScale(null, Dm), null);
+});
+
+test('silence before and after the sound is found, and capped', () => {
+  const rate = 11025;
+  const tone = (seconds) => Float32Array.from({ length: Math.round(seconds * rate) }, (_, i) => 0.3 * Math.sin((2 * Math.PI * 220 * i) / rate));
+  const join = (...parts) => {
+    const out = new Float32Array(parts.reduce((s, p) => s + p.length, 0));
+    let at = 0;
+    for (const p of parts) {
+      out.set(p, at);
+      at += p.length;
+    }
+    return out;
+  };
+  const quiet = (seconds) => new Float32Array(Math.round(seconds * rate));
+  const { lead, tail } = silenceEdges(join(quiet(2), tone(5), quiet(3)), rate);
+  assert.ok(Math.abs(lead - 2) < 0.1, `lead ${lead}`);
+  assert.ok(Math.abs(tail - 3) < 0.1, `tail ${tail}`);
+  assert.equal(silenceEdges(join(quiet(30), tone(1)), rate).lead, 10);
+  assert.deepEqual(silenceEdges(quiet(4), rate), { lead: 0, tail: 0 });
+});
+
+test('a slow build is found; a track that starts strong has no peak to skip to', () => {
+  const fps = 10;
+  const build = Float32Array.from({ length: 600 }, (_, i) => (i < 300 ? 0.05 : 0.3));
+  const t = peakTime(build, fps);
+  assert.ok(t > 25 && t < 32, `peak ${t}`);
+  assert.equal(peakTime(new Float32Array(600).fill(0.3), fps), 0);
+  // A build that lands too early isn't worth skipping to.
+  assert.equal(peakTime(Float32Array.from({ length: 600 }, (_, i) => (i < 40 ? 0.05 : 0.3)), fps), 0);
+});
+
+test('levelling lifts quiet tracks a little and lowers loud ones more', () => {
+  assert.equal(levelGain(-25), 1);
+  assert.ok(levelGain(-35) > 1 && levelGain(-35) <= 2);
+  assert.ok(levelGain(-10) < 0.4);
+  assert.equal(levelGain(-120), 1);
+});
+
+test('music inside an ambience file is noticed; rain is not', () => {
+  const row = (tonality, pulse) => [120, -25, 10, 90, pulse, 0.2, 0.2, 0, 0, tonality > 0.5 ? 2 : -1, null, tonality, 0, 0, 0, 7];
+  assert.equal(soundsLikeMusic(row(0.8, 0.25)), true);
+  assert.equal(soundsLikeMusic(row(0.95, 0)), true);
+  // A tavern crowd or a temple hum: tonal, but no beat.
+  assert.equal(soundsLikeMusic(row(0.8, 0)), false);
+  assert.equal(soundsLikeMusic(row(0.4, 0.2)), false);
+});
+
+test('tracks that sound alike score higher than tracks that do not', () => {
+  const a = [120, -22, 10, 120, 0.5, 0.2, 0.2, 0.15, 0, 0, null, 0.8, 0, 0, 0, 7];
+  const twin = [180, -23, 10, 122, 0.45, 0.205, 0.21, 0.12, 0, 7, null, 0.8, 0, 0, 0, 7];
+  const lullaby = [180, -35, 10, 0, 0, 0.14, 0.1, -0.2, 0, 21, null, 0.6, 0, 0, 0, 7];
+  assert.ok(similarity(a, twin) > 0.85);
+  assert.ok(similarity(a, lullaby) < 0.4);
+});
+
+test('a long mix takes its beat from its busiest pieces', () => {
+  const whole = [3600, -22, 12, 0, 0.1, 0.17, 0.15, -0.1, 0, 2, null, 0.4, 0.5, 3, 0, 7];
+  const calm = [35, -30, 8, 0, 0, 0.15, 0.12, -0.1, 0, 2, null, 0.5, 0, 0, 0, 7];
+  const fight = [35, -18, 12, 128, 0.55, 0.21, 0.18, -0.1, 0, 2, null, 0.6, 0, 0, 0, 7];
+  const row = combinePieces(whole, [calm, fight, fight]);
+  const f = features(row);
+  assert.equal(f.tempo, 128);
+  assert.equal(f.pulse, 0.55);
+  assert.equal(f.flux, 0.21);
+  assert.equal(f.key, 2);
+  assert.equal(f.tail, 3);
+  assert.ok(audioTags(row).includes('combat'));
 });

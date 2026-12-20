@@ -8,6 +8,7 @@ import { currentSuggestion, registerAutomation } from './automation.js';
 import { MODULE_ID, SOCKET } from './constants.js';
 import { getLibrary, invalidateLibrary } from './library.js';
 import { installFadePatch, isActiveGM, startCrossfadeMonitor } from './music.js';
+import { installPlaybackShaping } from './playback-shaping.js';
 import { onTrackUpdate } from './now-playing.js';
 import { installPlaylistSidebarDeferral, onDeferralSettingChange } from './perf.js';
 import { registerAreaSoundscapes } from './region-sounds.js';
@@ -47,6 +48,7 @@ Hooks.once('init', () => {
 
 Hooks.once('setup', () => {
   installFadePatch();
+  installPlaybackShaping();
 });
 
 Hooks.once('ready', () => {

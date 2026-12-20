@@ -1,6 +1,7 @@
 import { MODULE_ID } from './constants.js';
 import { effectiveFadeMs, isSequentialMode, shouldAdvance } from './crossfade.js';
 import { getItem } from './library.js';
+import { soundEnd } from './playback-shaping.js';
 import { SETTINGS, getSetting } from './settings.js';
 
 /**
@@ -68,7 +69,7 @@ function tickCrossfade() {
         playing: true,
         repeat: track.repeat,
         mode: playlist.mode,
-        duration: sound.duration,
+        duration: soundEnd(track, sound),
         currentTime: sound.currentTime,
         fadeMs: track.fadeDuration,
       });

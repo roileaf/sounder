@@ -110,7 +110,7 @@ async function checkIntensity() {
   await setFightStage(combat, now.stage);
   if (!pick || service.playingMusicUuids().includes(pick.item.uuid)) return;
   rememberCombatPick(pick.item.uuid);
-  await service.playMusic(pick.item.uuid);
+  await service.playMusic(pick.item.uuid, { fromPeak: true });
 }
 
 async function onUpdateScene(scene, changed) {
@@ -172,7 +172,7 @@ async function onCombatStart(combat) {
       await service.activateCombatMemory(plan.remember);
     }
     if (plan.playlist) await service.playCombatPlaylist(combatPlaylist);
-    else if (plan.music) await service.playMusic(plan.music);
+    else if (plan.music) await service.playMusic(plan.music, { fromPeak: plan.music === autoMusicUuid });
   } catch (err) {
     console.error(`${MODULE_ID} | combat audio failed`, err);
   }

@@ -278,7 +278,23 @@
       },
       "audioAnalysis": {
         "Name": "Listen to tracks",
-        "Hint": "The GM's browser listens to each playlist file once, in the background, measuring tempo, energy, brightness and major or minor. Music gets mood tags by how it sounds, and every file its real length. Results are saved in Data/sounder-data and shared by every world."
+        "Hint": "The GM's browser listens to each playlist file once, in the background: tempo, energy, brightness, key and scale, silence at its ends, and where it peaks. Long mixes are heard in pieces from across them. Music gets mood tags by how it sounds, and every file its real length. Results are saved in Data/sounder-data and shared by every world."
+      },
+      "levelVolume": {
+        "Name": "Even out track volume",
+        "Hint": "Play quiet music and ambience a little louder and loud ones softer, by how loud Sounder heard them, so changing tracks never jumps in volume. Your volume sliders work as before on top."
+      },
+      "trimSilence": {
+        "Name": "Skip silence at start and end",
+        "Hint": "Start music and ambience where the sound begins, end them where it stops, and loop without the dead air in between."
+      },
+      "ambienceMusicCheck": {
+        "Name": "Keep music out of ambience",
+        "Hint": "Ambience files Sounder hears music in are marked in the analyzer and the library, and the director never picks them as ambience."
+      },
+      "combatFromPeak": {
+        "Name": "Start combat music at its peak",
+        "Hint": "When the director starts combat music, skip a slow intro and start where the track reaches full strength. Also in the track analyzer."
       }
     },
     "Syrinscape": {
@@ -437,7 +453,26 @@
       "LegendNamed": "from the name",
       "Key": "Key",
       "KeyMatch": "Same or neighbouring key as the music playing now: it follows smoothly.",
-      "Scale": "Scale"
+      "Scale": "Scale",
+      "Option": {
+        "combatFromPeak": "Combat music from its peak",
+        "levelVolume": "Even volume",
+        "trimSilence": "Skip silence",
+        "ambienceMusicCheck": "No music in ambience"
+      },
+      "SilenceHint": "Silence: {lead} s at the start, {tail} s at the end",
+      "PeakHint": "Builds up: reaches full strength at {time}",
+      "Levelled": "played at",
+      "HasMusic": "music",
+      "Like": "More like this: the tracks that sound most like it",
+      "LikeBanner": "Sounds like {name}",
+      "ClearLike": "Back to all tracks",
+      "Edit": "Correct the analysis",
+      "EditHint": "Click to correct the mood tags, key or scale",
+      "EditIntro": "What Sounder heard in <strong>{name}</strong>. Your correction always wins, also for the director.",
+      "AsHeard": "As heard",
+      "SaveCorrection": "Save",
+      "ResetCorrection": "Back to what was heard"
     },
     "Scale": {
       "ionian": "Ionian",

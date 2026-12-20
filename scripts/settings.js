@@ -35,6 +35,10 @@ export const SETTINGS = Object.freeze({
   syrinscapeInDirector: 'syrinscapeInDirector',
   syrinscapeMoodMusic: 'syrinscapeMoodMusic',
   audioAnalysis: 'audioAnalysis',
+  levelVolume: 'levelVolume',
+  trimSilence: 'trimSilence',
+  ambienceMusicCheck: 'ambienceMusicCheck',
+  combatFromPeak: 'combatFromPeak',
   syrinscapeGenres: 'syrinscapeGenres',
   syrinscapeLive: 'syrinscapeLive',
   syrinscapeSession: 'syrinscapeSession',
@@ -288,6 +292,16 @@ export function registerSettings() {
     type: Boolean,
     default: true,
   });
+  for (const key of ['levelVolume', 'trimSilence', 'ambienceMusicCheck', 'combatFromPeak']) {
+    reg(SETTINGS[key], {
+      name: name(key),
+      hint: hint(key),
+      scope: 'world',
+      config: true,
+      type: Boolean,
+      default: true,
+    });
+  }
   reg(SETTINGS.syrinscapeMoodMusic, {
     name: name('syrinscapeMoodMusic'),
     hint: hint('syrinscapeMoodMusic'),

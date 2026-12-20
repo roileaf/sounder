@@ -1,3 +1,4 @@
+import { peakOf } from './audio-analysis.js';
 import { MODULE_ID } from './constants.js';
 import { recordPlay } from './director.js';
 import { getItem, getLibrary, isLongSound, isMusicSound } from './library.js';
@@ -66,7 +67,12 @@ export function playingMusicUuids() {
 }
 
 /** Make one track the music. Other music fades out while it fades in. */
-export async function playMusic(uuid, { remember = true } = {}) {
+/**
+ * @param {string} uuid
+ * @param {{remember?: boolean, fromPeak?: boolean}} [options] fromPeak: skip a slow intro and start
+ *   where the track reaches full strength (combat), when that setting is on
+ */
+export async function playMusic(uuid, { remember = true, fromPeak = false } = {}) {
   requireGM();
   if (isSyrinscapeUuid(uuid)) {
     const item = getItem(uuid);
@@ -81,7 +87,12 @@ export async function playMusic(uuid, { remember = true } = {}) {
   if (!track?.parent) return null;
   const others = playingMusicTracks().filter((t) => t.uuid !== uuid);
   await Promise.all(others.map((t) => t.parent.stopSound(t)));
-  if (!track.playing) await track.parent.playSound(track);
+  if (!track.playing) {
+    const peak = fromPeak && getSetting(SETTINGS.combatFromPeak) ? peakOf(track.path) : 0;
+    // Start partway in for every client at once, the way a seek does.
+    if (peak > 0) await track.update({ pausedTime: peak });
+    await track.parent.playSound(track);
+  }
   if (remember) await rememberPlay(uuid);
   return track;
 }

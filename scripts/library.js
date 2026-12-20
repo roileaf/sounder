@@ -1,4 +1,4 @@
-import { audioTagsFor, durationOf, keyOf } from './audio-analysis.js';
+import { audioTagsFor, durationOf, hasMusic, keyOf } from './audio-analysis.js';
 import { contextTags } from './director.js';
 import { SETTINGS, getSetting } from './settings.js';
 import { syrinscapeItems } from './syrinscape.js';
@@ -80,6 +80,10 @@ export function getLibrary() {
   for (const item of items) {
     item.duration = durationOf(item.path);
     item.key = keyOf(item.path);
+    if (item.kind === 'ambience' && getSetting(SETTINGS.ambienceMusicCheck) && hasMusic(item.path)) {
+      item.hasMusic = true;
+      item.search += ' music';
+    }
     if (item.kind !== 'music') continue;
     const heard = audioTagsFor(item.path, item.tags).filter((t) => !item.tags.includes(t));
     if (!heard.length) continue;

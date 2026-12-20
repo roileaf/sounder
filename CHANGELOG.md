@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Even volume: music and ambience play at the library's usual loudness, by how loud Sounder heard them.
+- Skip silence: music and ambience start where the sound begins, end where it stops, and loop without dead air.
+- No music in ambience: ambience files with music in them are marked in the analyzer and library, and the director leaves them out.
+- Combat music from its peak: the director starts a slow-building combat track where it reaches full strength (switch in the track analyzer).
+- Long mixes are heard in pieces from across the whole file; a mix's beat comes from its busiest pieces.
+- Track analyzer: click a track's scale, key or mood tags to correct them; corrections always win and are shared.
+- Track analyzer: "More like this" lists the tracks that sound most alike.
+- Track analyzer: length tooltips show trimmed silence and where a track peaks; energy tooltips show the level change.
+- Tracks are measured again once (analysis version 7).
 - Mood tags: "dark" needs more than a minor key: a dull, low sound and no lilting dance beat, and never on tracks named tavern, town or peaceful. About 40% fewer dark tracks.
 - Track analyzer: a Scale column with the mode of each track (Ionian, Dorian, Phrygian, Lydian, Mixolydian, Aeolian, Locrian, harmonic minor); hover it for what the mode sounds like. Tracks are measured again once.
 - Track analyzer: when paused, the count covers the whole library, like while listening.

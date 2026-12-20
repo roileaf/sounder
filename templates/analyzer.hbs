@@ -35,6 +35,14 @@
     </div>
   {{/if}}
 
+  {{#if like}}
+    <div class="sounder-analyzer-like">
+      <i class="fa-solid fa-clone"></i>
+      <span>{{localize "SOUNDER.Analyzer.LikeBanner" name=like.name}}</span>
+      <button type="button" class="icon small" data-action="clearLike" data-tooltip="SOUNDER.Analyzer.ClearLike"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+  {{/if}}
+
   <div class="sounder-analyzer-table">
     <div class="sounder-analyzer-head">
       <span></span>
@@ -49,15 +57,23 @@
           <button type="button" class="icon {{#if playing}}on{{/if}}" data-action="preview" data-uuid="{{uuid}}" data-path="{{path}}" data-tooltip="SOUNDER.Editor.Preview">
             <i class="fa-solid {{#if playing}}fa-stop{{else}}fa-headphones{{/if}}"></i>
           </button>
-          <span class="col-name"><span class="name" data-sounder-overflow>{{name}}</span><small data-sounder-overflow>{{playlist}}</small></span>
-          <span class="col-duration">{{length}}</span>
+          <span class="col-name">
+            <span class="name" data-sounder-overflow>{{#if likeScore}}<b class="sounder-like-score">{{likeScore}}%</b> {{/if}}{{name}}</span>
+            <small data-sounder-overflow>{{playlist}}</small>
+          </span>
+          <span class="col-duration" {{#if lengthHint}}data-tooltip-text="{{lengthHint}}"{{/if}}>{{length}}{{#if peak}} <i class="fa-solid fa-mountain sounder-peak-mark"></i>{{/if}}</span>
           <span class="col-tempo">{{bpm}}</span>
-          <span class="col-energy">{{#if heard}}<span class="sounder-analyzer-meter" style="--pct: {{energyPct}}%" data-tooltip-text="{{energyText}}"></span>{{/if}}</span>
-          <span class="col-scaleName {{modeClass}}" {{#if modeHint}}data-tooltip="{{modeHint}}"{{/if}}>{{mode}}</span>
-          <span class="col-key {{#if keyMatch}}match{{/if}}" {{#if keyMatch}}data-tooltip="SOUNDER.Analyzer.KeyMatch"{{/if}}>{{keyText}}</span>
+          <span class="col-energy">{{#if heard}}<span class="sounder-analyzer-meter" style="--pct: {{energyPct}}%" data-tooltip-text="{{energyText}}{{#if levelText}} · {{localize 'SOUNDER.Analyzer.Levelled'}} {{levelText}}{{/if}}"></span>{{/if}}</span>
+          <button type="button" class="sounder-analyzer-cell col-scaleName {{modeClass}}" data-action="edit" data-path="{{path}}" {{#if modeHint}}data-tooltip="{{modeHint}}"{{/if}}>{{mode}}</button>
+          <button type="button" class="sounder-analyzer-cell col-key {{#if keyMatch}}match{{/if}}" data-action="edit" data-path="{{path}}" {{#if keyMatch}}data-tooltip="SOUNDER.Analyzer.KeyMatch"{{/if}}>{{keyText}}</button>
           <span class="col-tags">
-            {{#each heardTags}}<span class="tag heard">{{this}}</span>{{/each}}
-            {{#each nameTags}}<span class="tag named">{{this}}</span>{{/each}}
+            <button type="button" class="sounder-analyzer-cell" data-action="edit" data-path="{{path}}" data-tooltip="SOUNDER.Analyzer.EditHint">
+              {{#if corrected}}<i class="fa-solid fa-pen sounder-corrected"></i>{{/if}}
+              {{#if hasMusic}}<span class="tag music">{{localize "SOUNDER.Analyzer.HasMusic"}}</span>{{/if}}
+              {{#each heardTags}}<span class="tag heard {{#if ../corrected}}corrected{{/if}}">{{this}}</span>{{/each}}
+              {{#each nameTags}}<span class="tag named">{{this}}</span>{{/each}}
+            </button>
+            {{#if heard}}<button type="button" class="icon small sounder-like-button" data-action="like" data-path="{{path}}" data-tooltip="SOUNDER.Analyzer.Like"><i class="fa-solid fa-clone"></i></button>{{/if}}
           </span>
         </div>
       {{else}}
@@ -69,6 +85,12 @@
     </div>
   </div>
   <footer class="sounder-analyzer-legend">
+    <div class="sounder-analyzer-options">
+      {{#each options}}
+        <button type="button" class="sounder-toggle {{#if on}}on{{/if}}" data-action="option" data-option="{{id}}" data-tooltip="{{hint}}" aria-pressed="{{#if on}}true{{else}}false{{/if}}"><i class="fa-solid {{#if on}}fa-toggle-on{{else}}fa-toggle-off{{/if}}"></i> {{label}}</button>
+      {{/each}}
+    </div>
+    <span class="sounder-spacer"></span>
     <span class="tag heard">{{localize "SOUNDER.Analyzer.LegendHeard"}}</span>
     <span class="tag named">{{localize "SOUNDER.Analyzer.LegendNamed"}}</span>
   </footer>

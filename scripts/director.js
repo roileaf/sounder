@@ -118,8 +118,9 @@ export function suggestMix(items, context, { history = {}, maxAmbience = 2 } = {
   // Ambience has to fit the place or weather: "it's night" alone would offer a city ship deck
   // for an underground tunnel.
   const telling = [...context.tags.keys()].filter((t) => t !== 'night' && t !== 'day' && t !== 'combat');
-  const ambience = rank(items, context, { kind: 'ambience', history, limit: 30, minScore: 1 }).filter((r) =>
-    r.item.tags.some((t) => telling.includes(t)),
+  // An ambience file with music in it would fight the music slot.
+  const ambience = rank(items, context, { kind: 'ambience', history, limit: 30, minScore: 1 }).filter(
+    (r) => !r.item.hasMusic && r.item.tags.some((t) => telling.includes(t)),
   );
   const chosen = [];
   const covered = new Set();
