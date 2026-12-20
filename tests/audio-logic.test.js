@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { combatPlaylistChoices, planCombatEnd, planCombatStart } from '../scripts/combat-plan.js';
-import { effectiveFadeMs, formatTime, loopFor, shouldAdvance } from '../scripts/crossfade.js';
+import { effectiveFadeMs, formatTime, loopFor, nextLoop, shouldAdvance } from '../scripts/crossfade.js';
 import { desiredLayers, oneShotVolume, planLayerChanges } from '../scripts/mix.js';
 import { isWildcard, nextDelayMs, pickSrc, randomPan } from '../scripts/scheduler.js';
 
@@ -191,4 +191,13 @@ test('loopFor: the GM\'s loop choice carries to the next tracks, untouched until
   assert.equal(loopFor(true, false), true, 'loop on carries to the next track');
   assert.equal(loopFor(false, false), null, 'already matches: no update');
   assert.equal(loopFor(true, true), null);
+});
+
+test('nextLoop: without a button press, a track after a non-looping one starts with loop off', () => {
+  assert.equal(nextLoop(null, false, true), false, 'previous ended without loop: the pack\'s repeat is turned off');
+  assert.equal(nextLoop(null, false, false), null, 'already off: nothing to change');
+  assert.equal(nextLoop(null, true, false), null, 'never turns loop on unasked');
+  assert.equal(nextLoop(null, null, true), null, 'no track before it: keep its own repeat');
+  assert.equal(nextLoop(true, false, false), true, 'the button choice wins');
+  assert.equal(nextLoop(false, true, true), false);
 });

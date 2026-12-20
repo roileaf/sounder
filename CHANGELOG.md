@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Loop no longer turns itself back on between tracks, even if you never pressed the loop button (or after a reload). When a track ends without looping, the next one starts with loop off too, even if its pack ships it set to repeat. Sounder never turns loop on unless you press the button.
+- The director's music alternatives no longer list the same track name twice (when a pack has two files with one name). Each name shows once, and never the name of the suggested track itself.
+
 ## 0.1.16
 
 - The director no longer keeps suggesting chants as ambience. Voices (chants, prayers, whispers) are only suggested in temple scenes, and a single character's quoted line ('"Lorghoth the decayer" chant') never is. You can still play them yourself.

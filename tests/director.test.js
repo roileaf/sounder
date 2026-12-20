@@ -336,3 +336,18 @@ test('ties go to your own sounds, and quote marks do not jump the queue', () => 
   ];
   assert.equal(rank(items, ctx, { kind: 'ambience' })[0].item.uuid, 'own');
 });
+
+test('music alternatives list each name once', () => {
+  const ctx = contextTags({ sceneName: 'Night Mystery' });
+  const items = [
+    { uuid: 'a', name: 'At Night', path: 'a.ogg', kind: 'music', tags: ['night', 'mystery'] },
+    { uuid: 'b', name: 'At Night (Modern Nights)', path: 'b.ogg', kind: 'music', tags: ['night', 'mystery'] },
+    { uuid: 'c', name: 'At Night (Modern Nights)', path: 'c.ogg', kind: 'music', tags: ['night', 'mystery'] },
+    { uuid: 'd', name: 'at night', path: 'd.ogg', kind: 'music', tags: ['night', 'mystery'] },
+    { uuid: 'e', name: 'Dark West', path: 'e.ogg', kind: 'music', tags: ['night'] },
+  ];
+  const mix = suggestMix(items, ctx);
+  const names = [mix.music.item.name, ...mix.musicAlternatives.map((r) => r.item.name)].map((n) => n.toLowerCase());
+  assert.equal(new Set(names).size, names.length, names.join(', '));
+  assert.equal(mix.musicAlternatives.length, 2);
+});

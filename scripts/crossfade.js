@@ -53,6 +53,14 @@ export function formatTime(seconds) {
  * tracks, so "loop off" stays off even when a pack ships its tracks set to repeat.
  * @returns {boolean|null} the flag to set, or null to leave the track as it is
  */
+/**
+ * The loop a music track that just started should get (null = leave it): the GM's button choice;
+ * without one, loop off if the track before it wasn't looping. Never turns loop on unasked.
+ */
+export function nextLoop(choice, previous, repeat) {
+  return loopFor(choice ?? (previous === false ? false : null), repeat);
+}
+
 export function loopFor(choice, repeat) {
   if (choice === null || choice === undefined) return null;
   return !!repeat === choice ? null : choice;

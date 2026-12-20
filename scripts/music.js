@@ -1,5 +1,5 @@
 import { MODULE_ID } from './constants.js';
-import { effectiveFadeMs, isSequentialMode, loopFor, shouldAdvance } from './crossfade.js';
+import { effectiveFadeMs, isSequentialMode, nextLoop, shouldAdvance } from './crossfade.js';
 import { getItem } from './library.js';
 import { soundEnd } from './playback-shaping.js';
 import { SETTINGS, getSetting } from './settings.js';
@@ -201,6 +201,10 @@ export function setTrackVolume(track, volume) {
 
 /** The GM's loop choice for music this session (null until the loop button is pressed). */
 let loopChoice = null;
+/** The loop of the last music track that stopped, and when: the next track follows it. */
+let lastStopped = null;
+/** How long after a track stops the next one still counts as following it. */
+const FOLLOW_MS = 30_000;
 
 export async function toggleRepeat(track) {
   if (!track) return;
@@ -208,14 +212,39 @@ export async function toggleRepeat(track) {
   return track.update({ repeat: loopChoice });
 }
 
-/** A music track just started: give it the loop choice the GM made on the tracks before it. */
-export function carryLoop(track, changed) {
-  if (changed.playing !== true || !game.user.isGM || !track.isOwner) return;
+const isMusicTrack = (track) => {
   const item = getItem(track.uuid);
-  const music = item ? item.kind === 'music' : (track.channel || track.parent?.channel) === 'music';
-  if (!music) return;
-  const repeat = loopFor(loopChoice, track.repeat);
-  if (repeat !== null) track.update({ repeat }).catch((err) => console.warn(`${MODULE_ID} | could not set loop`, err));
+  return item ? item.kind === 'music' : (track.channel || track.parent?.channel) === 'music';
+};
+
+/** The loop of the music playing before `track`: one still fading out, else one that just stopped. */
+function previousLoop(track) {
+  for (const playlist of game.playlists ?? []) {
+    for (const other of playlist.sounds ?? []) {
+      if (other.playing && other.id !== track.id && isMusicTrack(other)) return !!other.repeat;
+    }
+  }
+  return lastStopped && Date.now() - lastStopped.at < FOLLOW_MS ? lastStopped.repeat : null;
+}
+
+/**
+ * A music track just started: give it the loop choice the GM made with the button, or, without
+ * one, the loop of the track before it. A pack that ships its tracks set to repeat would
+ * otherwise turn loop back on after a track that just ended.
+ */
+export function carryLoop(track, changed) {
+  if (!('playing' in changed) || !game.user.isGM || !track.isOwner || !isMusicTrack(track)) return;
+  if (changed.playing === false) {
+    lastStopped = { repeat: !!track.repeat, at: Date.now() };
+    return;
+  }
+  if (changed.playing !== true) return;
+  // Foundry may report the ended track and the next one in either order: decide once both are in.
+  setTimeout(() => {
+    if (!track.playing) return;
+    const repeat = nextLoop(loopChoice, previousLoop(track), track.repeat);
+    if (repeat !== null) track.update({ repeat }).catch((err) => console.warn(`${MODULE_ID} | could not set loop`, err));
+  }, 0);
 }
 
 export async function cycleMode(playlist) {

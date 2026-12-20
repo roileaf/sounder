@@ -161,6 +161,17 @@ export function voiceOutOfPlace(item, context) {
   return VOICE.test(name) && !context.tags.has('temple');
 }
 
+/** Ranked picks with each name kept once (the best copy), leaving out the name of `except`. */
+function uniqueNames(ranked, except = null) {
+  const seen = new Set(except ? [sortName(except.item.name)] : []);
+  return ranked.filter((r) => {
+    const name = sortName(r.item.name);
+    if (seen.has(name)) return false;
+    seen.add(name);
+    return true;
+  });
+}
+
 /**
  * One music track plus up to `maxAmbience` ambience layers that complement each other:
  * a second layer only joins if it brings a tag the first lacks (rain on top of forest).
@@ -199,7 +210,8 @@ export function suggestMix(items, context, { history = {}, maxAmbience = 2, vari
   const mi = music.length ? n % music.length : 0;
   return {
     music: music[mi] ?? null,
-    musicAlternatives: music.filter((_, i) => i !== mi),
+    // The same track often sits in a pack twice (two files, one name): offer each name once.
+    musicAlternatives: uniqueNames(music.filter((_, i) => i !== mi), music[mi]),
     ambience: chosen,
     // How many different mixes there are to step through.
     variants: Math.max(1, music.length, firsts),
