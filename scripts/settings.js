@@ -51,6 +51,7 @@ export const SETTINGS = Object.freeze({
   directorContinues: 'directorContinues',
   compendiumPlaylists: 'compendiumPlaylists',
   mgsSounds: 'mgsSounds',
+  trpgMusic: 'trpgMusic',
   dscrybSounds: 'dscrybSounds',
   soundModules: 'soundModules',
   soundFolders: 'soundFolders',
@@ -285,6 +286,15 @@ export function registerSettings() {
   reg(SETTINGS.dscrybSounds, {
     name: name('dscrybSounds'),
     hint: hint('dscrybSounds'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    requiresReload: true,
+  });
+  reg(SETTINGS.trpgMusic, {
+    name: name('trpgMusic'),
+    hint: hint('trpgMusic'),
     scope: 'world',
     config: true,
     type: Boolean,

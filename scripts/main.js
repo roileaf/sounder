@@ -5,6 +5,7 @@ import { SounderAnalyzer } from './apps/sounder-analyzer.js';
 import { CreatureSounds, openCreatureSounds } from './apps/creature-sounds.js';
 import { loadCompendiumSounds } from './compendium-sounds.js';
 import { loadMgs } from './mgs.js';
+import { loadTrpg } from './trpg-music.js';
 import { loadFolderSounds } from './folder-sounds.js';
 import { loadDscryb } from './dscryb.js';
 import { installOverflowTooltips } from './apps/ui.js';
@@ -76,6 +77,7 @@ Hooks.once('ready', () => {
   Promise.all([
     loadCompendiumSounds().catch((err) => console.error(`${MODULE_ID} | compendium playlists`, err)),
     loadMgs().catch((err) => console.error(`${MODULE_ID} | MGS`, err)),
+    loadTrpg().catch((err) => console.error(`${MODULE_ID} | Tabletop RPG Music`, err)),
     loadFolderSounds().catch((err) => console.error(`${MODULE_ID} | sound folders`, err)),
     loadDscryb(() => {
       invalidateLibrary();

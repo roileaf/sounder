@@ -340,6 +340,10 @@
         "Name": "Playlists in compendiums",
         "Hint": "Also list the tracks in compendium playlists (Michael Ghelfi Studios, Baileywiki and most content modules ship their music this way), without importing them. Ambience and effects play straight from the pack; a music track's playlist is imported into a \"Sounder · imported sounds\" folder the first time it plays."
       },
+      "trpgMusic": {
+        "Name": "Tabletop RPG Music tags",
+        "Hint": "Tabletop RPG Music tracks (Patreon, Marketplace packs, the free module) get the composer's own tags: setting, type, timbre, scene and mood, read from the Filter & Importer module's data. The director then matches them by those."
+      },
       "mgsSounds": {
         "Name": "Michael Ghelfi Studios (MGS Toolbox)",
         "Hint": "With MGS Toolbox connected, the MGS effects you own join the library (spot effects, creature sounds, the soundboard), played for everyone by MGS Toolbox; MGS tracks you downloaded or stream get the catalogue's keywords and moods as tags."

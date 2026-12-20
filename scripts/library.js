@@ -7,6 +7,7 @@ import { mgsItems, mgsTagsFor } from './mgs.js';
 import { SETTINGS, getSetting } from './settings.js';
 import { syrinscapeItems } from './syrinscape.js';
 import { classifyKind, tagTrack, withTagOverride } from './tagger.js';
+import { trpgTagsFor } from './trpg-music.js';
 
 /**
  * Index of every playlist track in the world, tagged and classified.
@@ -66,6 +67,8 @@ export function getLibrary() {
           ...tagTrack({ own: [sound.name, fileName, playlist.name, sound.description ?? ''], folders: [...folders, ...dirs] }),
           // MGS tracks carry the catalogue's keywords and moods.
           ...mgsTagsFor(sound),
+          // Tabletop RPG Music tracks carry the composer's own tags.
+          ...trpgTagsFor(sound.path, sound.name),
         ]),
       ];
       items.push({
@@ -92,7 +95,12 @@ export function getLibrary() {
     const fileName = segments.at(-1).replace(/\.[a-z0-9]+$/i, '');
     const dirs = segments.slice(-4, -1);
     const kind = classifyKind({ path: row.path, name: row.name, playlistName: row.playlistName, channel: row.channel, repeat: row.repeat, soundboard: row.soundboard });
-    const tags = [...tagTrack({ own: [row.name, fileName, row.playlistName, row.description], folders: [row.packTitle, row.source, ...dirs] })];
+    const tags = [
+      ...new Set([
+        ...tagTrack({ own: [row.name, fileName, row.playlistName, row.description], folders: [row.packTitle, row.source, ...dirs] }),
+        ...trpgTagsFor(row.path, row.name),
+      ]),
+    ];
     items.push({
       uuid: row.uuid,
       id: row.id,

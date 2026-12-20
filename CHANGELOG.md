@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Tabletop RPG Music: tracks from its packs (Patreon, Marketplace, the free module), in playlists or compendiums, get the composer's own tags (setting, type, timbre, scene, mood) from the Filter & Importer module's data, so the director matches them better. Setting: "Tabletop RPG Music tags".
+
 ## 0.1.8
 
 - The director keeps the music going: when music it picked ends, it plays the next best fit for the scene, skipping what was heard lately, instead of the next track in that playlist. Music you start yourself still follows its playlist. Setting: "The director keeps the music going".
