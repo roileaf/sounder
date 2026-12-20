@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.18
 
 - Turning loop on for a playing track works again: before, the track could still stop at its end instead of starting over. It happened with tracks that have silence at the end, which Sounder skips (*Skip silence at start and end*).
 
