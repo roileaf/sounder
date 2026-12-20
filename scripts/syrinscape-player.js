@@ -31,7 +31,10 @@ const otherPlayer = () => !!game.modules.get('syrinscape-control')?.active || !!
  * The player's sample events, for the rings on a mood's sounds. Syrinscape's events are
  * signals with addListener; if this player version has none, they arrive as document events.
  */
+let listening = false;
 function listenSamples(syrinscape) {
+  if (listening || !syrinscape?.events) return;
+  listening = true;
   const handlers = {
     startSample: (d) => d?.elementId != null && noteSample(d.elementId, d.timeToStop, d.timeToStopOrNextSample),
     stopElement: (d) => d?.elementId != null && noteElementStop(d.elementId),
@@ -44,8 +47,22 @@ function listenSamples(syrinscape) {
   }
 }
 
+/** Wait (up to a minute) for a Syrinscape player in this page, then listen to its samples. */
+function listenWhenReady() {
+  let tries = 0;
+  const check = () => {
+    if (listening) return;
+    if (globalThis.syrinscape?.events) return listenSamples(globalThis.syrinscape);
+    if (++tries < 60) setTimeout(check, 1000);
+  };
+  check();
+}
+
 export async function startSyrinscapePlayer() {
-  if (started || !getSetting(SETTINGS.syrinscapeEnabled) || !getSetting(SETTINGS.syrinscapePlayer)) return;
+  if (!getSetting(SETTINGS.syrinscapeEnabled)) return;
+  // Another module's player (Syrinscape Control) sends the same sample events: listen to it.
+  if (game.user.isGM) listenWhenReady();
+  if (started || !getSetting(SETTINGS.syrinscapePlayer)) return;
   if (otherPlayer()) return;
   // Players only make sense once the GM has published a session to join.
   const session = getSetting(SETTINGS.syrinscapeSession);

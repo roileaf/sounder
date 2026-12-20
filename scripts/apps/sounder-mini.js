@@ -96,6 +96,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       pauseLayer: (_event, target) => service.togglePauseLayer(target.dataset.layerId),
       syrPause: (_event, target) => syr.togglePauseLive(target.dataset.sid),
       toggleMoodParts: () => syr.toggleMoodParts().then(() => SounderApp.refresh(['deck'])),
+      moodPartPause: (_event, target) => syr.toggleMoodPart(target.dataset.mood, target.dataset.sid).then(() => SounderApp.refresh(['deck'])),
       stopTrack: (_event, target) => {
         const track = fromUuidSync(target.dataset.uuid);
         return track?.parent.stopSound(track);

@@ -4,6 +4,8 @@
 
 - A mood's sound stopped at 0 stays listed after a reload, so it can be raised again (each browser remembers the sounds of its last 10 moods). Starting the mood again plays them all.
 - A ring beside each of a mood's sounds runs round from one sample to the next, as in Syrinscape (needs Syrinscape playing inside Foundry). Setting: "Sample rings on a mood's sounds".
+- Sample rings also follow a Syrinscape player started by another module (Syrinscape Control).
+- Each of a mood's sounds has its own pause and play button (with *Pause buttons on layers*); play brings it back at its level.
 
 ## 0.1.6
 

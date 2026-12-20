@@ -492,6 +492,31 @@ export function setMoodPartVolume(moodSid, sid, volume) {
   })(v);
 }
 
+/**
+ * Pause one of the mood's sounds (stop it, keep its level), or play it again at that level.
+ * A sound at 0 comes back at its level in the mood, or full.
+ */
+export function toggleMoodPart(moodSid, sid) {
+  const parsed = parseSid(sid);
+  if (parsed?.type !== 'element') return Promise.resolve(false);
+  return guarded(async () => {
+    if (!stoppedParts.has(sid)) {
+      await stop(sid);
+      stoppedParts.add(sid);
+      markPart(sid, false);
+    } else {
+      let level = elementVolumes.get(sid) ?? 1;
+      if (level <= 0) level = moodMix.sid === moodSid ? Math.min(1, (moodMix.base.get(sid) || 1) * moodMix.level) || 1 : 1;
+      await play(sid);
+      stoppedParts.delete(sid);
+      elementVolumes.set(sid, level);
+      await command(`elements/${parsed.id}/set-current-volume/${level.toFixed(2)}/`);
+      markPart(sid, true);
+    }
+    saveMoodParts(moodSid);
+  });
+}
+
 /** Mood sounds stopped by setting them to 0 (a new mood starts with none). */
 const stoppedParts = new Set();
 
@@ -681,7 +706,8 @@ export function moodRow(mood, onChange) {
   row.parts = moodPartsOf(mood.sid).map((p) => {
     const level = elementVolume(p.sid) ?? 1;
     // At 0 it's silent (and soon stopped): shown as not playing.
-    return { ...p, level, playing: p.playing && level > 0 };
+    const stopped = stoppedParts.has(p.sid);
+    return { ...p, level, stopped, playing: p.playing && level > 0 && !stopped };
   });
   return [row];
 }

@@ -104,8 +104,9 @@
               <button type="button" class="icon small" data-action="syrStop" data-sid="{{sid}}" data-tooltip="SOUNDER.RemoveLayer"><i class="fa-solid fa-xmark"></i></button>
             </label>
             {{#if partsOpen}}{{#each parts}}
-              <label class="sounder-mix-row syr part {{#unless playing}}quiet{{/unless}} {{#if ../../deck.pausable}}with-pause{{/if}}"><span data-sounder-overflow>{{#if ../rings}}<i class="sounder-ring" data-sample-ring="{{sid}}"></i>{{/if}}{{name}}</span>
+              <label class="sounder-mix-row syr part {{#unless playing}}quiet{{/unless}} {{#if stopped}}paused{{/if}} {{#if ../../deck.pausable}}with-pause{{/if}}"><span data-sounder-overflow>{{#if ../rings}}<i class="sounder-ring" data-sample-ring="{{sid}}"></i>{{/if}}{{name}}</span>
                 <input type="range" min="0" max="1" step="0.05" value="{{level}}" data-syr-part="{{sid}}" data-mood="{{../sid}}" aria-label="{{name}}">
+            {{#if ../../deck.pausable}}<button type="button" class="icon small sounder-pause" data-action="moodPartPause" data-sid="{{sid}}" data-mood="{{../sid}}" aria-label="{{#if stopped}}{{localize 'SOUNDER.Resume'}}{{else}}{{localize 'SOUNDER.Pause'}}{{/if}}"><i class="fa-solid {{#if stopped}}fa-play{{else}}fa-pause{{/if}}"></i></button>{{/if}}
               </label>
             {{/each}}{{/if}}
           {{/each}}
