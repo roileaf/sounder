@@ -365,6 +365,38 @@ async function analyzeStart(path, maxBytes) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * Results shipped with Sounder for published music packs (Ivan Duch, Michael Ghelfi Studios, adventure
+ * modules...), keyed by path with each file's size: a matching file is tagged without listening.
+ * Built by tools/build-known-tracks.py.
+ */
+let known = null;
+export function knownTracks() {
+  known ??= fetch(`modules/${MODULE_ID}/data/known-tracks.json`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((json) => (json && typeof json.tracks === 'object' ? json.tracks : {}))
+    .catch(() => ({}));
+  return known;
+}
+
+/** A file's size in bytes, from the server's headers; null when it won't say. */
+async function sizeOf(path) {
+  try {
+    const response = await fetch(path, { method: 'HEAD' });
+    const size = Number(response.headers.get('content-length'));
+    return response.ok && size > 0 ? size : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The shipped result for this file, when it is the same file (same path and size) and current. */
+export async function shippedResult(path, { tracks, size } = {}) {
+  const entry = (tracks ?? (await knownTracks()))[path];
+  if (!Array.isArray(entry) || !isCurrent(entry[1])) return null;
+  return (size ?? (await sizeOf(path))) === entry[0] ? entry[1] : null;
+}
+
+/**
  * Listen to every local playlist file not analyzed yet: music first (its mood tags matter most),
  * then ambience, then effects. One file at a time with a pause, so play doesn't stutter.
  * @param {{force?: boolean}} [options] force: listen to everything again
@@ -400,12 +432,16 @@ export async function analyzeLibrary({ force = false, manual = false } = {}) {
   try {
     for (const path of queue) {
       if (stopRequested || (!getSetting(SETTINGS.audioAnalysis) && !force && !manual)) break;
-      try {
-        data.tracks[path] = await analyzeFile(path);
-      } catch (err) {
-        data.tracks[path] = FAILED;
-        console.debug(`${MODULE_ID} | could not analyze ${path}`, err);
-      }
+      // A file Sounder ships results for needs no listening: a size check is enough.
+      const shipped = await shippedResult(path);
+      if (shipped) data.tracks[path] = shipped;
+      else
+        try {
+          data.tracks[path] = await analyzeFile(path);
+        } catch (err) {
+          data.tracks[path] = FAILED;
+          console.debug(`${MODULE_ID} | could not analyze ${path}`, err);
+        }
       status.done += 1;
       unsaved += 1;
       if (unsaved >= 10) {
@@ -414,7 +450,7 @@ export async function analyzeLibrary({ force = false, manual = false } = {}) {
         changed();
       }
       if (status.done % 5 === 0) Hooks.callAll(`${MODULE_ID}.analysisProgress`, analysisStatus());
-      await sleep(document.hidden ? 100 : 350);
+      await sleep(shipped ? 0 : document.hidden ? 100 : 350);
     }
   } finally {
     status.running = false;

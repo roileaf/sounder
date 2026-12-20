@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Pre-analysed music packs: Sounder ships the track analysis of about 1,100 files from popular packs (Ivan Duch, Michael Ghelfi Studios ambiences and combat music, the Kingmaker adventure's music, SoundFx Library). A matching file (same path and size) is tagged at once instead of listened to.
+
 ## 0.1.1
 
 - Playlist compendiums (Ivan Duch, Michael Ghelfi and other music modules) really join the library now: Foundry's index left out each track's file, so every compendium track was skipped.
