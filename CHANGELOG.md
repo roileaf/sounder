@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.11
 
 - The sources menu lists every source in the library, with counts: your playlists, Syrinscape, MGS, dScryb, and each module by name (from its compendiums or its folder) or sound folder. It shows whenever there's more than one.
 
