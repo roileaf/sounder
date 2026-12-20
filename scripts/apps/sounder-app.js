@@ -545,7 +545,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       tabs: ['library', 'scapes', 'effects'].map((t) => ({ id: t, label: game.i18n.localize(`SOUNDER.Tabs.${t}`), active: this.tab === t })),
       showFilters: this.tab === 'library' || effects,
       kinds: effects ? null : kinds,
-      sources: syr.syrinscapeItems().length
+      sources: syr.syrinscapeItems().length && this.kind !== 'mood'
         ? [null, 'playlist', 'syrinscape'].map((src) => ({
             id: src ?? '',
             label: game.i18n.localize(`SOUNDER.Source.${src ?? 'all'}`),
@@ -795,6 +795,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onKind(_event, target) {
     this.kind = target.dataset.kind || null;
+    // Only Syrinscape has moods: a source filter would only hide them all.
+    if (this.kind === 'mood') this.source = null;
     this.tags.clear();
     this.limit = PAGE;
     this.render({ parts: ['nav', 'body'] });
