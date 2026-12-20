@@ -1,7 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
+First public version (prerelease).
+
+- Sound director: indexes and tags every playlist track, reads the scene (name, folders, background, playlist, darkness, weather, combat) and suggests music and ambience. Off, Suggest and Autopilot modes. It learns what you play on each scene.
+- Deck with a Music slot and an Ambience slot, a live mixer, and "Fade out everything".
+- One library for all your sounds, ordered by fit to the scene, with kind and tag filters, search, preview and favourites.
+- Effects pad with one-shot sounds that fit the scene.
+- True crossfade when music changes or a track ends.
+- Soundscapes with looping layers, random spot effects placed left and right, music, and Syrinscape moods and elements. Save the live mix as a soundscape in one click.
+- Soundscapes follow linked scenes; combat audio takes over during combat and hands back afterwards.
+- Syrinscape Online support through Syrinscape's own API, with no other module needed. Moods and elements appear in the library and the director, a deck strip shows what is playing, and an optional in-Foundry player uses Syrinscape's official web player.
+- "Now playing" card for everyone, with a per-device opt-out.
+- Macro API at `game.modules.get("sounder").api`.
+
+### Since the first build
+
+- Play, pause, next, stop and close buttons no longer show tooltips; screen readers still get their names.
 - Mini player: the empty effects row reads "No effects" instead of a cut-off label.
 - Works with other sound modules, each with its own setting (all on by default):
   - Playlist compendiums of content modules (Michael Ghelfi Studios, Baileywiki and others) join the library without importing; a music track's playlist is imported once, the first time it plays.
@@ -59,18 +75,3 @@
 - Area soundscapes: a "Sounder: soundscape" region behavior plays a soundscape while the party is inside the region.
 - Journal links: `@Sounder[name]` in a journal page becomes a play button; soundscape cards can copy their link.
 - Mini player, compact director line, spot effect suggestions, faster tab switching.
-
-## 0.1.0
-
-First version.
-
-- Sound director: indexes and tags every playlist track, reads the scene (name, folders, background, playlist, darkness, weather, combat) and suggests music and ambience. Off, Suggest and Autopilot modes. It learns what you play on each scene.
-- Deck with a Music slot and an Ambience slot, a live mixer, and "Fade out everything".
-- One library for all your sounds, ordered by fit to the scene, with kind and tag filters, search, preview and favourites.
-- Effects pad with one-shot sounds that fit the scene.
-- True crossfade when music changes or a track ends.
-- Soundscapes with looping layers, random spot effects placed left and right, music, and Syrinscape moods and elements. Save the live mix as a soundscape in one click.
-- Soundscapes follow linked scenes; combat audio takes over during combat and hands back afterwards.
-- Syrinscape Online support through Syrinscape's own API, with no other module needed. Moods and elements appear in the library and the director, a deck strip shows what is playing, and an optional in-Foundry player uses Syrinscape's official web player.
-- "Now playing" card for everyone, with a per-device opt-out.
-- Macro API at `game.modules.get("sounder").api`.

@@ -8,10 +8,10 @@
       </div>
       {{#if music.syrinscape}}
         <input type="range" min="0" max="1" step="0.05" value="{{music.volume}}" data-syr-element="{{music.sid}}" aria-label="{{localize 'SOUNDER.Volume'}}">
-        <button type="button" class="icon small" data-action="syrStop" data-sid="{{music.sid}}" data-tooltip="SOUNDER.StopMusic"><i class="fa-solid fa-stop"></i></button>
+        <button type="button" class="icon small" data-action="syrStop" data-sid="{{music.sid}}" aria-label="{{localize 'SOUNDER.StopMusic'}}"><i class="fa-solid fa-stop"></i></button>
       {{else}}
-        <button type="button" class="icon primary small" data-action="pause" data-tooltip="{{#if music.paused}}SOUNDER.Resume{{else}}SOUNDER.Pause{{/if}}"><i class="fa-solid {{#if music.paused}}fa-play{{else}}fa-pause{{/if}}"></i></button>
-        {{#if music.canSkip}}<button type="button" class="icon small" data-action="next" data-tooltip="SOUNDER.Next"><i class="fa-solid fa-forward-step"></i></button>{{/if}}
+        <button type="button" class="icon primary small" data-action="pause" aria-label="{{#if music.paused}}{{localize 'SOUNDER.Resume'}}{{else}}{{localize 'SOUNDER.Pause'}}{{/if}}"><i class="fa-solid {{#if music.paused}}fa-play{{else}}fa-pause{{/if}}"></i></button>
+        {{#if music.canSkip}}<button type="button" class="icon small" data-action="next" aria-label="{{localize 'SOUNDER.Next'}}"><i class="fa-solid fa-forward-step"></i></button>{{/if}}
         <input type="range" min="0" max="1" step="0.01" value="{{music.volume}}" data-track-volume="{{music.uuid}}" aria-label="{{localize 'SOUNDER.Volume'}}">
       {{/if}}
     {{else}}
@@ -24,10 +24,10 @@
     {{#if ambience}}
       <div class="sounder-mini-title">
         <strong data-sounder-overflow>{{ambience.name}}</strong>
-        <button type="button" class="sounder-mini-layercount" data-action="toggleLayers" data-tooltip="{{#if ambience.open}}SOUNDER.Mini.HideLayers{{else}}SOUNDER.Mini.ShowLayers{{/if}}">{{ambience.layers}} {{localize "SOUNDER.Layers"}} <i class="fa-solid {{#if ambience.open}}fa-chevron-up{{else}}fa-chevron-down{{/if}}"></i></button>
+        <button type="button" class="sounder-mini-layercount" data-action="toggleLayers">{{ambience.layers}} {{localize "SOUNDER.Layers"}} <i class="fa-solid {{#if ambience.open}}fa-chevron-up{{else}}fa-chevron-down{{/if}}"></i></button>
       </div>
       {{#if ambience.showMaster}}<input type="range" min="0" max="1" step="0.01" value="{{ambience.master}}" data-master-level aria-label="{{localize 'SOUNDER.Master'}}">{{/if}}
-      <button type="button" class="icon small" data-action="stopAmbience" data-tooltip="SOUNDER.StopAmbience"><i class="fa-solid fa-stop"></i></button>
+      <button type="button" class="icon small" data-action="stopAmbience" aria-label="{{localize 'SOUNDER.StopAmbience'}}"><i class="fa-solid fa-stop"></i></button>
     {{else}}
       <small class="sounder-mini-idle">{{localize "SOUNDER.Mini.NoAmbience"}}</small>
     {{/if}}
@@ -55,7 +55,7 @@
       {{#each other}}
         <label class="sounder-mini-layer"><span data-sounder-overflow>{{name}} <small>· {{source}}</small></span>
           <input type="range" min="0" max="1" step="0.01" value="{{volume}}" data-track-volume="{{uuid}}" aria-label="{{name}}">
-          <button type="button" class="icon" data-action="stopTrack" data-uuid="{{uuid}}" data-tooltip="SOUNDER.Stop"><i class="fa-solid fa-xmark"></i></button>
+          <button type="button" class="icon" data-action="stopTrack" data-uuid="{{uuid}}" aria-label="{{localize 'SOUNDER.Stop'}}"><i class="fa-solid fa-xmark"></i></button>
         </label>
       {{/each}}
     </div>
@@ -112,6 +112,6 @@
     {{#if combat}}<span class="sounder-mini-combat {{#if combat.active}}on{{/if}}" data-tooltip="{{combat.tooltip}}"><i class="fa-solid fa-khanda"></i></span>{{/if}}
     <button type="button" class="icon small" data-action="openFull" data-tooltip="SOUNDER.Mini.OpenFull"><i class="fa-solid fa-up-right-from-square"></i></button>
     <button type="button" class="icon small danger" data-action="stopEverything" data-tooltip="SOUNDER.StopEverythingHint"><i class="fa-solid fa-volume-xmark"></i></button>
-    <button type="button" class="icon small" data-action="closeMini" data-tooltip="SOUNDER.Mini.Close"><i class="fa-solid fa-xmark"></i></button>
+    <button type="button" class="icon small" data-action="closeMini" aria-label="{{localize 'SOUNDER.Mini.Close'}}"><i class="fa-solid fa-xmark"></i></button>
   </div>
 </div>
