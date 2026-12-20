@@ -41,7 +41,7 @@ const RECENT_DIRECTED = 8;
  */
 function onDirectedEnding(track) {
   if (!getSetting(SETTINGS.directorContinues) || getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.off) return false;
-  if (getActiveState().combat || game.combats.active?.started) return false;
+  if (getActiveState().combat || game.combats.active?.started) return continueFight(track);
   recentDirected.unshift(track.uuid);
   recentDirected.splice(RECENT_DIRECTED);
   const context = currentContext();
@@ -49,11 +49,37 @@ function onDirectedEnding(track) {
   const ranked = rank(directorPool(), context, { kind: 'music', history, limit: 15, minScore: 1 });
   const pick = continuePick(ranked, { uuid: track.uuid, path: track.path }, recentDirected);
   if (!pick) return false;
-  service
-    .playMusic(pick.item.uuid)
-    .then((played) => played && watchEnding(pick.item.uuid))
-    .catch((err) => console.error(`${MODULE_ID} | director could not continue the music`, err));
+  playDirected(pick.item.uuid);
   return true;
+}
+
+/**
+ * A fight track the director picked is ending: play the next fight track for how the fight
+ * stands, so a long fight doesn't fall silent. A combat playlist or soundscape the GM set up
+ * carries the fight's music itself.
+ */
+function continueFight(track) {
+  if (service.combatPlaylist() || getSoundscape(getSetting(SETTINGS.combatSoundscape))) return false;
+  const combat = game.combats.active;
+  const stage = combat && getSetting(SETTINGS.combatIntensity) ? encounterStage(combat) : { stage: 'fight', heat: 2 };
+  rememberCombatPick(track.uuid);
+  const pick = continuePick(directorCombatPicks(8, stage), { uuid: track.uuid, path: track.path }, recentCombat);
+  if (!pick) return false;
+  rememberCombatPick(pick.item.uuid);
+  playDirected(pick.item.uuid);
+  return true;
+}
+
+function playDirected(uuid) {
+  service
+    .playMusic(uuid)
+    .then((played) => played && watchEnding(uuid))
+    .catch((err) => console.error(`${MODULE_ID} | director could not continue the music`, err));
+}
+
+/** Music the director started: it picks what follows too (Syrinscape can't tell when it ends). */
+function watchDirected(uuid) {
+  if (uuid && !isSyrinscapeUuid(uuid) && getSetting(SETTINGS.directorContinues)) watchEnding(uuid);
 }
 
 /** Which of the director's suggestions the GM stepped to on this scene (0 = its best). */
@@ -73,6 +99,8 @@ export const suggestionStep = () => variant;
  * suggestions (the panels do); autopilot always takes the best.
  */
 export function currentSuggestion({ cycled = false } = {}) {
+  // The panels offer music that isn't already playing: suggesting the track you hear is no suggestion.
+  const skipMusic = cycled ? service.playingMusicUuids() : [];
   const context = currentContext();
   const sceneId = context.scene?.id ?? null;
   if (sceneId !== variantScene) {
@@ -80,7 +108,7 @@ export function currentSuggestion({ cycled = false } = {}) {
     variant = 0;
   }
   const history = context.scene ? service.sceneHistory(context.scene.id) : {};
-  return { context, ...suggestMix(directorPool(), context, { history, variant: cycled ? variant : 0 }) };
+  return { context, ...suggestMix(directorPool(), context, { history, variant: cycled ? variant : 0, skipMusic }) };
 }
 
 /** Fight music: tagged combat or boss (by its own name, a label folder, or the GM's hand). */
@@ -164,6 +192,7 @@ async function checkIntensity() {
   if (!pick || service.playingMusicUuids().includes(pick.item.uuid)) return;
   rememberCombatPick(pick.item.uuid);
   await service.playMusic(pick.item.uuid, { fromPeak: true });
+  watchDirected(pick.item.uuid);
 }
 
 async function onUpdateScene(scene, changed) {
@@ -238,7 +267,10 @@ async function onCombatStart(combat) {
       await service.activateCombatMemory(plan.remember);
     }
     if (plan.playlist) await service.playCombatPlaylist(combatPlaylist);
-    else if (plan.music) await service.playMusic(plan.music, { fromPeak: plan.music === autoMusicUuid });
+    else if (plan.music) {
+      await service.playMusic(plan.music, { fromPeak: plan.music === autoMusicUuid });
+      if (plan.music === autoMusicUuid) watchDirected(plan.music);
+    }
   } catch (err) {
     console.error(`${MODULE_ID} | combat audio failed`, err);
   }

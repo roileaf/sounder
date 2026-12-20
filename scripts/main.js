@@ -154,7 +154,10 @@ Hooks.once('ready', () => {
     onTrackUpdate(track, changed);
     carryLoop(track, changed);
     if ('name' in changed || 'path' in changed || 'channel' in changed || 'repeat' in changed) return libraryChanged();
-    if (options?.render !== false && ('playing' in changed || 'pausedTime' in changed)) SounderApp.refresh(['deck', 'body']);
+    if (options?.render !== false && ('playing' in changed || 'pausedTime' in changed)) {
+      // The director offers music that isn't playing, so a track starting changes its suggestion.
+      SounderApp.refresh('playing' in changed ? ['deck', 'body', 'director'] : ['deck', 'body']);
+    }
   });
   // The director reads the scene, its darkness and combat.
   Hooks.on('canvasReady', () => {

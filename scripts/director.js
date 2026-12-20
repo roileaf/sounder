@@ -176,9 +176,12 @@ function uniqueNames(ranked, except = null) {
  * One music track plus up to `maxAmbience` ambience layers that complement each other:
  * a second layer only joins if it brings a tag the first lacks (rain on top of forest).
  */
-export function suggestMix(items, context, { history = {}, maxAmbience = 2, variant = 0 } = {}) {
+export function suggestMix(items, context, { history = {}, maxAmbience = 2, variant = 0, skipMusic = [] } = {}) {
   // A weak hint like "it's daytime" alone isn't enough to suggest anything.
-  const music = rank(items, context, { kind: 'music', history, limit: 8, minScore: 1 });
+  const skip = new Set(skipMusic);
+  const music = rank(items, context, { kind: 'music', history, limit: 8 + skip.size, minScore: 1 })
+    .filter((r) => !skip.has(r.item.uuid))
+    .slice(0, 8);
   // Ambience has to fit the place or weather: "it's night" alone would offer a city ship deck
   // for an underground tunnel.
   const telling = [...context.tags.keys()].filter((t) => t !== 'night' && t !== 'day' && t !== 'combat');

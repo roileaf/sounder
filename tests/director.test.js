@@ -351,3 +351,14 @@ test('music alternatives list each name once', () => {
   assert.equal(new Set(names).size, names.length, names.join(', '));
   assert.equal(mix.musicAlternatives.length, 2);
 });
+
+test('suggestMix can leave out music that is already playing', () => {
+  const ctx = contextTags({ sceneName: 'Ambush', inCombat: true });
+  const items = [
+    { uuid: 'f1', name: 'Battle One', path: 'f1.ogg', kind: 'music', tags: ['combat'] },
+    { uuid: 'f2', name: 'Battle Two', path: 'f2.ogg', kind: 'music', tags: ['combat'] },
+  ];
+  assert.equal(suggestMix(items, ctx).music.item.uuid, 'f1');
+  assert.equal(suggestMix(items, ctx, { skipMusic: ['f1'] }).music.item.uuid, 'f2', 'offers another fight track');
+  assert.equal(suggestMix(items, ctx, { skipMusic: ['f1', 'f2'] }).music, null);
+});
