@@ -4,6 +4,8 @@ A sound director for Foundry VTT (v13+): it knows your whole audio library, read
 
 Open Sounder from the button at the top of the **Playlists** sidebar (or bind a key under *Configure Controls*).
 
+**Full guide with screenshots: [the Sounder wiki](https://github.com/roileaf/sounder/wiki).**
+
 ## The deck
 
 Two slots show what the table hears:

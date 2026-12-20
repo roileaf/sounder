@@ -373,7 +373,8 @@
       "NoPadsHint": "Spot effects of the playing soundscape and your starred effects show up here as one-tap buttons.",
       "ShowLayers": "Show the layers and their volumes",
       "HideLayers": "Hide the layers",
-      "FromPlaylists": "Also playing from playlists"
+      "FromPlaylists": "Also playing from playlists",
+      "Close": "Close the mini player (drag it by any empty spot to move it)"
     },
     "OpenHint": "Click: Sounder window · Right-click: mini player",
     "Region": {

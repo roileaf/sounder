@@ -71,6 +71,9 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
         return track?.parent.stopSound(track);
       },
       toggleLayers: SounderMini.#onToggleLayers,
+      closeMini: function () {
+        return this.close();
+      },
     },
   };
 
@@ -233,7 +236,29 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       input.oninput = (ev) => service.setLayerLevel(ev.currentTarget.dataset.layerLevel, ev.currentTarget.value);
     }
     paintRanges(html);
+    this.#enableDrag();
     this.#remember({ open: true });
+  }
+
+  /** No title bar (it sits under a clock widget like one of its own): drag it by any empty spot. */
+  #enableDrag() {
+    const el = this.element;
+    if (el.dataset.sounderDrag) return;
+    el.dataset.sounderDrag = '1';
+    el.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || event.target.closest('button, input, a, select, [data-action], .window-resize-handle')) return;
+      event.preventDefault();
+      const start = { x: event.clientX, y: event.clientY, left: this.position.left, top: this.position.top };
+      el.classList.add('dragging');
+      const move = (ev) => this.setPosition({ left: start.left + ev.clientX - start.x, top: start.top + ev.clientY - start.y });
+      const up = () => {
+        el.classList.remove('dragging');
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
   }
 
   setPosition(position) {

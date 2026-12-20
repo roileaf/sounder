@@ -1965,6 +1965,11 @@ button.sounder-open {
 
 /* ---------- Mini player ---------- */
 #sounder-mini .window-content { padding: 0; }
+/* No title bar: it sits under a clock widget like a panel of its own, dragged by any empty spot. */
+#sounder-mini .window-header { display: none; }
+#sounder-mini { cursor: grab; }
+#sounder-mini.dragging { cursor: grabbing; }
+#sounder-mini :is(button, input, a) { cursor: pointer; }
 .sounder-mini-body { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px 6px; }
 .sounder-mini-row { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 2px; border-radius: 8px; }
 .sounder-mini-row + .sounder-mini-row { border-top: 1px solid var(--sd-line); border-radius: 0; }
