@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Turning loop on for a playing track works again: before, the track could still stop at its end instead of starting over. It happened with tracks that have silence at the end, which Sounder skips (*Skip silence at start and end*).
+
 ## 0.1.17
 
 - Loop no longer turns itself back on between tracks, even if you never pressed the loop button (or after a reload). When a track ends without looping, the next one starts with loop off too, even if its pack ships it set to repeat. Sounder never turns loop on unless you press the button.

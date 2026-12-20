@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { combatPlaylistChoices, planCombatEnd, planCombatStart } from '../scripts/combat-plan.js';
-import { effectiveFadeMs, formatTime, loopFor, nextLoop, shouldAdvance } from '../scripts/crossfade.js';
+import { effectiveFadeMs, formatTime, loopFor, nextLoop, shouldAdvance, trimSpan } from '../scripts/crossfade.js';
 import { desiredLayers, oneShotVolume, planLayerChanges } from '../scripts/mix.js';
 import { isWildcard, nextDelayMs, pickSrc, randomPan } from '../scripts/scheduler.js';
 
@@ -200,4 +200,12 @@ test('nextLoop: without a button press, a track after a non-looping one starts w
   assert.equal(nextLoop(null, null, true), null, 'no track before it: keep its own repeat');
   assert.equal(nextLoop(true, false, false), true, 'the button choice wins');
   assert.equal(nextLoop(false, true, true), false);
+});
+
+test('trimSpan: a track that starts without loop gets no end point, so turning loop on later still loops', () => {
+  const silence = { lead: 1, tail: 4 };
+  assert.deepEqual(trimSpan(silence, 120, { loop: false }), { loopStart: 1 });
+  assert.deepEqual(trimSpan(silence, 120, { loop: true }), { loopStart: 1, loopEnd: 116 });
+  assert.deepEqual(trimSpan({ lead: 0.1, tail: 0.1 }, 120, { loop: true }), {}, 'too little silence to cut');
+  assert.deepEqual(trimSpan(silence, NaN, { loop: true }), { loopStart: 1 }, 'unknown length: no end point');
 });

@@ -1,4 +1,5 @@
 import { levelFor, silenceFor } from './audio-analysis.js';
+import { trimSpan } from './crossfade.js';
 import { MODULE_ID } from './constants.js';
 import { getItem } from './library.js';
 import { SETTINGS, getSetting } from './settings.js';
@@ -64,15 +65,10 @@ function level(sound, path) {
 
 function trim(sound, path, options) {
   if (!getSetting(SETTINGS.trimSilence) || options.loopStart !== undefined) return;
-  Object.assign(options, trimWindow(path, sound.duration));
+  Object.assign(options, trimWindow(path, sound.duration, options.loop));
 }
 
 /** The part of a file worth playing: {loopStart, loopEnd}, either left out when there's nothing to cut. */
-export function trimWindow(path, duration) {
-  const { lead, tail } = silenceFor(path);
-  const known = Number.isFinite(duration) ? duration : null;
-  const out = {};
-  if (lead >= MIN_TRIM && (!known || lead < known / 2)) out.loopStart = lead;
-  if (tail >= MIN_TRIM && known && tail < known / 2) out.loopEnd = known - tail;
-  return out;
+export function trimWindow(path, duration, loop = false) {
+  return trimSpan(silenceFor(path), duration, { loop, minTrim: MIN_TRIM });
 }

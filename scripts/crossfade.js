@@ -61,6 +61,21 @@ export function nextLoop(choice, previous, repeat) {
   return loopFor(choice ?? (previous === false ? false : null), repeat);
 }
 
+/**
+ * Where to start and end a file to skip its silence: {loopStart, loopEnd}, each left out when
+ * there's nothing to cut. The end is only set for a track that starts looping: Foundry turns an end
+ * point on a non-looping track into a fixed play length that turning loop on later can't undo, so
+ * the track would stop instead of looping. (A track that plays once is moved on before its
+ * silence anyway.)
+ */
+export function trimSpan({ lead = 0, tail = 0 } = {}, duration, { loop = false, minTrim = 0.3 } = {}) {
+  const known = Number.isFinite(duration) ? duration : null;
+  const out = {};
+  if (lead >= minTrim && (!known || lead < known / 2)) out.loopStart = lead;
+  if (loop && tail >= minTrim && known && tail < known / 2) out.loopEnd = known - tail;
+  return out;
+}
+
 export function loopFor(choice, repeat) {
   if (choice === null || choice === undefined) return null;
   return !!repeat === choice ? null : choice;
