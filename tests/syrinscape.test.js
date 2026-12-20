@@ -105,3 +105,13 @@ test('mood volume scales each element from its own level, never flattens them', 
   assert.deepEqual([...scaleMood(base, 1)], [...base]);
   assert.deepEqual([...scaleMood(base, 0)].map(([, v]) => v), [0, 0, 0]);
 });
+
+test('paused Syrinscape entries survive the sync and normalizing', async () => {
+  const { normalizeSyrinscapeLive, reconcileLive } = await import('../scripts/syrinscape-catalog.js');
+  const live = normalizeSyrinscapeLive({ mood: { sid: 'm:1', name: 'River', paused: true }, layers: [{ sid: 'e:2', name: 'Rain', paused: true }, { sid: 'e:3', name: 'Wind' }] });
+  assert.equal(live.mood.paused, true);
+  assert.equal(live.layers[1].paused, undefined);
+  const next = reconcileLive(live, new Set());
+  assert.equal(next.mood.sid, 'm:1');
+  assert.deepEqual(next.layers.map((l) => l.sid), ['e:2']);
+});

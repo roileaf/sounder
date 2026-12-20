@@ -312,6 +312,10 @@
         "Name": "Music fits the moment",
         "Hint": "Outside combat, the director avoids loud, busy music for quiet scenes (night, calm, sad, mystery), using how each track was heard to sound."
       },
+      "layerPause": {
+        "Name": "Pause buttons on layers",
+        "Hint": "Each ambience layer in the mini player and the mixer gets a pause button: the layer goes quiet but stays listed, and play brings it back at its level. Syrinscape can only stop, so a paused Syrinscape sound starts over when played again."
+      },
       "miniPlaylistAmbience": {
         "Name": "Playlist ambience in the mini player",
         "Hint": "Ambience playing from a scene's own playlist (or any looping or ambience-tagged track) shows in the mini player's Ambience block, with its volume, instead of under \"Also playing from playlists\"."

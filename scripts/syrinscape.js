@@ -160,7 +160,7 @@ async function writeLive(patch) {
 
 export function isSyrinscapeLive(sid) {
   const live = getSyrinscapeLive();
-  return live.mood?.sid === sid || live.music?.sid === sid || live.layers.some((l) => l.sid === sid);
+  return [live.mood, live.music, ...live.layers].some((e) => e?.sid === sid && !e.paused);
 }
 
 function path(sid, verb) {
@@ -258,6 +258,28 @@ export function stopLive(sid) {
   });
 }
 
+/**
+ * Pause a mood or loop, or play it again. Syrinscape can only stop and play, so a paused
+ * entry is stopped but kept in the list; playing it again starts it over.
+ */
+export function togglePauseLive(sid) {
+  return guarded(async () => {
+    const live = getSyrinscapeLive();
+    const entry = [live.mood, ...live.layers].find((e) => e?.sid === sid);
+    if (!entry) return;
+    const paused = !entry.paused;
+    await (paused ? stop(sid) : play(sid));
+    const set = (e) => (e?.sid === sid ? { ...e, paused } : e);
+    await writeLive({ mood: set(live.mood), layers: live.layers.map(set) });
+    if (!paused && live.mood?.sid === sid) {
+      quietMoodMusic(sid);
+      // The mood comes back at its own levels; put the mood slider's level back on it.
+      const level = moodVolume(sid);
+      if (level !== 1) setTimeout(() => setMoodVolume(sid, level), 2500);
+    }
+  });
+}
+
 /** One-shots just fire. */
 export function fireElement(item) {
   return guarded(() => play(item.sid));
@@ -273,7 +295,8 @@ export function applySet({ mood = null, music = null, layers = [] } = {}) {
     const want = new Set([mood?.sid, music?.sid, ...layers.map((l) => l.sid)].filter(Boolean));
     const had = [live.mood, live.music, ...live.layers].filter(Boolean);
     await Promise.all(had.filter((e) => !want.has(e.sid)).map((e) => stop(e.sid).catch(() => null)));
-    const hadSet = new Set(had.map((e) => e.sid));
+    // A paused entry isn't playing: if the new set wants it, it has to start again.
+    const hadSet = new Set(had.filter((e) => !e.paused).map((e) => e.sid));
     for (const sid of want) if (!hadSet.has(sid)) await play(sid);
     await writeLive({ mood, music, layers });
   });

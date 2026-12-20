@@ -2263,3 +2263,10 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 .sounder-mini .sounder-mini-link .sounder-mini-unmatched { color: var(--sd-text); white-space: nowrap; }
 .sounder-mini .sounder-mini-link .sounder-mini-unmatched.concealed { opacity: 0.75; }
 .sounder-mini .sounder-mini-link .sounder-mini-unmatched i { margin-right: 2px; font-size: 0.85em; }
+
+/* Paused layers stay listed, dimmed, with their play button always showing. */
+.sounder-mini-layer.with-pause { grid-template-columns: minmax(0, 1fr) 84px 18px 18px; }
+.sounder-mix-row.with-pause { grid-template-columns: minmax(60px, 38%) 1fr 22px 22px; }
+.sounder-mini-layer.paused span, .sounder-mix-row.paused span,
+.sounder-mini-layer.paused input[type='range'], .sounder-mix-row.paused input[type='range'] { opacity: 0.45; }
+.sounder .sounder-mini-layer.paused button.sounder-pause, .sounder-mix-row.paused button.icon.small.sounder-pause { opacity: 1; }

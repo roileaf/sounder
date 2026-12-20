@@ -110,7 +110,7 @@ Hooks.once('ready', () => {
     const now = getActiveState();
     const idChanged = now.id !== last.id;
     const layersChanged =
-      now.extra.map((l) => l.id).join() !== last.extra.map((l) => l.id).join() || now.off.join() !== last.off.join();
+      now.extra.map((l) => l.id).join() !== last.extra.map((l) => l.id).join() || now.off.join() !== last.off.join() || now.paused.join() !== last.paused.join();
     const shapeChanged = idChanged || layersChanged || !!now.combat !== !!last.combat
       || (Object.keys(now.mix).length > 0) !== (Object.keys(last.mix).length > 0);
     last = now;

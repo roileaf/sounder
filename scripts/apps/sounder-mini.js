@@ -93,6 +93,8 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       applySuggestion: SounderMini.#onApplySuggestion,
       buildScape: () => service.buildSceneSoundscapeFromUI(),
       removeLayer: (_event, target) => service.removeLayer(target.dataset.layerId),
+      pauseLayer: (_event, target) => service.togglePauseLayer(target.dataset.layerId),
+      syrPause: (_event, target) => syr.togglePauseLive(target.dataset.sid),
       stopTrack: (_event, target) => {
         const track = fromUuidSync(target.dataset.uuid);
         return track?.parent.stopSound(track);
@@ -217,10 +219,10 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     const mix = [
       ...(scape?.layers ?? []).filter((l) => l.enabled && l.src && !state.off.includes(l.id)),
       ...state.extra,
-    ].map((l) => ({ id: l.id, name: l.name, level: state.mix[l.id] ?? l.volume }));
+    ].map((l) => ({ id: l.id, name: l.name, level: state.mix[l.id] ?? l.volume, paused: state.paused.includes(l.id) }));
     const syrMix = [
-      ...(live.mood ? [{ sid: live.mood.sid, name: live.mood.name, mood: true, level: syr.moodVolume(live.mood.sid) }] : []),
-      ...live.layers.map((l) => ({ sid: l.sid, name: l.name, level: syr.elementVolume(l.sid) ?? 1 })),
+      ...(live.mood ? [{ sid: live.mood.sid, name: live.mood.name, mood: true, level: syr.moodVolume(live.mood.sid), paused: !!live.mood.paused }] : []),
+      ...live.layers.map((l) => ({ sid: l.sid, name: l.name, level: syr.elementVolume(l.sid) ?? 1, paused: !!l.paused })),
     ];
     return {
       // Nothing of Sounder's playing: the ambience is the playlist's (a scene's own playlist).
@@ -233,6 +235,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       mix,
       syrMix,
       playlist,
+      pausable: !!getSetting(SETTINGS.layerPause),
     };
   }
 

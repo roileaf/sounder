@@ -174,3 +174,13 @@ test('a soundscape layer switched off for now stays silent; the rest play', () =
   const out = desiredLayers(scape, { master: 1, mix: {}, extra: [], off: ['a'] });
   assert.deepEqual(out.map((l) => l.id), ['b']);
 });
+
+test('a paused layer is silent but the others play; the state keeps the pause', async () => {
+  const { normalizeActiveState } = await import('../scripts/model.js');
+  const scape = { layers: [{ id: 'a', src: 'a.ogg', volume: 0.5, enabled: true }] };
+  const extra = [{ id: 'x', src: 'x.ogg', volume: 0.5, enabled: true }];
+  const out = desiredLayers(scape, { master: 1, mix: {}, extra, off: [], paused: ['x'] });
+  assert.deepEqual(out.map((l) => l.id), ['a']);
+  assert.deepEqual(normalizeActiveState({ paused: ['x', 'x', ''] }).paused, ['x']);
+  assert.deepEqual(normalizeActiveState({}).paused, []);
+});

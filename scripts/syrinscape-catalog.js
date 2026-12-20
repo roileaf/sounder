@@ -70,7 +70,7 @@ export function catalogItems(compact, { subcategories = null } = {}) {
 
 /** What Syrinscape is playing for us, as Sounder tracks it (Syrinscape has no "now playing" endpoint). */
 export function normalizeSyrinscapeLive(raw) {
-  const entry = (e) => (e && parseSid(e.sid) ? { sid: e.sid, name: String(e.name ?? '') } : null);
+  const entry = (e) => (e && parseSid(e.sid) ? { sid: e.sid, name: String(e.name ?? ''), ...(e.paused ? { paused: true } : {}) } : null);
   const layers = Array.isArray(raw?.layers) ? raw.layers.map(entry).filter(Boolean) : [];
   return {
     mood: entry(raw?.mood),
@@ -107,7 +107,8 @@ export function parseSyrinscapeState(raw) {
  * or a mood that replaced it). Entries started a moment ago are kept: Syrinscape's state can lag.
  */
 export function reconcileLive(live, playing, recentSids = new Set()) {
-  const keep = (e) => !!e && (playing.has(e.sid) || recentSids.has(e.sid));
+  // Paused entries aren't playing on purpose; they stay until resumed or removed.
+  const keep = (e) => !!e && (e.paused || playing.has(e.sid) || recentSids.has(e.sid));
   return {
     mood: keep(live.mood) ? live.mood : null,
     music: keep(live.music) ? live.music : null,

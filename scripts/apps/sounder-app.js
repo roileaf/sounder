@@ -135,6 +135,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       stopEverything: SounderApp.#onStopEverything,
       stopOther: SounderApp.#onStopOther,
       removeLayer: SounderApp.#onRemoveLayer,
+      pauseLayer: (_event, target) => service.togglePauseLayer(target.dataset.layerId),
+      syrPause: (_event, target) => syr.togglePauseLive(target.dataset.sid),
       saveLive: SounderApp.#onSaveLive,
       applySuggestion: SounderApp.#onApplySuggestion,
       altMusic: SounderApp.#onAltMusic,
@@ -310,10 +312,10 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const localLayers = [
       ...(scape?.layers ?? []).filter((l) => l.enabled && l.src && !state.off.includes(l.id)),
       ...state.extra,
-    ].map((l) => ({ id: l.id, name: l.name, level: state.mix[l.id] ?? l.volume, removable: true }));
+    ].map((l) => ({ id: l.id, name: l.name, level: state.mix[l.id] ?? l.volume, removable: true, paused: state.paused.includes(l.id) }));
     const syrLayers = [
-      ...(syrLive.mood ? [{ sid: syrLive.mood.sid, name: syrLive.mood.name, mood: true, level: syr.moodVolume(syrLive.mood.sid) }] : []),
-      ...syrLive.layers.map((l) => ({ sid: l.sid, name: l.name, level: syr.elementVolume(l.sid) ?? 1 })),
+      ...(syrLive.mood ? [{ sid: syrLive.mood.sid, name: syrLive.mood.name, mood: true, level: syr.moodVolume(syrLive.mood.sid), paused: !!syrLive.mood.paused }] : []),
+      ...syrLive.layers.map((l) => ({ sid: l.sid, name: l.name, level: syr.elementVolume(l.sid) ?? 1, paused: !!l.paused })),
     ];
     // Element levels are fetched once, then the deck redraws with them.
     const unknown = [syrLive.music, ...syrLive.layers].filter((e) => e && syr.elementVolume(e.sid) === null).map((e) => e.sid);
@@ -327,6 +329,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       ambienceIcon: scape?.icon ?? 'fa-solid fa-wind',
       layers: localLayers,
       syrLayers,
+      pausable: !!getSetting(SETTINGS.layerPause),
       showMaster: localLayers.length > 0,
       master: state.master,
       inCombat: !!state.combat,

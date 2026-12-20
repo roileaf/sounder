@@ -126,6 +126,8 @@ export function normalizeActiveState(raw = {}) {
     extra: (Array.isArray(raw?.extra) ? raw.extra : []).map((l) => normalizeLayer(l)).filter((l) => l.src),
     // The soundscape's own layers switched off for now; the saved soundscape keeps them.
     off: [...new Set((Array.isArray(raw?.off) ? raw.off : []).map(str).filter(Boolean))],
+    // Layers paused for now: silent, but still listed so one click brings them back.
+    paused: [...new Set((Array.isArray(raw?.paused) ? raw.paused : []).map(str).filter(Boolean))],
     combat: raw?.combat
       ? {
           previousId: str(raw.combat.previousId) || null,

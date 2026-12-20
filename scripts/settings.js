@@ -45,6 +45,7 @@ export const SETTINGS = Object.freeze({
   directorIntensity: 'directorIntensity',
   miniCreatureSounds: 'miniCreatureSounds',
   miniPlaylistAmbience: 'miniPlaylistAmbience',
+  layerPause: 'layerPause',
   compendiumPlaylists: 'compendiumPlaylists',
   mgsSounds: 'mgsSounds',
   dscrybSounds: 'dscrybSounds',
@@ -294,6 +295,14 @@ export function registerSettings() {
     type: Boolean,
     default: true,
     requiresReload: true,
+  });
+  reg(SETTINGS.layerPause, {
+    name: name('layerPause'),
+    hint: hint('layerPause'),
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
   });
   reg(SETTINGS.miniPlaylistAmbience, {
     name: name('miniPlaylistAmbience'),

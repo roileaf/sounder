@@ -26,6 +26,7 @@ function requireGM() {
 async function writeState(patch) {
   // Starting a soundscape (or none) brings back any of its layers switched off before.
   if ('id' in patch && !('off' in patch)) patch = { ...patch, off: [] };
+  if ('id' in patch && !('paused' in patch)) patch = { ...patch, paused: [] };
   const state = normalizeActiveState({ ...getActiveState(), ...patch });
   await setSetting(SETTINGS.activeState, state);
   return state;
@@ -158,11 +159,20 @@ export async function toggleLayer(uuid) {
 export async function removeLayer(layerId) {
   requireGM();
   const state = getActiveState();
+  const paused = state.paused.filter((id) => id !== layerId);
   if (state.extra.some((l) => l.id === layerId)) {
-    await writeState({ extra: state.extra.filter((l) => l.id !== layerId) });
+    await writeState({ extra: state.extra.filter((l) => l.id !== layerId), paused });
   } else if (getSoundscape(state.id)?.layers.some((l) => l.id === layerId)) {
-    await writeState({ off: [...state.off, layerId] });
+    await writeState({ off: [...state.off, layerId], paused });
   }
+}
+
+/** Pause a layer (it fades out but stays listed), or bring it back. */
+export async function togglePauseLayer(layerId) {
+  requireGM();
+  const state = getActiveState();
+  const paused = state.paused.includes(layerId) ? state.paused.filter((id) => id !== layerId) : [...state.paused, layerId];
+  await writeState({ paused });
 }
 
 /** Apply a director suggestion: its music and its ambience layers, replacing the live mix. */

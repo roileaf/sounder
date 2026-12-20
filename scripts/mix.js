@@ -13,7 +13,7 @@ const EPSILON = 0.005;
 export function desiredLayers(soundscape, state) {
   const master = state?.master ?? 1;
   const mix = state?.mix ?? {};
-  const off = new Set(state?.off ?? []);
+  const off = new Set([...(state?.off ?? []), ...(state?.paused ?? [])]);
   const out = [];
   for (const layer of [...(soundscape?.layers ?? []), ...(state?.extra ?? [])]) {
     if (!layer.enabled || !layer.src || off.has(layer.id)) continue;
