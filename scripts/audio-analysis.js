@@ -359,15 +359,17 @@ export async function analyzeLibrary({ force = false } = {}) {
   if (status.running || !game.user.isGM) return;
   if (!loaded) await loadAnalysis();
   const order = { music: 0, sting: 1, ambience: 2, sfx: 3 };
-  const queue = [...new Map(getLibrary().filter((i) => i.path && i.source !== 'syrinscape').map((i) => [i.path, i])).values()]
+  const files = [...new Map(getLibrary().filter((i) => i.path && i.source !== 'syrinscape').map((i) => [i.path, i])).values()];
+  const queue = files
     .filter((i) => force || needsListening(i.path))
     .sort((a, b) => (order[a.kind] ?? 4) - (order[b.kind] ?? 4))
     .map((i) => i.path);
   if (!queue.length) return;
   stopRequested = false;
-  Object.assign(status, { running: true, done: 0, total: queue.length });
+  // Count the whole library, so after a reload it reads "214 of 1322", not "3 of 1111".
+  Object.assign(status, { running: true, done: files.length - queue.length, total: files.length });
   Hooks.callAll(`${MODULE_ID}.analysisProgress`, analysisStatus());
-  console.log(`${MODULE_ID} | listening to ${queue.length} tracks in the background`);
+  console.log(`${MODULE_ID} | listening to ${queue.length} of ${files.length} tracks in the background`);
   let unsaved = 0;
   try {
     for (const path of queue) {
@@ -380,7 +382,7 @@ export async function analyzeLibrary({ force = false } = {}) {
       }
       status.done += 1;
       unsaved += 1;
-      if (unsaved >= 25) {
+      if (unsaved >= 10) {
         unsaved = 0;
         await save().catch((err) => console.warn(`${MODULE_ID} | saving audio analysis failed`, err));
         changed();
