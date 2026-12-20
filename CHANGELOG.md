@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Loop button beside skip in the music card and the mini player: the playing track plays again from the start instead of moving on (Foundry's own repeat), and the director leaves it alone. Setting: "Loop button".
+
 ## 0.1.13
 
 - The library flows into two or more columns when the Sounder window is wide; a narrow window stays one column. Setting: "Library in columns".

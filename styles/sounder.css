@@ -2470,3 +2470,15 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 .sounder-list.columns > .sounder-row {
   min-width: 0;
 }
+
+/* Loop button: lit while the playing track repeats. */
+.sounder .sounder-loop.on {
+  color: var(--sd-amber);
+  background: var(--sd-amber-soft);
+}
+.sounder .sounder-loop:not(.on) {
+  color: var(--sd-text-faint);
+}
+.sounder .sounder-loop:not(.on):hover {
+  color: var(--sd-text);
+}

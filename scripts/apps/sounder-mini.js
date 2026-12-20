@@ -75,6 +75,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     actions: {
       pause: SounderMini.#onPause,
       next: SounderMini.#onNext,
+      loop: SounderMini.#onLoop,
       stopMusic: () => service.stopMusic(),
       syrStop: (_event, target) => syr.stopLive(target.dataset.sid),
       stopAmbience: async () => {
@@ -196,6 +197,8 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
         source: track.parent.name,
         paused: !track.playing,
         canSkip: track.parent.sounds.size > 1,
+        canLoop: getSetting(SETTINGS.loopButton),
+        loop: !!track.repeat,
         volume: foundry.audio.AudioHelper.volumeToInput(track.volume),
       };
     }
@@ -415,6 +418,13 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onNext(_event, target) {
     return music.skip(fromUuidSync(target.closest('[data-uuid]')?.dataset.uuid), 1);
+  }
+
+  /** Loop the playing track (Foundry's own repeat flag), or let it move on again. */
+  static async #onLoop(_event, target) {
+    await music.toggleRepeat(fromUuidSync(target.closest('[data-uuid]')?.dataset.uuid));
+    SounderMini.refresh();
+    SounderApp.refresh(['deck']);
   }
 
   static #onApplySuggestion(_event, target) {

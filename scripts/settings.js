@@ -49,6 +49,7 @@ export const SETTINGS = Object.freeze({
   moodParts: 'moodParts',
   sampleRings: 'sampleRings',
   libraryColumns: 'libraryColumns',
+  loopButton: 'loopButton',
   directorContinues: 'directorContinues',
   compendiumPlaylists: 'compendiumPlaylists',
   mgsSounds: 'mgsSounds',
@@ -328,6 +329,18 @@ export function registerSettings() {
     config: true,
     type: Boolean,
     default: true,
+  });
+  reg(SETTINGS.loopButton, {
+    name: name('loopButton'),
+    hint: hint('loopButton'),
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => {
+      foundry.applications.instances.get('sounder-app')?.render({ parts: ['deck'] });
+      foundry.applications.instances.get('sounder-mini')?.render();
+    },
   });
   reg(SETTINGS.libraryColumns, {
     name: name('libraryColumns'),

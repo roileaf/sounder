@@ -316,6 +316,10 @@
         "Name": "The director keeps the music going",
         "Hint": "When music the director picked ends, the director plays the next best fit for the scene (not one heard lately) instead of the next track in its playlist. Music you start yourself follows its playlist."
       },
+      "loopButton": {
+        "Name": "Loop button",
+        "Hint": "A loop button beside skip in the music card and the mini player: the playing track plays again from the start instead of moving on (Foundry's own repeat), and the director leaves it alone."
+      },
       "libraryColumns": {
         "Name": "Library in columns",
         "Hint": "When the Sounder window is wide, the library list flows into two or more columns, so more sounds fit on screen. A narrow window stays one column."
@@ -401,6 +405,11 @@
       "NotConnected": "Syrinscape not connected",
       "InLibrary": "{count} Syrinscape sounds in the library",
       "OtherCount": "{count} started outside Sounder"
+    },
+    "Loop": {
+      "Label": "Loop this track",
+      "Off": "Loop this track: it plays again from the start instead of moving on",
+      "On": "Looping: click to let it move on when it ends"
     },
     "StopEverythingHint": "Fade out all music, ambience and Syrinscape for everyone",
     "Source": {

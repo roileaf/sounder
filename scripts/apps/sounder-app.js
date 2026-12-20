@@ -129,6 +129,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       pause: SounderApp.#onPause,
       stopTrack: SounderApp.#onStopTrack,
       next: SounderApp.#onNext,
+      loop: SounderApp.#onLoop,
       seek: SounderApp.#onSeek,
       stopMusic: SounderApp.#onStopMusic,
       stopAmbience: SounderApp.#onStopAmbience,
@@ -357,6 +358,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
         duration: known ? formatTime(duration) : null,
         pct: known ? Math.min(100, (time / duration) * 100) : 0,
         canSkip: main.parent.sounds.size > 1,
+        canLoop: getSetting(SETTINGS.loopButton),
+        loop: !!main.repeat,
       };
     } else if (syrLive.music) {
       musicCtx = {
@@ -1151,6 +1154,13 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onNext(_event, target) {
     return music.skip(fromUuidSync(SounderApp.#uuid(target)), 1);
+  }
+
+  /** Loop the playing track (Foundry's own repeat flag), or let it move on again. */
+  static async #onLoop(_event, target) {
+    await music.toggleRepeat(fromUuidSync(SounderApp.#uuid(target)));
+    SounderApp.refresh(['deck']);
+    SounderMini.refresh();
   }
 
   static #onSeek(event, target) {
