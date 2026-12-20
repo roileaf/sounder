@@ -260,6 +260,11 @@ const VOCAL_WORDS = new Set([
 ]);
 
 /** Sounds of a creature fighting or dying: fine in a fight, wrong as background. */
+/** Sounds of flight: wings and buzzing fit only creatures that fly. */
+const FLIGHT_WORDS = new Set(['fly', 'flies', 'flyby', 'flying', 'buzz', 'buzzing', 'wing', 'wings', 'flap', 'flapping', 'flutter', 'swoop']);
+/** Words that say a creature flies (its name, traits or kin). */
+const FLYERS = new Set(['fly', 'buzz', 'wing', 'winged', 'flying', 'bee', 'wasp', 'hornet', 'mosquito', 'bat', 'bird', 'hawk', 'crow', 'raven', 'owl', 'eagle', 'vulture', 'harpy', 'dragon', 'wyvern', 'drake', 'pegasus', 'griffon', 'gryphon', 'roc', 'sprite', 'pixie', 'fairy', 'imp', 'mephit', 'gargoyle', 'insect', 'swarm', 'air']);
+
 const STRIKE_WORDS = new Set([
   'attack', 'attacks', 'bite', 'bites', 'claw', 'claws', 'slash', 'swing', 'hit', 'hits', 'impact', 'punch', 'kick', 'stab', 'death',
   'dies', 'die', 'dying', 'killed', 'hurt', 'pain', 'injured', 'spell', 'cast', 'casting', 'explode', 'explosion', 'charge', 'stomp',
@@ -313,12 +318,12 @@ export const CREATURE_KIN = Object.freeze({
   bear: ['bear'],
   boar: ['boar', 'pig'],
   spider: ['spider', 'skitter'],
-  centipede: ['centipede', 'insect', 'skitter', 'scuttle', 'chitter'],
-  scorpion: ['scorpion', 'insect', 'skitter', 'chitter'],
-  beetle: ['beetle', 'insect', 'chitter'],
-  ant: ['ant', 'insect', 'chitter'],
+  centipede: ['centipede', 'skitter', 'scuttle', 'chitter'],
+  scorpion: ['scorpion', 'skitter', 'chitter'],
+  beetle: ['beetle', 'chitter'],
+  ant: ['ant', 'chitter'],
   wasp: ['wasp', 'bee', 'buzz', 'insect'],
-  vermin: ['rat', 'insect', 'skitter', 'squeak'],
+  vermin: ['rat', 'skitter', 'squeak'],
   worm: ['worm', 'slither'],
   insect: ['insect', 'swarm', 'buzz'],
   bird: ['bird', 'hawk', 'crow', 'raven'],
@@ -464,11 +469,14 @@ export function creatureWords(creatures, kin = CREATURE_KIN) {
 export function suggestCreatureEffects(items, words, { limit = 2, exclude = [], fight = false } = {}) {
   if (!words.size) return [];
   const skip = new Set(exclude);
+  const flies = [...words.keys()].some((w) => FLYERS.has(w) || FLYERS.has(creatureStem(w)));
   const groups = new Map();
   for (const item of items) {
     if (item.kind !== 'sfx') continue;
     const tokens = tokenize(item.name);
     if (!fight && tokens.some((t) => STRIKE_WORDS.has(t))) continue;
+    // A centipede doesn't buzz past: wings and flybys only for creatures that fly.
+    if (!flies && tokens.some((t) => FLIGHT_WORDS.has(t))) continue;
     // The best of its words: "Bog Mummy" is a mummy (a trait), not a bog (a name).
     const best = (list) =>
       list

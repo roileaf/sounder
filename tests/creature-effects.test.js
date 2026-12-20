@@ -144,3 +144,11 @@ test("a creature's own name beats the noises it's known for", () => {
   const found = suggestCreatureEffects([sfx('Lemur Howl'), sfx('Wolf Howl')], words, { limit: 2 });
   assert.equal(found[0].name, 'Wolf Howl');
 });
+
+test('crawlers get no flying-insect sounds; flyers keep them', () => {
+  const items = [sfx('Insect Fly Close Range Buzz'), syr('Insect Flyby', 'Swarms'), sfx('Centipede Skitter'), sfx('Wasp Buzz')];
+  const crawler = suggestCreatureEffects(items, creatureWords([{ name: 'Giant Centipede', traits: ['animal'] }]), { limit: 4 });
+  assert.deepEqual(crawler.map((s) => s.name), ['Centipede Skitter']);
+  const wasp = suggestCreatureEffects(items, creatureWords([{ name: 'Giant Wasp', traits: ['animal'] }]), { limit: 4 });
+  assert.ok(wasp.some((s) => s.name === 'Wasp Buzz'));
+});
