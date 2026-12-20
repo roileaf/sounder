@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.19
 
 - Fight music doesn't fall silent any more. When a fight track the director picked ends, it plays the next fight track for how the fight stands (setting: *The director keeps the music going*). This covers music from the director's suggestion, from combat start and from a fight getting harder. A combat playlist or soundscape you set up still carries the fight's music itself.
 - The director's suggestion skips music that's already playing, so after you press Play it offers another track instead of the one you hear.
