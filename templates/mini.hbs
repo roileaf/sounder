@@ -86,6 +86,9 @@
       {{#if creatures.open}}
         {{#each creatures.groups}}
           {{#if ../creatures.labelled}}<div class="sounder-mini-creature-name" data-sounder-overflow>{{creature}}</div>{{/if}}
+          {{#unless sounds.length}}
+            <button type="button" class="sounder-mini-idle sounder-mini-link" data-action="creatureSounds" data-tooltip="SOUNDER.Creatures.Open"><i class="fa-solid fa-paw"></i> {{localize "SOUNDER.Mini.NoCreatureSounds"}}</button>
+          {{/unless}}
           <div class="sounder-mini-creature-sounds">
             {{#each sounds}}
               <span class="sounder-mini-creature {{#if syrinscape}}syr{{/if}}" data-uuids="{{uuidList}}">

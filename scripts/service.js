@@ -605,6 +605,7 @@ export function creatureSoundsNow({ perCreature = 3, limit = 8 } = {}) {
   return {
     focus: picked.length ? [...new Set(picked.map((t) => t.actor.name))].join(', ') : null,
     count: creatures.length,
+    creatures: creatures.map((c) => c.name),
     sounds: sounds.slice(0, picked.length ? limit + 4 : limit),
   };
 }

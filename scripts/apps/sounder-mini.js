@@ -136,16 +136,19 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     const key = `${libraryVersion()}|${scene?.id}|${tokens}|${picked}|${JSON.stringify(getSetting(SETTINGS.creatureKin))}|${game.combats.active?.started}`;
     if (this.#creatureCache?.key !== key) this.#creatureCache = { key, value: service.creatureSoundsNow() };
     const value = this.#creatureCache.value;
-    if (!value.sounds.length && !value.focus) return null;
+    // Every creature on the scene shows, those without a sound too (with a way to link one).
+    if (!value.count) return null;
     const open = getSetting(SETTINGS.miniState)?.creaturesOpen !== false;
     const reviewing = (uuids) => uuids.some((u) => (isSyrinscapeUuid(u) ? syr.isPreviewingSyrinscape(getItem(u)?.sid) : runner.isPreviewing(u)));
     const sounds = value.sounds.map((s) => ({ ...s, uuidList: s.uuids.join(','), reviewing: reviewing(s.uuids), tip: game.i18n.format('SOUNDER.Mini.PlayCreature', { name: s.name, creature: s.creature, variants: s.uuids.length > 1 ? ` · ${s.uuids.length}` : '' }) + (s.syrinscape ? ' · Syrinscape' : '') }));
     // Under each creature's name, so it's clear which sound is whose.
-    const groups = [];
+    const groups = (value.creatures ?? []).map((creature) => ({ creature, sounds: [] }));
     for (const sound of sounds) {
       const group = groups.find((g) => g.creature === sound.creature) ?? groups[groups.push({ creature: sound.creature, sounds: [] }) - 1];
       group.sounds.push(sound);
     }
+    // Creatures with sounds first; the ones still waiting for a link after them.
+    groups.sort((a, b) => Number(!a.sounds.length) - Number(!b.sounds.length));
     return { ...value, open, groups, labelled: groups.length > 1 || !value.focus };
   }
 
