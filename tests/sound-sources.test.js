@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { folderItems, isAudioPath } from '../scripts/folder-sounds.js';
+import { disabledPlaylistModules, folderItems, isAudioPath } from '../scripts/folder-sounds.js';
 
 const folder = { path: 'modules/soundfxlibrary', source: 'SoundFx Library' };
 const folderOf = () => folder;
@@ -96,4 +96,48 @@ test("dScryb's catalogue becomes library items, only what the account owns", asy
   assert.ok(forest.repeat);
   assert.ok(!sword.repeat);
   assert.equal(sword.source, 'dscryb');
+});
+
+test('installed music modules that are off are listed from their folders', () => {
+  const modules = [
+    { id: 'sounder', active: false, packs: [{ type: 'Playlist' }] },
+    { id: 'tavern-music', title: 'Tavern Music', active: false, packs: new Set([{ type: 'Playlist' }]) },
+    { id: 'on-music', active: true, packs: [{ type: 'Playlist' }] },
+    { id: 'maps', active: false, packs: [{ type: 'Scene' }] },
+    { id: 'bare', active: false },
+  ];
+  assert.deepEqual(disabledPlaylistModules(modules, 'sounder'), [{ path: 'modules/tavern-music', source: 'Tavern Music', playlists: true }]);
+});
+
+test("a playlist module's files are music unless their folder says otherwise", () => {
+  const folder = { path: 'modules/tavern-music', source: 'Tavern Music', playlists: true };
+  const [song, fx] = folderItems(['modules/tavern-music/audio/Merry Jig.ogg', 'modules/tavern-music/sfx/Mug Clink.ogg'], { folderOf: () => folder });
+  assert.equal(song.kind, 'music');
+  assert.equal(fx.kind, 'sfx');
+  const [door, fx2, amb] = folderItems(
+    ['modules/tavern-music/assets/sounds/Door-Stone.ogg', 'modules/tavern-music/sounds/sound-fx/misc/Bell.ogg', 'modules/tavern-music/sounds/ambiences/Market.ogg'],
+    { folderOf: () => folder },
+  );
+  assert.equal(door.kind, 'sfx');
+  assert.equal(fx2.kind, 'sfx');
+  assert.equal(amb.kind, 'ambience');
+  const [plain] = folderItems(['sounds/Door Creak.ogg'], { folderOf: () => ({ path: 'sounds', source: 'x' }) });
+  assert.equal(plain.kind, 'sfx', 'other sound folders still default to effects');
+});
+
+test('file names read as titles', async () => {
+  const { fileTitle } = await import('../scripts/folder-sounds.js');
+  assert.equal(fileTitle('bw_nihon_combat_music_loop_01.ogg'), 'Nihon Combat Music 01');
+  assert.equal(fileTitle('bw_nihon_buddhist_chant_01_loop.ogg'), 'Nihon Buddhist Chant 01');
+  assert.equal(fileTitle('Abandoned-Shack-(with-fireplace).ogg'), 'Abandoned Shack (with fireplace)');
+  assert.equal(fileTitle("01 Highlander's Fate.mp3"), "01 Highlander's Fate");
+  assert.equal(fileTitle('loop.ogg'), 'loop');
+});
+
+test('a descriptive numbered file keeps its own name, a bare one takes its folder', () => {
+  const folder = { path: 'modules/towns', source: 'Towns', playlists: true };
+  const [nihon, rat] = folderItems(['modules/towns/maps/00-nihon-audio-loops/bw_nihon_combat_music_loop_01.ogg', 'modules/towns/sounds/Rat/Rat_11.ogg'], { folderOf: () => folder });
+  assert.equal(nihon.name, 'Nihon Combat Music 01');
+  assert.equal(nihon.repeat, true);
+  assert.equal(rat.name, 'Rat 11');
 });

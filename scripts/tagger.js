@@ -200,7 +200,7 @@ export function withTagOverride(item, overrides) {
 export function classifyKind({ path = '', name = '', playlistName = '', channel = '', repeat = false, soundboard = false }) {
   const p = String(path).toLowerCase();
   const text = `${p} ${String(name).toLowerCase()} ${String(playlistName).toLowerCase()}`;
-  if (/(^|[/_-])(sfx|soundfx|sound-?effects?|effects?|foley)([/_-]|$)/.test(p) || /soundfxlibrary|door-sounds|creature-sounds/.test(p)) {
+  if (/(^|[/_-])(sfx|soundfx|sound-?fx|sound-?effects?|effects?|foley)([/_-]|$)/.test(p) || /soundfxlibrary|door-sounds|creature-sounds/.test(p)) {
     // Packs keep loops (rivers, fires) in their effects folder too; one that repeats on the
     // environment channel is ambience.
     return channel === 'environment' && repeat ? 'ambience' : 'sfx';

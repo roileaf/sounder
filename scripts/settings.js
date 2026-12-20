@@ -54,6 +54,7 @@ export const SETTINGS = Object.freeze({
   trpgMusic: 'trpgMusic',
   dscrybSounds: 'dscrybSounds',
   soundModules: 'soundModules',
+  disabledModuleSounds: 'disabledModuleSounds',
   soundFolders: 'soundFolders',
   folderIndex: 'folderIndex',
   syrinscapeGenres: 'syrinscapeGenres',
@@ -257,6 +258,15 @@ export function registerSettings() {
   reg(SETTINGS.compendiumPlaylists, {
     name: name('compendiumPlaylists'),
     hint: hint('compendiumPlaylists'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    requiresReload: true,
+  });
+  reg(SETTINGS.disabledModuleSounds, {
+    name: name('disabledModuleSounds'),
+    hint: hint('disabledModuleSounds'),
     scope: 'world',
     config: true,
     type: Boolean,

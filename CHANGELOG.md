@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Music modules you installed but didn't enable in this world still join the library: Foundry hides their playlist compendiums, so Sounder lists the files in their folders (music unless the folder says effects). Tabletop RPG Music packs get their titles and tags this way too. Setting: "Music modules that are off".
+- Files listed from folders get readable names: "bw_nihon_combat_music_loop_01" is now "Nihon Combat Music 01". A folder that only holds files ("audio-loops", "sounds") no longer replaces the file's own name. Music Sounder adds to its own playlist gets the same name.
+
 ## 0.1.9
 
 - Tabletop RPG Music: tracks from its packs (Patreon, Marketplace, the free module), in playlists or compendiums, get the composer's own tags (setting, type, timbre, scene, mood) from the Filter & Importer module's data, so the director matches them better. Setting: "Tabletop RPG Music tags".

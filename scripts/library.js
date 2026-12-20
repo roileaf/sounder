@@ -7,7 +7,7 @@ import { mgsItems, mgsTagsFor } from './mgs.js';
 import { SETTINGS, getSetting } from './settings.js';
 import { syrinscapeItems } from './syrinscape.js';
 import { classifyKind, tagTrack, withTagOverride } from './tagger.js';
-import { trpgTagsFor } from './trpg-music.js';
+import { trpgTagsFor, trpgTitleFor } from './trpg-music.js';
 
 /**
  * Index of every playlist track in the world, tagged and classified.
@@ -121,7 +121,15 @@ export function getLibrary() {
   for (const item of [...folderSoundItems(), ...dscrybLibraryItems()]) {
     if (known.has(item.path)) continue;
     known.add(item.path);
-    items.push({ ...item, tags: [...item.tags] });
+    // Tabletop RPG Music files listed from a pack's folder get their title and the composer's tags.
+    const title = trpgTitleFor(item.path);
+    const extra = trpgTagsFor(item.path, title ?? item.name).filter((t) => !item.tags.includes(t));
+    items.push({
+      ...item,
+      name: title ?? item.name,
+      tags: [...item.tags, ...extra],
+      search: extra.length || title ? `${title ?? ''} ${item.search} ${extra.join(' ')}`.trim() : item.search,
+    });
   }
   // How a track sounds (when Sounder has listened to it) adds mood tags to music and gives every
   // file its real length.

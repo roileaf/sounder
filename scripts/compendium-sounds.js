@@ -1,4 +1,6 @@
 import { MODULE_ID } from './constants.js';
+import { fileTitle, folderSoundItems } from './folder-sounds.js';
+import { trpgTitleFor } from './trpg-music.js';
 import { SETTINGS, getSetting } from './settings.js';
 
 /**
@@ -105,7 +107,8 @@ async function fileTrack(path) {
     mode: CONST.PLAYLIST_MODES.DISABLED,
     flags: { [MODULE_ID]: { folderMusic: true } },
   });
-  const name = decodeURIComponent(path.split('/').at(-1)).replace(/\.[a-z0-9]+$/i, '');
+  // The name the library shows for the file (its pack's title, or a readable file name).
+  const name = trpgTitleFor(path) ?? folderSoundItems().find((i) => i.path === path)?.name ?? fileTitle(path.split('/').at(-1));
   const [sound] = await playlist.createEmbeddedDocuments('PlaylistSound', [{ name, path, channel: 'music' }]);
   return sound ?? null;
 }

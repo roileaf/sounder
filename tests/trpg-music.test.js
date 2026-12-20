@@ -54,3 +54,10 @@ test('the composer\'s mood and scene words become Sounder tags', async () => {
   assert.ok(tags('epic').includes('heroic') && !tags('epic').includes('boss'));
   assert.ok(tags('boss').includes('boss'));
 });
+
+test('titles are found by file name for files listed from a folder', async () => {
+  const { indexTitles } = await import('../scripts/trpg-music.js');
+  const titles = indexTitles([{ title: 'Above the Ruins', file: 'AbovetheRuins.mp3' }, { title: "Oracle's Curse" }]);
+  assert.equal(titles.get('abovetheruins'), 'Above the Ruins');
+  assert.equal(titles.get('oraclescurse'), "Oracle's Curse");
+});

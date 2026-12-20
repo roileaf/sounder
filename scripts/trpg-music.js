@@ -15,8 +15,9 @@ import { tagTrack } from './tagger.js';
 const FILTER = 'tabletop-rpg-music-filter';
 const CATALOGUE = `modules/${FILTER}/data/catalogue.json`;
 
-/** normalized title or file name → the composer's tag words */
+/** normalized title or file name → the composer's tag words, and → the track's title */
 let tagsByKey = new Map();
+let titlesByKey = new Map();
 
 /** Titles and file names compare as lowercase letters and digits ("Oracle's Curse" = OraclesCurse.ogg). */
 export const trpgKey = (text) =>
@@ -57,6 +58,15 @@ export function indexEntries(entries, index = new Map()) {
   return index;
 }
 
+/** Index entries' titles by their file names, for files listed from a folder. */
+export function indexTitles(entries, index = new Map()) {
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    if (!entry?.title) continue;
+    for (const key of [fileKey(entry.file), fileKey(entry.loopFile), trpgKey(entry.title)].filter(Boolean)) if (!index.has(key)) index.set(key, String(entry.title));
+  }
+  return index;
+}
+
 /** The tag words for a pack file, by its file name, its name without "loop", or the sound's name. */
 export function wordsFor(index, path, name) {
   if (!index.size || !isTrpgPath(path)) return [];
@@ -73,30 +83,44 @@ async function readJson(url) {
   return res.json();
 }
 
-/** Read the importer's catalogue and every installed pack's tracks file. */
+/** Read the importer's catalogue and every installed pack's tracks file, enabled or not. */
 export async function loadTrpg() {
   tagsByKey = new Map();
+  titlesByKey = new Map();
   if (!getSetting(SETTINGS.trpgMusic)) return;
   const index = new Map();
-  if (game.modules.get(FILTER)?.active) {
+  const titles = new Map();
+  if (game.modules.get(FILTER)) {
     try {
       const catalogue = await readJson(CATALOGUE);
-      indexEntries(Array.isArray(catalogue) ? catalogue : catalogue?.tracks, index);
+      const entries = Array.isArray(catalogue) ? catalogue : catalogue?.tracks;
+      indexEntries(entries, index);
+      indexTitles(entries, titles);
     } catch (err) {
       console.warn(`${MODULE_ID} | Tabletop RPG Music catalogue unavailable`, err);
     }
   }
   for (const mod of game.modules) {
-    const cfg = mod.active ? mod.flags?.[FILTER] : null;
+    const cfg = mod.flags?.[FILTER];
     if (!cfg?.tracks) continue;
     try {
       const data = await readJson(`modules/${mod.id}/${String(cfg.tracks).replace(/^\/+/, '')}`);
-      indexEntries(Array.isArray(data) ? data : data?.tracks, index);
+      const entries = Array.isArray(data) ? data : data?.tracks;
+      indexEntries(entries, index);
+      indexTitles(entries, titles);
     } catch (err) {
       console.warn(`${MODULE_ID} | Tabletop RPG Music tracks of ${mod.id} unavailable`, err);
     }
   }
   tagsByKey = index;
+  titlesByKey = titles;
+}
+
+/** The track's own title for a pack file listed from its folder ("AbovetheRuins.mp3" → "Above the Ruins"). */
+export function trpgTitleFor(path) {
+  if (!titlesByKey.size || !isTrpgPath(path)) return null;
+  const file = fileKey(path);
+  return titlesByKey.get(file) ?? titlesByKey.get(file.replace(/loop(ing)?$/, '')) ?? null;
 }
 
 /** The composer's words Sounder's tagger doesn't know, said the way it does. */

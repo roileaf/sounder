@@ -348,6 +348,10 @@
         "Name": "Michael Ghelfi Studios (MGS Toolbox)",
         "Hint": "With MGS Toolbox connected, the MGS effects you own join the library (spot effects, creature sounds, the soundboard), played for everyone by MGS Toolbox; MGS tracks you downloaded or stream get the catalogue's keywords and moods as tags."
       },
+      "disabledModuleSounds": {
+        "Name": "Music modules that are off",
+        "Hint": "Installed music and sound modules you haven't enabled in this world still join the library: Foundry hides their playlist compendiums, so Sounder lists the files in their folders instead. Enable a module to get its own playlist names."
+      },
       "soundModules": {
         "Name": "Sound modules' folders",
         "Hint": "Also list the files of sound modules that don't use playlists: Soundbrett's sound folder, PF2e Creature Sounds, SoundFx Library and Moulinette's downloads, when installed. They join the library as effects, loops and creature sounds."
