@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.9
 
 - Tabletop RPG Music: tracks from its packs (Patreon, Marketplace, the free module), in playlists or compendiums, get the composer's own tags (setting, type, timbre, scene, mood) from the Filter & Importer module's data, so the director matches them better. Setting: "Tabletop RPG Music tags".
 
