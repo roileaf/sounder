@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeSamples, audioTags, detectKey, features, keyAffinity, keyName, majorness } from '../scripts/audio-features.js';
+import { analyzeSamples, audioTags, detectKey, detectScale, features, keyAffinity, keyName, majorness } from '../scripts/audio-features.js';
 
 const RATE = 11025;
 
@@ -55,17 +55,17 @@ test('the whole length is kept when only the start was analyzed', () => {
 
 test('mood tags come from how a track sounds, never against its name', () => {
   // [duration, energy, range, tempo, pulse, flux, brightness, majorness, build, version]
-  const anthem = [200, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, 5];
+  const anthem = [200, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, null, 6];
   assert.deepEqual(audioTags(anthem), ['combat', 'heroic']);
-  const lullaby = [200, -30, 10, 70, 0.1, 0.14, 0.15, 0.15, 0, -1, 5];
+  const lullaby = [200, -30, 10, 70, 0.1, 0.14, 0.15, 0.15, 0, -1, null, 6];
   assert.deepEqual(audioTags(lullaby), ['calm']);
-  const dirge = [200, -28, 10, 70, 0.1, 0.15, 0.12, -0.2, 0, -1, 5];
+  const dirge = [200, -28, 10, 70, 0.1, 0.15, 0.12, -0.2, 0, -1, null, 6];
   assert.deepEqual(audioTags(dirge), ['dark', 'sad']);
-  const brute = [200, -18, 20, 140, 0.5, 0.2, 0.15, -0.2, 0, -1, 5];
+  const brute = [200, -18, 20, 140, 0.5, 0.2, 0.15, -0.2, 0, -1, null, 6];
   assert.deepEqual(audioTags(brute), ['combat', 'boss', 'dark']);
   // Silence, or too short to judge.
-  assert.deepEqual(audioTags([1, -120, 0, 0, 0, 0, 0, 0, 0, -1, 5]), []);
-  assert.deepEqual(audioTags([5, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, 5]), []);
+  assert.deepEqual(audioTags([1, -120, 0, 0, 0, 0, 0, 0, 0, -1, null, 6]), []);
+  assert.deepEqual(audioTags([5, -20, 10, 128, 0.5, 0.2, 0.2, 0.2, 0, -1, null, 6]), []);
   // A track whose name says combat is never heard as sad or calm, and the reverse.
   assert.deepEqual(audioTags(dirge, ['combat']), ['dark']);
   assert.deepEqual(audioTags(anthem, ['calm']), []);
@@ -87,4 +87,27 @@ test('the key is found, named, and matched with its neighbours', () => {
   assert.equal(keyAffinity(Am, Em), 0.8);
   assert.equal(keyAffinity(C, 6), 0); // F# major: far away
   assert.equal(keyAffinity(C, -1), 0);
+});
+
+test('the scale is found on the keynote', () => {
+  // A tune in D that uses B natural (Dorian), or B flat (natural minor), or C sharp (harmonic minor).
+  const tune = (notes) => {
+    const c = new Array(12).fill(0.05);
+    for (const [pc, w] of notes) c[pc] = w;
+    return c;
+  };
+  const D = 2;
+  const Dm = 12 + D;
+  const dorian = tune([[2, 1], [4, 0.5], [5, 0.7], [7, 0.5], [9, 0.8], [11, 0.6], [0, 0.5]]);
+  const aeolian = tune([[2, 1], [4, 0.5], [5, 0.7], [7, 0.5], [9, 0.8], [10, 0.6], [0, 0.5]]);
+  const harmonic = tune([[2, 1], [4, 0.5], [5, 0.7], [7, 0.5], [9, 0.8], [10, 0.6], [1, 0.6]]);
+  assert.equal(detectScale(dorian, Dm), 'dorian');
+  assert.equal(detectScale(aeolian, Dm), 'aeolian');
+  assert.equal(detectScale(harmonic, Dm), 'harmonicMinor');
+  // G major with an F natural: Mixolydian. With F sharp: plain major.
+  const G = 7;
+  assert.equal(detectScale(tune([[7, 1], [9, 0.5], [11, 0.7], [0, 0.5], [2, 0.8], [4, 0.5], [5, 0.6]]), G), 'mixolydian');
+  assert.equal(detectScale(tune([[7, 1], [9, 0.5], [11, 0.7], [0, 0.5], [2, 0.8], [4, 0.5], [6, 0.6]]), G), 'ionian');
+  assert.equal(detectScale(dorian, -1), null);
+  assert.equal(detectScale(null, Dm), null);
 });

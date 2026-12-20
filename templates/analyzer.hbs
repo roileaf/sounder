@@ -53,7 +53,7 @@
           <span class="col-duration">{{length}}</span>
           <span class="col-tempo">{{bpm}}</span>
           <span class="col-energy">{{#if heard}}<span class="sounder-analyzer-meter" style="--pct: {{energyPct}}%" data-tooltip-text="{{energyText}}"></span>{{/if}}</span>
-          <span class="col-majorness {{modeClass}}">{{mode}}</span>
+          <span class="col-scaleName {{modeClass}}" {{#if modeHint}}data-tooltip="{{modeHint}}"{{/if}}>{{mode}}</span>
           <span class="col-key {{#if keyMatch}}match{{/if}}" {{#if keyMatch}}data-tooltip="SOUNDER.Analyzer.KeyMatch"{{/if}}>{{keyText}}</span>
           <span class="col-tags">
             {{#each heardTags}}<span class="tag heard">{{this}}</span>{{/each}}

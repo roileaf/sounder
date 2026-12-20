@@ -1,5 +1,8 @@
 import { analysisFailed, analysisFor, analysisStatus, analyzeLibrary, stopAnalysis } from '../audio-analysis.js';
 import { CLEARLY, features, keyAffinity, keyName } from '../audio-features.js';
+
+/** Scales that sound bright (a major third); the rest sound dark. */
+const BRIGHT = new Set(['ionian', 'lydian', 'mixolydian']);
 import { MODULE_ID } from '../constants.js';
 import { formatTime } from '../crossfade.js';
 import { currentContext, getLibrary, libraryVersion } from '../library.js';
@@ -91,6 +94,8 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
         tempo: f?.tempo ?? null,
         energy: f?.energy ?? null,
         majorness: f?.majorness ?? null,
+        scale: f?.scale ?? null,
+        scaleName: f?.scale ? game.i18n.localize(`SOUNDER.Scale.${f.scale}`) : null,
         build: f?.build ?? null,
         key: f && f.key >= 0 ? f.key : null,
         heardTags: item.heardTags ?? [],
@@ -107,6 +112,9 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
     const status = analysisStatus();
     const all = this.#allRows();
     const heard = all.filter((r) => r.heard || r.failed).length;
+    // The whole library, like the count while listening; the tab's own count comes after it.
+    const files = [...new Set(getLibrary().filter((i) => i.path && i.source !== 'syrinscape').map((i) => i.path))];
+    const filesHeard = files.filter((p) => analysisFor(p) || analysisFailed(p)).length;
     const moodCounts = Object.fromEntries(MOODS.map((m) => [m, 0]));
     for (const r of all) for (const t of r.heardTags) if (t in moodCounts) moodCounts[t] += 1;
 
@@ -121,6 +129,7 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
       if (av === null && bv === null) return a.name.localeCompare(b.name);
       if (av === null) return 1;
       if (bv === null) return -1;
+      if (typeof av === 'string') return dir * av.localeCompare(bv) || a.name.localeCompare(b.name);
       return dir * (av - bv) || a.name.localeCompare(b.name);
     });
     const i18n = game.i18n;
@@ -130,9 +139,15 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
         running: status.running,
         line: status.running
           ? i18n.format('SOUNDER.Listening', status)
-          : i18n.format('SOUNDER.Analyzer.Heard', { heard, total: all.length }),
-        percent: status.running ? Math.round((status.done / Math.max(1, status.total)) * 100) : Math.round((heard / Math.max(1, all.length)) * 100),
-        missing: all.length - heard,
+          : i18n.format('SOUNDER.Analyzer.Heard', {
+              heard: filesHeard,
+              total: files.length,
+              kind: i18n.localize(`SOUNDER.Kind.${this.kind}`),
+              kindHeard: heard,
+              kindTotal: all.length,
+            }),
+        percent: status.running ? Math.round((status.done / Math.max(1, status.total)) * 100) : Math.round((filesHeard / Math.max(1, files.length)) * 100),
+        missing: files.length - filesHeard,
       },
       kinds: KINDS.map((k) => ({ id: k, label: i18n.localize(`SOUNDER.Kind.${k}`), active: this.kind === k })),
       moods:
@@ -145,7 +160,7 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
         ['duration', 'Length'],
         ['tempo', 'Tempo'],
         ['energy', 'Energy'],
-        ['majorness', 'Mode'],
+        ['scaleName', 'Scale'],
         ['key', 'Key'],
       ].map(([id, label]) => ({
         id,
@@ -158,8 +173,10 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
         bpm: r.tempo ? Math.round(r.tempo) : '—',
         energyPct: r.energy === null ? 0 : energyBar(r.energy),
         energyText: r.energy === null ? '' : `${r.energy} dB`,
-        mode: r.majorness === null ? '—' : i18n.localize(r.majorness >= CLEARLY ? 'SOUNDER.Analyzer.Major' : r.majorness <= -CLEARLY ? 'SOUNDER.Analyzer.Minor' : 'SOUNDER.Analyzer.Mixed'),
-        modeClass: r.majorness === null ? '' : r.majorness >= CLEARLY ? 'major' : r.majorness <= -CLEARLY ? 'minor' : 'mixed',
+        // The mode of the scale (Dorian, Lydian…); the key column already says major or minor.
+        mode: r.scaleName ?? '—',
+        modeClass: r.scale ? (BRIGHT.has(r.scale) ? 'major' : 'minor') : r.majorness === null ? '' : r.majorness >= CLEARLY ? 'major' : r.majorness <= -CLEARLY ? 'minor' : 'mixed',
+        modeHint: r.scale ? `SOUNDER.ScaleHint.${r.scale}` : null,
         playing: runner.isPreviewing(r.uuid),
         keyText: r.key === null ? '—' : keyName(r.key),
         keyMatch: playingKey >= 0 && keyAffinity(playingKey, r.key) > 0,

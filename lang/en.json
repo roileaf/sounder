@@ -414,7 +414,7 @@
     "ListeningHint": "Sounder is measuring each track's tempo, energy, key and mood once, in the background. Click to open the track analyzer.",
     "Analyzer": {
       "Title": "Track analyzer",
-      "Heard": "Listened to {heard} of {total} tracks",
+      "Heard": "Listened to {heard} of {total} files · {kind}: {kindHeard} of {kindTotal}",
       "Start": "Listen to the rest",
       "Pause": "Pause",
       "RedoAll": "Listen again",
@@ -436,7 +436,28 @@
       "LegendHeard": "heard in the audio",
       "LegendNamed": "from the name",
       "Key": "Key",
-      "KeyMatch": "Same or neighbouring key as the music playing now: it follows smoothly."
+      "KeyMatch": "Same or neighbouring key as the music playing now: it follows smoothly.",
+      "Scale": "Scale"
+    },
+    "Scale": {
+      "ionian": "Ionian",
+      "dorian": "Dorian",
+      "phrygian": "Phrygian",
+      "lydian": "Lydian",
+      "mixolydian": "Mixolydian",
+      "aeolian": "Aeolian",
+      "locrian": "Locrian",
+      "harmonicMinor": "Harmonic minor"
+    },
+    "ScaleHint": {
+      "ionian": "Ionian: the plain major scale. Bright and settled.",
+      "dorian": "Dorian: minor with a raised sixth. Folk, adventure, a hopeful sort of sad.",
+      "phrygian": "Phrygian: minor with a lowered second. Dark, tense, southern or ancient.",
+      "lydian": "Lydian: major with a raised fourth. Wonder, magic, floating.",
+      "mixolydian": "Mixolydian: major with a lowered seventh. Folk, rugged, heroic marches.",
+      "aeolian": "Aeolian: the plain (natural) minor scale. Sad, serious, dark.",
+      "locrian": "Locrian: unstable and unsettling, rare outside horror.",
+      "harmonicMinor": "Harmonic minor: minor with a raised seventh. Exotic, old-world, villainous."
     }
   },
   "TYPES": {

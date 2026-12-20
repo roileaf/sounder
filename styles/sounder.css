@@ -2078,7 +2078,7 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 .sounder-analyzer-head,
 .sounder-analyzer-row {
   display: grid;
-  grid-template-columns: 30px minmax(0, 2.2fr) 58px 44px 70px 54px 68px minmax(0, 1.5fr);
+  grid-template-columns: 30px minmax(0, 2.1fr) 58px 44px 66px 96px 68px minmax(0, 1.4fr);
   gap: 8px;
   align-items: center;
 }
@@ -2097,9 +2097,10 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 .sounder-analyzer-row .col-duration,
 .sounder-analyzer-row .col-tempo { font-variant-numeric: tabular-nums; }
 .sounder-analyzer-meter { display: block; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--sd-amber) var(--pct), var(--sd-surface-2) var(--pct)); }
-.sounder-analyzer-row .col-majorness.major { color: var(--sd-amber); }
-.sounder-analyzer-row .col-majorness.minor { color: var(--sd-violet, #b48cf0); }
-.sounder-analyzer-row .col-key { white-space: nowrap; }
+.sounder-analyzer-row .col-scaleName.major { color: var(--sd-amber); }
+.sounder-analyzer-row .col-scaleName.minor { color: var(--sd-violet, #b48cf0); }
+.sounder-analyzer-row .col-key,
+.sounder-analyzer-row .col-scaleName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sounder-analyzer-row .col-key.match { color: var(--sd-teal); font-weight: 600; }
 .sounder-analyzer-row .col-tags { display: flex; flex-wrap: wrap; gap: 3px; }
 .sounder-analyzer .tag { padding: 0 6px; border-radius: 999px; font-size: var(--font-size-10); line-height: 16px; }

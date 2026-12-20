@@ -4,13 +4,14 @@
  *
  * Kept as a compact array per file so the shared analysis file stays small:
  *   [duration s, energy dB, dynamic range dB, tempo bpm, pulse 0-1, flux, brightness 0-1, majorness -1..1, build dB,
- *    key (0-11 major from C, 12-23 minor from C, -1 unknown), version]
+ *    key (0-11 major from C, 12-23 minor from C, -1 unknown),
+ *    chroma (how much of each pitch class from C, 0-1: key and scale can be worked out again from it), version]
  */
 
-export const FEATURES = Object.freeze(['duration', 'energy', 'range', 'tempo', 'pulse', 'flux', 'brightness', 'majorness', 'build', 'key', 'version']);
+export const FEATURES = Object.freeze(['duration', 'energy', 'range', 'tempo', 'pulse', 'flux', 'brightness', 'majorness', 'build', 'key', 'chroma', 'version']);
 
 /** Bumped when the measuring changes, so older results are measured again. */
-export const ANALYSIS_VERSION = 5;
+export const ANALYSIS_VERSION = 6;
 
 const FRAME = 1024;
 /** How strongly onsets must repeat to count as a beat. */
@@ -106,6 +107,61 @@ export function keyName(key) {
   return `${NOTES[key % 12]} ${key < 12 ? 'major' : 'minor'}`;
 }
 
+/**
+ * Scales a piece can be in, as semitones above its keynote. The church modes plus harmonic minor,
+ * which fantasy scores lean on for an old or eastern colour.
+ */
+export const SCALES = Object.freeze({
+  ionian: [0, 2, 4, 5, 7, 9, 11],
+  dorian: [0, 2, 3, 5, 7, 9, 10],
+  phrygian: [0, 1, 3, 5, 7, 8, 10],
+  lydian: [0, 2, 4, 6, 7, 9, 11],
+  mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  aeolian: [0, 2, 3, 5, 7, 8, 10],
+  locrian: [0, 1, 3, 5, 6, 8, 10],
+  harmonicMinor: [0, 2, 3, 5, 7, 8, 11],
+});
+
+/** How much better than plain major or minor a mode must fit. */
+const MODE_MARGIN = 0.06;
+
+/** What a scale on `root` should sound like: its notes, with the keynote, fifth and third leaning hardest. */
+function scaleProfile(steps, root) {
+  const profile = new Array(12).fill(0);
+  for (const step of steps) profile[(root + step) % 12] = 1;
+  profile[root] += 1.5;
+  const fifth = steps.includes(7) ? 7 : 6;
+  profile[(root + fifth) % 12] += 0.8;
+  const third = steps.includes(4) ? 4 : 3;
+  profile[(root + third) % 12] += 0.5;
+  return profile;
+}
+
+/**
+ * Which scale a track uses on its keynote: the key says where home is (D), the notes it leans on say
+ * how it gets there (D Dorian rather than D minor). Null when the key is unclear or nothing fits well.
+ * @param {number[]} chroma pitch profile from C
+ * @param {number} key see detectKey
+ * @returns {string|null} a key of SCALES
+ */
+export function detectScale(chroma, key) {
+  if (!Array.isArray(chroma) || chroma.length !== 12 || !Number.isInteger(key) || key < 0) return null;
+  const root = key % 12;
+  const minorKey = key >= 12;
+  const plain = minorKey ? 'aeolian' : 'ionian';
+  const plainFit = correlate(chroma, scaleProfile(SCALES[plain], root));
+  let best = plain;
+  let bestFit = plainFit;
+  for (const [name, steps] of Object.entries(SCALES)) {
+    // Stay on the right side of the key: a minor key isn't Lydian, a major one isn't Phrygian.
+    if (name === plain || steps.includes(4) === minorKey) continue;
+    const fit = correlate(chroma, scaleProfile(steps, root));
+    // A mode is one note away from plain major or minor: it has to fit clearly better to count.
+    if (fit > bestFit && fit - plainFit >= MODE_MARGIN) [best, bestFit] = [name, fit];
+  }
+  return bestFit >= 0.55 ? best : null;
+}
+
 /** Camelot wheel position (1-12) and letter: A minor, B major. Neighbours on the wheel mix smoothly. */
 function camelot(key) {
   const minor = key >= 12;
@@ -172,7 +228,7 @@ const db = (x) => 20 * Math.log10(Math.max(x, 1e-6));
 export function analyzeSamples(samples, sampleRate, { duration = samples.length / sampleRate } = {}) {
   const frames = Math.max(0, Math.floor((samples.length - FRAME) / HOP) + 1);
   const round = (x, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
-  if (frames < 8) return [round(duration, 1), -120, 0, 0, 0, 0, 0, 0, 0, -1, ANALYSIS_VERSION];
+  if (frames < 8) return [round(duration, 1), -120, 0, 0, 0, 0, 0, 0, 0, -1, null, ANALYSIS_VERSION];
 
   const window = new Float32Array(FRAME).map((_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (FRAME - 1)));
   const re = new Float32Array(FRAME);
@@ -283,7 +339,9 @@ export function analyzeSamples(samples, sampleRate, { duration = samples.length 
   const pulse = strength >= MIN_PULSE ? strength : 0;
   const tempo = pulse && bestLag ? (60 * framesPerSec) / bestLag : 0;
   const fluxMean = flux.reduce((s, x) => s + x, 0) / frames;
-  const tonal = detectKey(pitchProfile(samples, sampleRate));
+  const chroma = pitchProfile(samples, sampleRate);
+  const tonal = detectKey(chroma);
+  const peak = Math.max(...chroma) || 1;
   const brightness = centroidWeight ? centroidSum / centroidWeight / (sampleRate / 2) : 0;
 
   return [
@@ -297,6 +355,7 @@ export function analyzeSamples(samples, sampleRate, { duration = samples.length 
     round(tonal.majorness, 3),
     round(build, 1),
     tonal.key,
+    chroma.map((c) => round(c / peak)),
     ANALYSIS_VERSION,
   ];
 }
@@ -309,10 +368,12 @@ const CLASHES = Object.fromEntries([
   ...QUIET.map((t) => [t, ACTIVE.concat(['action', 'battle'])]),
 ]);
 
-/** Named view of a stored feature array. */
+/** Named view of a stored feature array, with the scale worked out from its pitch profile. */
 export function features(row) {
   if (!Array.isArray(row)) return null;
-  return Object.fromEntries(FEATURES.map((name, i) => [name, row[i] ?? 0]));
+  const f = Object.fromEntries(FEATURES.map((name, i) => [name, row[i] ?? (name === 'chroma' ? null : 0)]));
+  f.scale = detectScale(f.chroma, f.key);
+  return f;
 }
 
 /**

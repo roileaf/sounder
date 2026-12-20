@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Track analyzer: a Scale column with the mode of each track (Ionian, Dorian, Phrygian, Lydian, Mixolydian, Aeolian, Locrian, harmonic minor); hover it for what the mode sounds like. Tracks are measured again once.
+- Track analyzer: when paused, the count covers the whole library, like while listening.
 - Mini player has no title bar, like a clock widget: drag it by any empty spot, close it with the × in its bottom row.
 - Wiki with a guide and screenshots for every feature: https://github.com/roileaf/sounder/wiki
 - Sounder listens to your tracks: tempo, energy, brightness, major or minor and length are measured once in the GM's browser (off the main thread) and shared in `Data/sounder-data`. Music earns mood tags by how it sounds (never against its name) and a musical key: the director prefers the next track in the same or a neighbouring key. Real lengths keep long loops out of spot effects. Syrinscape audio can't be read, so its music keeps name-based tags. New setting to turn it off.
