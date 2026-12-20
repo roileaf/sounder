@@ -369,14 +369,23 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * then ambience, then effects. One file at a time with a pause, so play doesn't stutter.
  * @param {{force?: boolean}} [options] force: listen to everything again
  */
-export async function analyzeLibrary({ force = false } = {}) {
+/**
+ * Files the analysis listens to. Syrinscape can't be read; dScryb's thousands of tracks stream from
+ * its server and its names and tags describe them; effects from sound modules' folders (thousands of
+ * short creature takes) aren't worth the listening. The analyzer window counts the same files.
+ */
+export const worthListening = (i) =>
+  !!i.path && !['syrinscape', 'dscryb'].includes(i.source) && !(i.source === 'folder' && i.kind === 'sfx');
+
+/**
+ * @param {{force?: boolean, manual?: boolean}} [options] manual: the GM asked for it in the analyzer,
+ *   so it runs even with the background listening setting off
+ */
+export async function analyzeLibrary({ force = false, manual = false } = {}) {
   if (status.running || !game.user.isGM) return;
   if (!loaded) await loadAnalysis();
   const order = { music: 0, sting: 1, ambience: 2, sfx: 3 };
-  // Effects from sound modules' folders (thousands of short creature takes) aren't worth the listening.
-  // dScryb's thousands of tracks stream from its server: its names and tags describe them instead.
-  const worth = (i) => i.path && !['syrinscape', 'dscryb'].includes(i.source) && !(i.source === 'folder' && i.kind === 'sfx');
-  const files = [...new Map(getLibrary().filter(worth).map((i) => [i.path, i])).values()];
+  const files = [...new Map(getLibrary().filter(worthListening).map((i) => [i.path, i])).values()];
   const queue = files
     .filter((i) => force || needsListening(i.path))
     .sort((a, b) => (order[a.kind] ?? 4) - (order[b.kind] ?? 4))
@@ -390,7 +399,7 @@ export async function analyzeLibrary({ force = false } = {}) {
   let unsaved = 0;
   try {
     for (const path of queue) {
-      if (stopRequested || (!getSetting(SETTINGS.audioAnalysis) && !force)) break;
+      if (stopRequested || (!getSetting(SETTINGS.audioAnalysis) && !force && !manual)) break;
       try {
         data.tracks[path] = await analyzeFile(path);
       } catch (err) {

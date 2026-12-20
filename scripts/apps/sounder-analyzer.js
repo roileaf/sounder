@@ -12,6 +12,7 @@ import {
   setOverride,
   similarTo,
   stopAnalysis,
+  worthListening,
 } from '../audio-analysis.js';
 import { CLEARLY, SCALES, features, keyAffinity, keyName } from '../audio-features.js';
 import { MODULE_ID } from '../constants.js';
@@ -65,7 +66,7 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
     window: { title: 'SOUNDER.Analyzer.Title', icon: 'fa-solid fa-wave-square', resizable: true },
     position: { width: 760, height: 640 },
     actions: {
-      start: () => analyzeLibrary().catch((err) => console.error(`${MODULE_ID} | audio analysis`, err)),
+      start: () => analyzeLibrary({ manual: true }).catch((err) => console.error(`${MODULE_ID} | audio analysis`, err)),
       pause: () => stopAnalysis(),
       redoAll: SounderAnalyzer.#onRedoAll,
       kind: SounderAnalyzer.#onKind,
@@ -107,7 +108,7 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
     if (key === this.#rowsKey) return this.#rows;
     const byPath = new Map();
     for (const item of getLibrary()) {
-      if (!item.path || item.source === 'syrinscape' || item.source === 'dscryb' || item.kind !== this.kind || byPath.has(item.path)) continue;
+      if (!worthListening(item) || item.kind !== this.kind || byPath.has(item.path)) continue;
       const row = analysisFor(item.path);
       const f = features(row);
       const scale = scaleOf(item.path);
@@ -149,7 +150,7 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
     const all = this.#allRows();
     const heard = all.filter((r) => r.heard || r.failed).length;
     // The whole library, like the count while listening; the tab's own count comes after it.
-    const files = [...new Set(getLibrary().filter((i) => i.path && i.source !== 'syrinscape' && i.source !== 'dscryb').map((i) => i.path))];
+    const files = [...new Set(getLibrary().filter(worthListening).map((i) => i.path))];
     const filesHeard = files.filter((p) => analysisFor(p) || analysisFailed(p)).length;
     const moodCounts = Object.fromEntries(MOODS.map((m) => [m, 0]));
     for (const r of all) for (const t of r.heardTags) if (t in moodCounts) moodCounts[t] += 1;

@@ -17,6 +17,7 @@ First public version (prerelease).
 
 ### Since the first build
 
+- Track analyzer: "Listen to the rest" works again. The window counted effects from sound folders that the listener skips on purpose, so it offered files the listener never took; both now count the same files, and the button also works with background listening turned off.
 - Play, pause, next, stop and close buttons no longer show tooltips; screen readers still get their names.
 - Mini player: the empty effects row reads "No effects" instead of a cut-off label.
 - Works with other sound modules, each with its own setting (all on by default):
