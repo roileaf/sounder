@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The mini player shows ambience from a scene's own playlist (and tracks tagged ambience) in its Ambience block, with volumes, instead of under "Also playing from playlists". Its stop button stops them too. Setting: "Playlist ambience in the mini player".
+
 ## 0.1.3
 
 - Pre-analysed music packs also match copies: a pack file copied, moved or renamed into your own folders is recognised by its size and first 64 KB (one small download, no decoding) and gets the shipped analysis too.

@@ -312,6 +312,10 @@
         "Name": "Music fits the moment",
         "Hint": "Outside combat, the director avoids loud, busy music for quiet scenes (night, calm, sad, mystery), using how each track was heard to sound."
       },
+      "miniPlaylistAmbience": {
+        "Name": "Playlist ambience in the mini player",
+        "Hint": "Ambience playing from a scene's own playlist (or tracks tagged ambience) shows in the mini player's Ambience block, with its volume, instead of under \"Also playing from playlists\"."
+      },
       "miniCreatureSounds": {
         "Name": "Creature sounds in the mini player",
         "Hint": "The mini player lists sounds for the creatures on the scene, or for the token you select, with a button to listen first and one to play it for everyone."

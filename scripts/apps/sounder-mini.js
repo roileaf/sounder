@@ -10,6 +10,7 @@ import { runner } from '../runner.js';
 import { isSyrinscapeUuid } from '../syrinscape-catalog.js';
 import { mgsNoPreview } from '../mgs.js';
 import { openCreatureSounds } from './creature-sounds.js';
+import { isPlaylistAmbience } from '../playlist-ambience.js';
 import { isAudioPath } from '../folder-sounds.js';
 import * as syr from '../syrinscape.js';
 import { SounderApp } from './sounder-app.js';
@@ -27,6 +28,18 @@ const PADS = 6;
  * the director's pick when a scene changes, and a way to fade everything out.
  * The full Sounder window is for setting things up.
  */
+/** Playing playlist tracks that are ambience (the scene's own playlist, tracks tagged ambience). */
+function playlistAmbience() {
+  if (!getSetting(SETTINGS.miniPlaylistAmbience)) return [];
+  const shown = service.playingMusicTracks()[0] ?? service.pausedMusicTrack();
+  const sceneId = canvas?.scene?.playlist?.id ?? null;
+  return music.getPlayingTracks().filter((t) => {
+    if (!t.playing || t.uuid === shown?.uuid) return false;
+    const item = getItem(t.uuid);
+    return isPlaylistAmbience({ playlistId: t.parent.id, kind: item?.kind ?? null, channel: t.channel || t.parent.channel }, sceneId);
+  });
+}
+
 export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
   static #instance = null;
 
@@ -64,7 +77,15 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       next: SounderMini.#onNext,
       stopMusic: () => service.stopMusic(),
       syrStop: (_event, target) => syr.stopLive(target.dataset.sid),
-      stopAmbience: () => service.stopSoundscape({ withMusic: false }),
+      stopAmbience: async () => {
+        // Playlist tracks shown with the ambience stop with it.
+        const tracks = playlistAmbience();
+        await Promise.all(tracks.map((t) => t.parent.stopSound(t)));
+        const state = getActiveState();
+        const live = syr.getSyrinscapeLive();
+        const sounders = state.id || state.extra.length || live.mood || live.layers.length;
+        if (sounders || !tracks.length) await service.stopSoundscape({ withMusic: false });
+      },
       stopEverything: () => service.stopEverything(),
       openFull: () => SounderApp.instance.render({ force: true }),
       fireShot: (_event, target) => triggerSpotEffect(getActiveState().id, target.dataset.shotId),
@@ -185,7 +206,13 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     const live = syr.getSyrinscapeLive();
     const local = (scape?.layers.filter((l) => l.enabled && l.src && !state.off.includes(l.id)).length ?? 0) + state.extra.length;
     const syrCount = (live.mood ? 1 : 0) + live.layers.length;
-    if (!scape && !local && !syrCount) return null;
+    const playlist = playlistAmbience().map((t) => ({
+      uuid: t.uuid,
+      name: t.name,
+      source: t.parent.name,
+      volume: foundry.audio.AudioHelper.volumeToInput(t.volume),
+    }));
+    if (!scape && !local && !syrCount && !playlist.length) return null;
     // Every layer with its level, as in the full window's mixer.
     const mix = [
       ...(scape?.layers ?? []).filter((l) => l.enabled && l.src && !state.off.includes(l.id)),
@@ -196,21 +223,24 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       ...live.layers.map((l) => ({ sid: l.sid, name: l.name, level: syr.elementVolume(l.sid) ?? 1 })),
     ];
     return {
-      name: scape?.name ?? game.i18n.localize('SOUNDER.LiveMix'),
-      icon: scape?.icon ?? 'fa-solid fa-wind',
-      layers: local + syrCount,
+      // Nothing of Sounder's playing: the ambience is the playlist's (a scene's own playlist).
+      name: scape?.name ?? (!local && !syrCount ? playlist[0].source : game.i18n.localize('SOUNDER.LiveMix')),
+      icon: scape?.icon ?? (!local && !syrCount ? 'fa-solid fa-list' : 'fa-solid fa-wind'),
+      layers: local + syrCount + playlist.length,
       master: state.master,
       showMaster: local > 0,
       open: getSetting(SETTINGS.miniState)?.layersOpen !== false,
       mix,
       syrMix,
+      playlist,
     };
   }
 
   /** Playlist tracks playing outside Sounder's music and ambience (a scene's playlist, a soundboard). */
   #otherContext() {
     const shown = service.playingMusicTracks()[0] ?? service.pausedMusicTrack();
-    const tracks = music.getPlayingTracks().filter((t) => t.playing && t.uuid !== shown?.uuid);
+    const ambience = new Set(playlistAmbience().map((t) => t.uuid));
+    const tracks = music.getPlayingTracks().filter((t) => t.playing && t.uuid !== shown?.uuid && !ambience.has(t.uuid));
     return tracks.map((t) => ({
       uuid: t.uuid,
       name: t.name,
