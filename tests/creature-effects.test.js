@@ -123,3 +123,24 @@ test('"giant" never matches an item where it is a size', () => {
   const out = suggestCreatureEffects([sfx('Giant Owl Screech'), sfx('Ogre Growl')], words, { limit: 3 });
   assert.deepEqual(out.map((o) => o.name), ['Ogre Growl']);
 });
+
+test('sounds without a file (MGS effects) suggest by their id, kept apart from files of the same name', () => {
+  const words = creatureWords([{ name: 'Wolf', traits: ['animal'] }]);
+  const mgs = { kind: 'sfx', name: 'Wolf Howl', uuid: 'mgs:sfx:wolf-howl', source: 'mgs', path: null, tags: [] };
+  const found = suggestCreatureEffects([mgs, sfx('Wolf Howl')], words, { limit: 5 });
+  const fromMgs = found.find((f) => f.source === 'mgs');
+  assert.ok(fromMgs, 'MGS effect suggested');
+  assert.deepEqual(fromMgs.srcs, ['mgs:sfx:wolf-howl']);
+  assert.ok(found.some((f) => f.source === 'playlist'), 'file kept too');
+});
+
+test('a trait the name repeats leads the other traits', () => {
+  const words = creatureWords([{ name: 'Kobold Warrior', traits: ['dragon', 'humanoid', 'kobold'] }]);
+  assert.ok(words.get('kobold').weight > words.get('dragon').weight);
+});
+
+test("a creature's own name beats the noises it's known for", () => {
+  const words = creatureWords([{ name: 'Wolf', traits: ['animal'] }]);
+  const found = suggestCreatureEffects([sfx('Lemur Howl'), sfx('Wolf Howl')], words, { limit: 2 });
+  assert.equal(found[0].name, 'Wolf Howl');
+});

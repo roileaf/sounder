@@ -86,6 +86,17 @@ To hear Syrinscape inside Foundry, keep *Play Syrinscape inside Foundry* on. It 
 
 The library is fetched once a week (Syrinscape asks integrations not to fetch it more often). The refresh button on the strip reloads it.
 
+## Other sound modules
+
+Sounder works with the sound modules people already use. Each one has its own switch in the settings, all on by default.
+
+- **Content modules with playlist compendiums** (Michael Ghelfi Studios, Baileywiki and most music packs): their tracks join the library without importing anything. Ambience and effects play straight from the pack. A music track's playlist is imported once, into a *Sounder · imported sounds* folder, the first time it plays.
+- **MGS Toolbox** (Michael Ghelfi Studios): the streamed MGS effects you own join the library as effects, spot effects and creature sounds, and MGS Toolbox plays them for the whole table. MGS tracks you downloaded or stream get the catalogue's keywords and moods as tags. MGS effects have no listening first on your computer alone.
+- **Soundbrett, PF2e Creature Sounds, SoundFx Library and Moulinette's downloads**: these keep sound files in folders instead of playlists. Sounder lists their files (Soundbrett's own names and tags included), and creature takes match the creatures on your scene. *Extra sound folders* adds folders of your own.
+- **dScryb**: with the dScryb module, the dScryb music, ambience and effects your account owns join the library, for the director, soundscapes and creature sounds. They stream from dScryb to every player. When Sounder starts music it stops dScryb's, and it reminds you to keep only one module's combat music on. A spot effect can also name a dScryb effect: `dscryb:Sword Clash`.
+- **Moulinette Soundboards** plays its pads through world playlists, so Sounder already sees them.
+- **Monk's Sound Enhancements**: an actor's own sound shows first in the mini player's Creatures here row when that token is selected.
+
 ## Combat music that follows the fight
 
 When the director picks the fight music (no combat playlist or combat soundscape is set), it reads the encounter. In PF2e that is the threat rating and the party level:

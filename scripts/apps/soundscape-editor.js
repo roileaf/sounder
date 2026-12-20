@@ -5,6 +5,8 @@ import { saveSoundscape, spotEffectsFor } from '../service.js';
 import { getItem } from '../library.js';
 import * as syr from '../syrinscape.js';
 import { isSyrinscapeUuid } from '../syrinscape-catalog.js';
+import { isMgsUuid, mgsNoPreview } from '../mgs.js';
+import { isDscrybSrc, playDscryb } from '../dscryb.js';
 import { getSoundscape } from '../settings.js';
 import { paintRanges } from './ui.js';
 
@@ -182,7 +184,8 @@ export class SoundscapeEditor extends HandlebarsApplicationMixin(ApplicationV2) 
     const name = item?.name ?? doc?.name ?? null;
     const path = item?.path ?? doc?.path ?? null;
     const kind = item?.kind ?? null;
-    const syrinscape = isSyrinscapeUuid(uuid);
+    // Syrinscape and MGS effects have no file: they can only be spot effects, kept by their id.
+    const syrinscape = isSyrinscapeUuid(uuid) || isMgsUuid(uuid);
     // A spot effect plays a file or a Syrinscape one-shot; a layer and the music need a file.
     const src = syrinscape ? uuid : path;
     if (!src) return false;
@@ -327,7 +330,11 @@ export class SoundscapeEditor extends HandlebarsApplicationMixin(ApplicationV2) 
       const { expandSources } = await import('../spot-effects.js');
       const srcs = shot ? await expandSources(shot.srcs) : [];
       const src = srcs[Math.floor(Math.random() * srcs.length)];
-      if (shot && src && isSyrinscapeUuid(src)) {
+      if (shot && src && isMgsUuid(src)) {
+        mgsNoPreview();
+      } else if (shot && src && isDscrybSrc(src)) {
+        await playDscryb(src, { volume: shot.volume, broadcast: false });
+      } else if (shot && src && isSyrinscapeUuid(src)) {
         const item = getItem(src);
         if (item) await syr.toggleSyrinscapePreview(item, { onEnd: () => this.render() });
       } else if (shot && src) {

@@ -315,6 +315,26 @@
       "miniCreatureSounds": {
         "Name": "Creature sounds in the mini player",
         "Hint": "The mini player lists sounds for the creatures on the scene, or for the token you select, with a button to listen first and one to play it for everyone."
+      },
+      "compendiumPlaylists": {
+        "Name": "Playlists in compendiums",
+        "Hint": "Also list the tracks in compendium playlists (Michael Ghelfi Studios, Baileywiki and most content modules ship their music this way), without importing them. Ambience and effects play straight from the pack; a music track's playlist is imported into a \"Sounder · imported sounds\" folder the first time it plays."
+      },
+      "mgsSounds": {
+        "Name": "Michael Ghelfi Studios (MGS Toolbox)",
+        "Hint": "With MGS Toolbox connected, the MGS effects you own join the library (spot effects, creature sounds, the soundboard), played for everyone by MGS Toolbox; MGS tracks you downloaded or stream get the catalogue's keywords and moods as tags."
+      },
+      "soundModules": {
+        "Name": "Sound modules' folders",
+        "Hint": "Also list the files of sound modules that don't use playlists: Soundbrett's sound folder, PF2e Creature Sounds, SoundFx Library and Moulinette's downloads, when installed. They join the library as effects, loops and creature sounds."
+      },
+      "soundFolders": {
+        "Name": "Extra sound folders",
+        "Hint": "More folders of sound files to list, separated by commas or semicolons (for example: assets/sounds; audio/creatures). Subfolders are included."
+      },
+      "dscrybSounds": {
+        "Name": "dScryb",
+        "Hint": "With the dScryb module, the dScryb music, ambience and effects your account owns join the library: the director, soundscapes and creature sounds can use them. Sounder's music stops dScryb's. A spot effect can also name a dScryb effect: dscryb:Sword Clash. Turn off dScryb's own combat music if Sounder runs combat audio."
       }
     },
     "Syrinscape": {
@@ -415,7 +435,8 @@
       "CreaturesHint": "Sounds for the creatures on this scene: the headphones let you listen first (only you), the name plays it for everyone. Select a creature's token to see only its sounds (hidden ones too).",
       "Review": "Listen first: only you hear it",
       "NoCreatureSounds": "No sound matches yet: link its words in Creature sounds (paw button in the director panel).",
-      "PlayCreature": "Play for everyone: {name} ({creature}){variants}"
+      "PlayCreature": "Play for everyone: {name} ({creature}){variants}",
+      "OwnSound": "Its own sound"
     },
     "OpenHint": "Click: Sounder window · Right-click: mini player",
     "Region": {
@@ -557,6 +578,13 @@
       "Saved": "Creature sound words saved.",
       "MenuLabel": "Creature sounds",
       "MenuHint": "Link your game system's creature types and traits to the names effects go by, for the director's creature sounds."
+    },
+    "Mgs": {
+      "NoPreview": "MGS effects stream to the whole table through MGS Toolbox; there's no listening first on your computer alone."
+    },
+    "Dscryb": {
+      "Unavailable": "dScryb effects need the dScryb module, active and signed in, and the dScryb effects setting.",
+      "CombatClash": "Sounder and dScryb both change the music when combat starts. Turn off dScryb's Combat music setting (or Sounder's Combat audio) so only one does."
     }
   },
   "TYPES": {

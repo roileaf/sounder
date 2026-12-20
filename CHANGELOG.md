@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Works with other sound modules, each with its own setting (all on by default):
+  - Playlist compendiums of content modules (Michael Ghelfi Studios, Baileywiki and others) join the library without importing; a music track's playlist is imported once, the first time it plays.
+  - MGS Toolbox: your MGS effects become library effects, spot effects and creature sounds, played for everyone by MGS Toolbox; MGS tracks get the catalogue's keywords and moods as tags.
+  - Sound folders: Soundbrett, PF2e Creature Sounds (2,800+ creature takes), SoundFx Library and Moulinette downloads, plus any folders you list. Takes are named for their creature ("Rat Attack", "Owlbear Death") so they match the creatures on your scene.
+  - Monk's Sound Enhancements: a selected actor's own sound leads its Creatures here row.
+  - dScryb module: the dScryb music, ambience and effects your account owns join the library (director, soundscapes, creature sounds), streamed from dScryb to every player. Sounder's music stops dScryb's; a load-time reminder when both modules would switch combat music. A spot effect can also name a dScryb effect (`dscryb:Sword Clash`).
+- Creature sounds: a creature's own name beats the noises it's known for (a Wolf's howl before a lemur's), and a trait the name repeats (Kobold Warrior, kobold) leads its other traits.
 - Mini player: a Creatures here row with sounds for the creatures on the scene, narrowed to the selected token's creature. Listen first (only you hear it), then play it for everyone.
 - The director builds soundscapes: one per biome ("Forest · Night"), with music, ambience, spot effects for the place and for the creatures on the scene. Build button in the director panel and the mini player; Autopilot builds and plays it by itself, and reuses it next time.
 - Creature sounds from your playlists and Syrinscape, matched by each creature's traits (first) and name, in any game system. Hidden tokens are left out; creatures placed or revealed mid-session join the playing soundscape.

@@ -1,4 +1,8 @@
 import { peakOf } from './audio-analysis.js';
+import { ensureWorldTrack, isCompendiumUuid, trackFor } from './compendium-sounds.js';
+import { fireMgs } from './mgs.js';
+import { stopDscrybMusic } from './dscryb.js';
+import { isAudioPath } from './folder-sounds.js';
 import { MODULE_ID } from './constants.js';
 import { biomeOf, recordPlay, suggestMix } from './director.js';
 import { currentContext, directorPool, getItem, getLibrary, isLongSound, isMusicSound } from './library.js';
@@ -83,9 +87,11 @@ export async function playMusic(uuid, { remember = true, fromPeak = false } = {}
     return item;
   }
   await syr.stopMusicElement();
-  const track = fromUuidSync(uuid);
+  await stopDscrybMusic();
+  // A compendium track plays from a world copy of its playlist (imported once, the first time).
+  const track = await ensureWorldTrack(uuid);
   if (!track?.parent) return null;
-  const others = playingMusicTracks().filter((t) => t.uuid !== uuid);
+  const others = playingMusicTracks().filter((t) => t.uuid !== track.uuid);
   await Promise.all(others.map((t) => t.parent.stopSound(t)));
   if (!track.playing) {
     const peak = fromPeak && getSetting(SETTINGS.combatFromPeak) ? peakOf(track.path) : 0;
@@ -93,7 +99,7 @@ export async function playMusic(uuid, { remember = true, fromPeak = false } = {}
     if (peak > 0) await track.update({ pausedTime: peak });
     await track.parent.playSound(track);
   }
-  if (remember) await rememberPlay(uuid);
+  if (remember) await rememberPlay(track.uuid);
   return track;
 }
 
@@ -300,7 +306,7 @@ export async function activateSoundscape(id, { combat, extra = [], skipMusic = f
     if (hasMusic && scape.syrinscape.mood) syr.quietMoodMusic(scape.syrinscape.mood.sid);
   }
   if (skipMusic) return scape;
-  if (isSyrinscapeUuid(scape.music.trackUuid) || (scape.music.trackUuid && fromUuidSync(scape.music.trackUuid))) {
+  if (isSyrinscapeUuid(scape.music.trackUuid) || isCompendiumUuid(scape.music.trackUuid) || scape.music.trackUuid?.startsWith('file:') || (scape.music.trackUuid && fromUuidSync(scape.music.trackUuid))) {
     await playMusic(scape.music.trackUuid, { remember: false });
   } else if (scape.music.playlistId) {
     const playlist = game.playlists.get(scape.music.playlistId);
@@ -335,7 +341,7 @@ async function stopScapeMusic(scape) {
   if (isSyrinscapeUuid(scape.music.trackUuid)) {
     await syr.stopMusicElement();
   } else if (scape.music.trackUuid) {
-    const track = fromUuidSync(scape.music.trackUuid);
+    const track = trackFor(scape.music.trackUuid);
     if (track?.playing) await track.parent.stopSound(track);
   } else if (scape.music.playlistId) {
     const playlist = game.playlists.get(scape.music.playlistId);
@@ -431,9 +437,11 @@ export function sceneHistory(sceneId) {
 
 /** Play a sound effect once for everyone. */
 export function fireEffect(uuid) {
-  const item = getItem(uuid);
+  // A bare file (an actor's own sound) plays as it is.
+  const item = getItem(uuid) ?? (isAudioPath(uuid) ? { path: uuid, volume: 0.8 } : null);
   if (!item) return;
   if (item.source === 'syrinscape') return syr.fireElement(item);
+  if (item.source === 'mgs') return fireMgs(uuid);
   foundry.audio.AudioHelper.play({ src: item.path, volume: item.volume ?? 0.8, channel: 'environment' }, true);
 }
 
@@ -577,6 +585,13 @@ export function creatureSoundsNow({ perCreature = 3, limit = 8 } = {}) {
   const kin = creatureKin();
   const sounds = [];
   const seen = new Set();
+  // A selected creature's own sound (set on the actor with Monk's Sound Enhancements) comes first.
+  for (const token of picked) {
+    const own = actorOwnSound(token.actor);
+    if (!own || seen.has(own)) continue;
+    seen.add(own);
+    sounds.push({ name: game.i18n.localize('SOUNDER.Mini.OwnSound'), creature: token.actor.name, uuids: [own], syrinscape: false });
+  }
   for (const creature of creatures) {
     const words = creatureWords([creature], kin);
     const each = picked.length ? perCreature * 2 : perCreature;
@@ -592,6 +607,12 @@ export function creatureSoundsNow({ perCreature = 3, limit = 8 } = {}) {
     count: creatures.length,
     sounds: sounds.slice(0, picked.length ? limit + 4 : limit),
   };
+}
+
+/** An actor's own sound file, as Monk's Sound Enhancements stores it. */
+function actorOwnSound(actor) {
+  const path = actor?.flags?.['monks-sound-enhancements']?.['sound-effect'];
+  return isAudioPath(path) ? path : null;
 }
 
 /** Swap the creature effects of a director soundscape for the creatures on this scene now. */

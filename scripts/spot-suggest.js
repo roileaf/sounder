@@ -157,12 +157,13 @@ export function suggestSpotEffects(items, weights, { limit = 4, exclude = [] } =
     // It must name an ambient cue that belongs in this place or weather.
     const cues = cuesIn(item.name).filter((c) => CUES[c].fits.some(has));
     if (!cues.length) continue;
-    const src = item.source === 'syrinscape' ? item.uuid : item.path;
+    // Files play by path; Syrinscape and MGS sounds by their id.
+    const src = item.path || item.uuid;
     if (!src || skip.has(src)) continue;
     const base = variantBase(item.name);
     if (!base) continue;
     // The same effect often sits in several playlists: its copies become variants of one effect.
-    const key = `${item.source === 'syrinscape' ? 's' : 'p'}|${base}`;
+    const key = `${item.source ?? 'p'}|${base}`;
     const cueFit = cues.reduce((sum, c) => sum + CUES[c].fits.reduce((s2, t) => s2 + (weights.get(t) ?? 0), 0), 0);
     const tagFit = item.tags.reduce((sum, t) => sum + (weights.get(t) ?? 0), 0);
     const score = cueFit + 0.5 * tagFit;
@@ -172,7 +173,7 @@ export function suggestSpotEffects(items, weights, { limit = 4, exclude = [] } =
       srcs: [],
       tags: new Set(),
       cues: new Set(),
-      source: item.source === 'syrinscape' ? 'syrinscape' : 'playlist',
+      source: item.source ?? 'playlist',
       playlistName: item.playlistName ?? '',
       score: 0,
     };
@@ -430,7 +431,8 @@ export function creatureWords(creatures, kin = CREATURE_KIN) {
     for (const [phrase, trait] of [[name, false], ...traits.map((t) => [t, true])]) {
       const key = String(phrase ?? '').trim().toLowerCase();
       const list = key ? (kin[key] ?? []) : [];
-      list.forEach((w) => add(w, trait, kinWeight(list, trait) + 0.5));
+      // Still below the creature's own word: a Wolf's howl, before any howl.
+      list.forEach((w) => add(w, trait, Math.min(kinWeight(list, trait) + 0.5, trait ? 1.9 : 0.9)));
     }
     for (const word of nameWords) {
       // In a name, "giant" is a size ("Giant Rat"); as a trait it's what the creature is.
@@ -442,7 +444,8 @@ export function creatureWords(creatures, kin = CREATURE_KIN) {
     for (const word of traitWords) {
       const list = kinOf(word);
       list.forEach((w) => add(w, true, kinWeight(list, true)));
-      if (!vague(word)) add(word, true, 2);
+      // A trait the name says too ("Kobold Warrior", kobold) is what the creature is above its other traits.
+      if (!vague(word)) add(word, true, nameWords.includes(word) ? 2.5 : 2);
     }
   }
   // Trait words first, so they lead wherever the words are listed.
@@ -480,16 +483,17 @@ export function suggestCreatureEffects(items, words, { limit = 2, exclude = [], 
     if (!creature) continue;
     // A word from a name alone ("Aldori") is weak evidence: the sound must be a voice, or named for little else.
     if (!words.get(creature).trait && !vocal && tokens.filter((t) => t.length > 2).length > 2) continue;
-    const src = item.source === 'syrinscape' ? item.uuid : item.path;
+    // Files play by path; Syrinscape and MGS sounds by their id.
+    const src = item.path || item.uuid;
     if (!src || skip.has(src)) continue;
     const base = variantBase(item.name) || creature;
-    const key = `${creature}|${item.source === 'syrinscape' ? 's' : 'p'}|${base}`;
+    const key = `${creature}|${item.source ?? 'p'}|${base}`;
     const group = groups.get(key) ?? {
       name: own ? titleCase(base) : `${words.get(creature).label} ${titleCase(base)}`,
       creature,
       srcs: [],
       uuids: [],
-      source: item.source === 'syrinscape' ? 'syrinscape' : 'playlist',
+      source: item.source ?? 'playlist',
       // What its traits say it is beats its name; its voice beats a sound that just mentions it.
       score: (words.get(creature).trait ? 3 : 0) + 2 * words.get(creature).weight + (vocal ? 2 : 0) + (own ? 1 : 0),
     };

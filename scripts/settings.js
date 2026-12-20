@@ -44,6 +44,12 @@ export const SETTINGS = Object.freeze({
   creatureKin: 'creatureKin',
   directorIntensity: 'directorIntensity',
   miniCreatureSounds: 'miniCreatureSounds',
+  compendiumPlaylists: 'compendiumPlaylists',
+  mgsSounds: 'mgsSounds',
+  dscrybSounds: 'dscrybSounds',
+  soundModules: 'soundModules',
+  soundFolders: 'soundFolders',
+  folderIndex: 'folderIndex',
   syrinscapeGenres: 'syrinscapeGenres',
   syrinscapeLive: 'syrinscapeLive',
   syrinscapeSession: 'syrinscapeSession',
@@ -241,6 +247,53 @@ export function registerSettings() {
   for (const key of [SETTINGS.directorBuilds, SETTINGS.creatureEffects, SETTINGS.directorIntensity]) {
     reg(key, { name: name(key), hint: hint(key), scope: 'world', config: true, type: Boolean, default: true });
   }
+  reg(SETTINGS.compendiumPlaylists, {
+    name: name('compendiumPlaylists'),
+    hint: hint('compendiumPlaylists'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    requiresReload: true,
+  });
+  reg(SETTINGS.soundModules, {
+    name: name('soundModules'),
+    hint: hint('soundModules'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    requiresReload: true,
+  });
+  reg(SETTINGS.soundFolders, {
+    name: name('soundFolders'),
+    hint: hint('soundFolders'),
+    scope: 'world',
+    config: true,
+    type: String,
+    default: '',
+    requiresReload: true,
+  });
+  // This browser's last scan of the sound folders (client: thousands of paths stay off the world).
+  reg(SETTINGS.folderIndex, { scope: 'client', config: false, type: Object, default: {} });
+  reg(SETTINGS.dscrybSounds, {
+    name: name('dscrybSounds'),
+    hint: hint('dscrybSounds'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    requiresReload: true,
+  });
+  reg(SETTINGS.mgsSounds, {
+    name: name('mgsSounds'),
+    hint: hint('mgsSounds'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    requiresReload: true,
+  });
   reg(SETTINGS.miniCreatureSounds, {
     name: name('miniCreatureSounds'),
     hint: hint('miniCreatureSounds'),

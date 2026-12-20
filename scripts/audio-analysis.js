@@ -373,7 +373,10 @@ export async function analyzeLibrary({ force = false } = {}) {
   if (status.running || !game.user.isGM) return;
   if (!loaded) await loadAnalysis();
   const order = { music: 0, sting: 1, ambience: 2, sfx: 3 };
-  const files = [...new Map(getLibrary().filter((i) => i.path && i.source !== 'syrinscape').map((i) => [i.path, i])).values()];
+  // Effects from sound modules' folders (thousands of short creature takes) aren't worth the listening.
+  // dScryb's thousands of tracks stream from its server: its names and tags describe them instead.
+  const worth = (i) => i.path && !['syrinscape', 'dscryb'].includes(i.source) && !(i.source === 'folder' && i.kind === 'sfx');
+  const files = [...new Map(getLibrary().filter(worth).map((i) => [i.path, i])).values()];
   const queue = files
     .filter((i) => force || needsListening(i.path))
     .sort((a, b) => (order[a.kind] ?? 4) - (order[b.kind] ?? 4))

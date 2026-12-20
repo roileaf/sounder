@@ -1,4 +1,5 @@
 import { MODULE_ID } from '../constants.js';
+import { mgsNoPreview } from '../mgs.js';
 import { directorPool, getItem } from '../library.js';
 import { runner } from '../runner.js';
 import * as service from '../service.js';
@@ -97,12 +98,13 @@ export class CreatureSounds extends HandlebarsApplicationMixin(ApplicationV2) {
       const sounds = suggestCreatureEffects(pool, words, { limit: 6 }).map((s) => {
         const first = s.srcs[0];
         const syrinscape = isSyrinscapeUuid(first);
+        const byId = syrinscape || s.source === 'mgs';
         return {
           name: s.name,
           count: s.srcs.length,
           syrinscape,
-          uuid: syrinscape ? first : null,
-          path: syrinscape ? null : first,
+          uuid: byId ? first : null,
+          path: byId ? null : first,
         };
       });
       // Its own words that no row links yet: one click starts a row for each.
@@ -259,7 +261,8 @@ export class CreatureSounds extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onPreview(_event, target) {
     const { uuid, path } = target.dataset;
-    if (uuid) await syr.toggleSyrinscapePreview(getItem(uuid));
+    if (uuid?.startsWith('mgs:')) mgsNoPreview();
+    else if (uuid) await syr.toggleSyrinscapePreview(getItem(uuid));
     else if (path) await runner.togglePreview(path, path, { volume: 0.8, loop: false });
   }
 

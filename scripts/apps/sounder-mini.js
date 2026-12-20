@@ -8,6 +8,8 @@ import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape, se
 import { triggerSpotEffect } from '../spot-effects.js';
 import { runner } from '../runner.js';
 import { isSyrinscapeUuid } from '../syrinscape-catalog.js';
+import { mgsNoPreview } from '../mgs.js';
+import { isAudioPath } from '../folder-sounds.js';
 import * as syr from '../syrinscape.js';
 import { SounderApp } from './sounder-app.js';
 
@@ -331,9 +333,10 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onReviewCreature(_event, target) {
     const uuids = target.closest('[data-uuids]').dataset.uuids.split(',');
     const uuid = uuids[Math.floor(Math.random() * uuids.length)];
-    const item = getItem(uuid);
+    const item = getItem(uuid) ?? (isAudioPath(uuid) ? { path: uuid } : null);
     if (!item) return;
     if (isSyrinscapeUuid(uuid)) await syr.toggleSyrinscapePreview(item, { onEnd: () => this.render() });
+    else if (item.source === 'mgs') return mgsNoPreview();
     else await runner.togglePreview(uuids[0], item.path, { volume: 0.8, loop: false });
     this.render();
   }

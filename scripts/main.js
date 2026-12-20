@@ -3,6 +3,10 @@ import { SounderMini } from './apps/sounder-mini.js';
 import { analysisStatus, analyzeLibrary, startAudioAnalysis } from './audio-analysis.js';
 import { SounderAnalyzer } from './apps/sounder-analyzer.js';
 import { CreatureSounds, openCreatureSounds } from './apps/creature-sounds.js';
+import { loadCompendiumSounds } from './compendium-sounds.js';
+import { loadMgs } from './mgs.js';
+import { loadFolderSounds } from './folder-sounds.js';
+import { loadDscryb } from './dscryb.js';
 import { installOverflowTooltips } from './apps/ui.js';
 import { SoundscapeEditor } from './apps/soundscape-editor.js';
 import { currentSuggestion, registerAutomation } from './automation.js';
@@ -68,7 +72,22 @@ Hooks.once('ready', () => {
     else foundry.applications.instances.get('sounder-mini')?.close({ keepOpenState: true });
   });
   SounderMini.restore();
-  startAudioAnalysis().catch((err) => console.error(`${MODULE_ID} | audio analysis`, err));
+  // Compendium playlists join the library first, so the listening covers them too.
+  Promise.all([
+    loadCompendiumSounds().catch((err) => console.error(`${MODULE_ID} | compendium playlists`, err)),
+    loadMgs().catch((err) => console.error(`${MODULE_ID} | MGS`, err)),
+    loadFolderSounds().catch((err) => console.error(`${MODULE_ID} | sound folders`, err)),
+    loadDscryb(() => {
+      invalidateLibrary();
+      SounderApp.refresh();
+    }).catch((err) => console.error(`${MODULE_ID} | dScryb`, err)),
+  ])
+    .then(() => {
+      invalidateLibrary();
+      SounderApp.refresh();
+      return startAudioAnalysis();
+    })
+    .catch((err) => console.error(`${MODULE_ID} | audio analysis`, err));
   Hooks.on(`${MODULE_ID}.analysisProgress`, (progress) => {
     SounderAnalyzer.refresh();
     const line = document.querySelector('#sounder-app .sounder-listening span');

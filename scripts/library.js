@@ -1,5 +1,9 @@
 import { audioTagsFor, durationOf, hasMusic, intensityOf, keyOf } from './audio-analysis.js';
+import { compendiumRows } from './compendium-sounds.js';
 import { contextTags } from './director.js';
+import { dscrybLibraryItems } from './dscryb.js';
+import { folderSoundItems } from './folder-sounds.js';
+import { mgsItems, mgsTagsFor } from './mgs.js';
 import { SETTINGS, getSetting } from './settings.js';
 import { syrinscapeItems } from './syrinscape.js';
 import { classifyKind, tagTrack, withTagOverride } from './tagger.js';
@@ -58,7 +62,11 @@ export function getLibrary() {
         soundboard,
       });
       const tags = [
-        ...tagTrack({ own: [sound.name, fileName, playlist.name, sound.description ?? ''], folders: [...folders, ...dirs] }),
+        ...new Set([
+          ...tagTrack({ own: [sound.name, fileName, playlist.name, sound.description ?? ''], folders: [...folders, ...dirs] }),
+          // MGS tracks carry the catalogue's keywords and moods.
+          ...mgsTagsFor(sound),
+        ]),
       ];
       items.push({
         uuid: sound.uuid,
@@ -75,10 +83,43 @@ export function getLibrary() {
       });
     }
   }
+  // Tracks in compendium playlists (content modules), unless the world has the same file already.
+  const known = new Set(items.map((i) => i.path));
+  for (const row of compendiumRows()) {
+    if (known.has(row.path)) continue;
+    known.add(row.path);
+    const segments = decodeURIComponent(row.path).split('/');
+    const fileName = segments.at(-1).replace(/\.[a-z0-9]+$/i, '');
+    const dirs = segments.slice(-4, -1);
+    const kind = classifyKind({ path: row.path, name: row.name, playlistName: row.playlistName, channel: row.channel, repeat: row.repeat, soundboard: row.soundboard });
+    const tags = [...tagTrack({ own: [row.name, fileName, row.playlistName, row.description], folders: [row.packTitle, row.source, ...dirs] })];
+    items.push({
+      uuid: row.uuid,
+      id: row.id,
+      name: row.name,
+      playlistId: null,
+      playlistName: row.playlistName,
+      path: row.path,
+      kind,
+      tags,
+      repeat: row.repeat,
+      volume: row.volume,
+      source: 'compendium',
+      packTitle: row.packTitle,
+      search: `${row.name} ${row.playlistName} ${row.packTitle} ${row.source} ${tags.join(' ')} ${kind}`.toLowerCase(),
+    });
+  }
+  // Files in sound modules' folders, unless a playlist already holds them.
+  for (const item of [...folderSoundItems(), ...dscrybLibraryItems()]) {
+    if (known.has(item.path)) continue;
+    known.add(item.path);
+    items.push({ ...item, tags: [...item.tags] });
+  }
   // How a track sounds (when Sounder has listened to it) adds mood tags to music and gives every
   // file its real length.
   for (const item of items) {
-    item.duration = durationOf(item.path);
+    // dScryb gives its tracks' lengths; Sounder's own measurement wins when it has one.
+    item.duration = durationOf(item.path) ?? item.duration ?? null;
     item.key = keyOf(item.path);
     if (item.kind === 'ambience' && getSetting(SETTINGS.ambienceMusicCheck) && hasMusic(item.path)) {
       item.hasMusic = true;
@@ -93,7 +134,7 @@ export function getLibrary() {
     item.search += ` ${heard.join(' ')}`;
   }
   const overrides = getSetting(SETTINGS.tagOverrides) ?? {};
-  cache = [...items, ...syrinscapeItems()].map((item) => withTagOverride(item, overrides));
+  cache = [...items, ...syrinscapeItems(), ...mgsItems()].map((item) => withTagOverride(item, overrides));
   return cache;
 }
 

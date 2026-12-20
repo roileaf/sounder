@@ -18,6 +18,8 @@ import { SCAPE_DRAG_TYPE, soundscapeLink } from '../journal-links.js';
 import * as ppImport from '../playlist-plus-import.js';
 import { analysisStatus } from '../audio-analysis.js';
 import { paintRanges } from './ui.js';
+import { trackFor } from '../compendium-sounds.js';
+import { mgsNoPreview } from '../mgs.js';
 import { openCreatureSounds } from './creature-sounds.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -237,7 +239,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const syrLive = syr.getSyrinscapeLive();
     const syrSids = new Set([syrLive.mood?.sid, syrLive.music?.sid, ...syrLive.layers.map((l) => l.sid)].filter(Boolean));
     const playing = (item) =>
-      item.source === 'syrinscape' ? syrSids.has(item.sid) : !!fromUuidSync(item.uuid)?.playing || live.has(item.uuid);
+      item.source === 'syrinscape' ? syrSids.has(item.sid) : !!trackFor(item.uuid)?.playing || live.has(item.uuid);
     const decorate = (item, score = null) => {
       const fromSyrinscape = item.source === 'syrinscape';
       return {
@@ -918,7 +920,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (item.source === 'syrinscape') {
       return syr.getSyrinscapeLive().music?.sid === item.sid ? syr.stopMusicElement() : service.playMusic(uuid);
     }
-    const track = fromUuidSync(uuid);
+    const track = trackFor(uuid);
     if (track?.playing) return track.parent.stopSound(track);
     return service.playMusic(uuid);
   }
@@ -926,6 +928,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Preview one sound for the GM only (Syrinscape or a playlist file). */
   static async #previewItem(item, onEnd = null) {
     if (item.source === 'syrinscape') return syr.toggleSyrinscapePreview(item, { onEnd });
+    if (item.source === 'mgs') return mgsNoPreview();
     return runner.togglePreview(item.uuid, item.path, { volume: item.volume || 0.8, loop: item.kind === 'ambience' });
   }
 
@@ -942,6 +945,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       await syr.toggleSyrinscapePreview(item, { onEnd: () => this.render({ parts: ['body'] }) });
       return this.render({ parts: ['body'] });
     }
+    if (item.source === 'mgs') return mgsNoPreview();
     syr.stopSyrinscapePreview();
     await runner.togglePreview(item.uuid, item.path, { volume: item.volume || 0.8, loop: item.kind === 'ambience' });
     this.render({ parts: ['body'] });

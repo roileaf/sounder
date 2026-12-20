@@ -7,6 +7,8 @@ import { isWildcard, nextDelayMs, pickSrc, randomPan } from './scheduler.js';
 import { SETTINGS, getActiveState, getSetting, getSoundscape } from './settings.js';
 import * as syr from './syrinscape.js';
 import { isSyrinscapeUuid } from './syrinscape-catalog.js';
+import { fireMgs, isMgsUuid } from './mgs.js';
+import { isDscrybSrc, playDscryb } from './dscryb.js';
 
 /**
  * Spot effects (bird calls, distant thunder, a creaking beam) fire at random intervals.
@@ -63,6 +65,10 @@ async function fire(shot, state) {
     if (item && syr.canControlSyrinscape()) await syr.fireElement(item);
     return;
   }
+  // An MGS effect streams from MGS Toolbox, which plays it for every player itself.
+  if (isMgsUuid(src)) return fireMgs(src);
+  // A dScryb effect plays by name through the dScryb module, which sends it to every player.
+  if (isDscrybSrc(src)) return playDscryb(src, { volume: oneShotVolume(shot, state) });
   const payload = {
     action: 'oneShot',
     src,
