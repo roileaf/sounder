@@ -1,5 +1,5 @@
 import { analysisFailed, analysisFor, analysisStatus, analyzeLibrary, stopAnalysis } from '../audio-analysis.js';
-import { features, keyAffinity, keyName } from '../audio-features.js';
+import { CLEARLY, features, keyAffinity, keyName } from '../audio-features.js';
 import { MODULE_ID } from '../constants.js';
 import { formatTime } from '../crossfade.js';
 import { currentContext, getLibrary, libraryVersion } from '../library.js';
@@ -158,8 +158,8 @@ export class SounderAnalyzer extends HandlebarsApplicationMixin(ApplicationV2) {
         bpm: r.tempo ? Math.round(r.tempo) : '—',
         energyPct: r.energy === null ? 0 : energyBar(r.energy),
         energyText: r.energy === null ? '' : `${r.energy} dB`,
-        mode: r.majorness === null ? '—' : i18n.localize(r.majorness >= 0.05 ? 'SOUNDER.Analyzer.Major' : r.majorness <= -0.05 ? 'SOUNDER.Analyzer.Minor' : 'SOUNDER.Analyzer.Mixed'),
-        modeClass: r.majorness === null ? '' : r.majorness >= 0.05 ? 'major' : r.majorness <= -0.05 ? 'minor' : 'mixed',
+        mode: r.majorness === null ? '—' : i18n.localize(r.majorness >= CLEARLY ? 'SOUNDER.Analyzer.Major' : r.majorness <= -CLEARLY ? 'SOUNDER.Analyzer.Minor' : 'SOUNDER.Analyzer.Mixed'),
+        modeClass: r.majorness === null ? '' : r.majorness >= CLEARLY ? 'major' : r.majorness <= -CLEARLY ? 'minor' : 'mixed',
         playing: runner.isPreviewing(r.uuid),
         keyText: r.key === null ? '—' : keyName(r.key),
         keyMatch: playingKey >= 0 && keyAffinity(playingKey, r.key) > 0,

@@ -10,7 +10,7 @@
 export const FEATURES = Object.freeze(['duration', 'energy', 'range', 'tempo', 'pulse', 'flux', 'brightness', 'majorness', 'build', 'key', 'version']);
 
 /** Bumped when the measuring changes, so older results are measured again. */
-export const ANALYSIS_VERSION = 3;
+export const ANALYSIS_VERSION = 4;
 
 const FRAME = 1024;
 const HOP = 256;
@@ -128,6 +128,36 @@ export function keyAffinity(a, b) {
   return x.minor === y.minor && step === 1 ? 0.8 : 0;
 }
 
+/** Long frames for pitch: at 11 kHz a 1024-sample frame can't tell low notes apart. */
+const PITCH_FRAME = 8192;
+
+/** How much of each of the 12 pitch classes sounds across the track (80 Hz to 2 kHz). */
+export function pitchProfile(samples, sampleRate) {
+  const half = PITCH_FRAME / 2;
+  const window = new Float32Array(PITCH_FRAME).map((_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (PITCH_FRAME - 1)));
+  const binHz = sampleRate / PITCH_FRAME;
+  const pitchClass = new Int8Array(half).map((_, k) => {
+    const hz = k * binHz;
+    if (hz < 80 || hz > 2000) return -1;
+    return ((Math.round(12 * Math.log2(hz / 440)) % 12) + 12 + 9) % 12; // A = 9
+  });
+  const chroma = new Array(12).fill(0);
+  const re = new Float32Array(PITCH_FRAME);
+  const im = new Float32Array(PITCH_FRAME);
+  for (let start = 0; start + PITCH_FRAME <= samples.length; start += PITCH_FRAME) {
+    for (let i = 0; i < PITCH_FRAME; i++) {
+      re[i] = samples[start + i] * window[i];
+      im[i] = 0;
+    }
+    fft(re, im);
+    for (let k = 1; k < half; k++) {
+      const pc = pitchClass[k];
+      if (pc >= 0) chroma[pc] += Math.hypot(re[k], im[k]);
+    }
+  }
+  return chroma;
+}
+
 const percentile = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : 0);
 const db = (x) => 20 * Math.log10(Math.max(x, 1e-6));
 
@@ -149,15 +179,9 @@ export function analyzeSamples(samples, sampleRate, { duration = samples.length 
   let prev = new Float32Array(half);
   const rms = new Float32Array(frames);
   const flux = new Float32Array(frames);
-  const chroma = new Array(12).fill(0);
   let centroidSum = 0;
   let centroidWeight = 0;
   const binHz = sampleRate / FRAME;
-  const pitchClass = new Int8Array(half).map((_, k) => {
-    const hz = k * binHz;
-    if (hz < 55 || hz > 2000) return -1;
-    return ((Math.round(12 * Math.log2(hz / 440)) % 12) + 12 + 9) % 12; // A = 9
-  });
 
   for (let f = 0; f < frames; f++) {
     const start = f * HOP;
@@ -181,8 +205,6 @@ export function analyzeSamples(samples, sampleRate, { duration = samples.length 
       weighted += m * k * binHz;
       const d = m - prev[k];
       if (d > 0) rise += d;
-      const pc = pitchClass[k];
-      if (pc >= 0) chroma[pc] += m;
     }
     flux[f] = total ? rise / total : 0;
     if (total) {
@@ -214,23 +236,35 @@ export function analyzeSamples(samples, sampleRate, { duration = samples.length 
   const maxLag = Math.min(frames - 1, Math.ceil((60 / 60) * framesPerSec));
   let zero = 0;
   for (let i = 0; i < frames; i++) zero += env[i] * env[i];
+  const ac = new Float32Array(maxLag + 1);
   let bestLag = 0;
   let best = 0;
   for (let lag = minLag; lag <= maxLag; lag++) {
     let s = 0;
     for (let i = 0; i + lag < frames; i++) s += env[i] * env[i + lag];
     s /= frames - lag;
+    ac[lag] = s;
     if (s > best) {
       best = s;
       bestLag = lag;
     }
   }
+  // A beat every other bar is also a peak: take the faster beat when it's nearly as strong.
+  const halfLag = Math.round(bestLag / 2);
+  if (halfLag > minLag + 1) {
+    let peak = halfLag;
+    for (const lag of [halfLag - 1, halfLag + 1]) if (ac[lag] > ac[peak]) peak = lag;
+    if (ac[peak] >= 0.8 * best) {
+      bestLag = peak;
+      best = ac[peak];
+    }
+  }
   // A peak at either end of the search is no beat at all, just the envelope drifting.
-  const atEdge = bestLag <= minLag || bestLag >= maxLag;
+  const atEdge = bestLag <= minLag + 1 || bestLag >= maxLag - 1;
   const pulse = zero && !atEdge ? Math.max(0, Math.min(1, best / (zero / frames))) : 0;
   const tempo = bestLag && !atEdge ? (60 * framesPerSec) / bestLag : 0;
   const fluxMean = flux.reduce((s, x) => s + x, 0) / frames;
-  const tonal = detectKey(chroma);
+  const tonal = detectKey(pitchProfile(samples, sampleRate));
   const brightness = centroidWeight ? centroidSum / centroidWeight / (sampleRate / 2) : 0;
 
   return [
@@ -271,6 +305,10 @@ export function features(row) {
  * @param {string[]} [nameTags] what the track's name says; heard moods never contradict it
  * @returns {string[]}
  */
+/** Clearly major (or, negated, clearly minor), and just leaning that way. */
+export const CLEARLY = 0.04;
+const LEANS = 0.025;
+
 export function audioTags(row, nameTags = []) {
   const f = features(row);
   if (!f || f.energy <= -100 || f.duration < 20) return [];
@@ -280,11 +318,11 @@ export function audioTags(row, nameTags = []) {
   const driving = busy && f.pulse >= 0.3;
   if (driving) tags.push('combat');
   if (driving && f.majorness < 0 && f.range >= 16 && f.energy >= -21) tags.push('boss');
-  if (f.majorness >= 0.08 && f.flux >= 0.17 && f.brightness >= 0.16) tags.push('heroic');
-  if (f.majorness <= -0.08 && f.brightness <= 0.17) tags.push('dark');
-  if (sparse && f.majorness <= -0.05 && f.pulse <= 0.3) tags.push('sad');
+  if (f.majorness >= CLEARLY && f.flux >= 0.17 && f.brightness >= 0.16) tags.push('heroic');
+  if (f.majorness <= -CLEARLY && f.brightness <= 0.17) tags.push('dark');
+  if (sparse && f.majorness <= -LEANS && f.pulse <= 0.3) tags.push('sad');
   if (!driving && !sparse && f.majorness <= 0 && f.pulse <= 0.3) tags.push('tension');
-  if (sparse && f.majorness > -0.05 && f.energy <= -24) tags.push('calm');
+  if (sparse && f.majorness > -LEANS && f.energy <= -24) tags.push('calm');
   // The name is a person's word for it: what the audio suggests never contradicts it.
   const named = new Set(nameTags);
   return tags.filter((t) => !(CLASHES[t] ?? []).some((c) => named.has(c)));
