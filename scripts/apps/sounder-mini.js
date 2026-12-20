@@ -9,6 +9,7 @@ import { triggerSpotEffect } from '../spot-effects.js';
 import { runner } from '../runner.js';
 import { isSyrinscapeUuid } from '../syrinscape-catalog.js';
 import { mgsNoPreview } from '../mgs.js';
+import { openCreatureSounds } from './creature-sounds.js';
 import { isAudioPath } from '../folder-sounds.js';
 import * as syr from '../syrinscape.js';
 import { SounderApp } from './sounder-app.js';
@@ -77,6 +78,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       },
       toggleLayers: SounderMini.#onToggleLayers,
       toggleCreatures: SounderMini.#onToggleCreatures,
+      creatureSounds: () => openCreatureSounds(),
       fireCreature: (_event, target) => {
         const uuids = target.closest('[data-uuids]').dataset.uuids.split(',');
         return service.fireEffect(uuids[Math.floor(Math.random() * uuids.length)]);

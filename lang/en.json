@@ -434,7 +434,7 @@
       "Creatures": "Creatures here ({count})",
       "CreaturesHint": "Sounds for the creatures on this scene: the headphones let you listen first (only you), the name plays it for everyone. Select a creature's token to see only its sounds (hidden ones too).",
       "Review": "Listen first: only you hear it",
-      "NoCreatureSounds": "No sound matches yet: link its words in Creature sounds (paw button in the director panel).",
+      "NoCreatureSounds": "No sound matches yet. Click to link its words in Creature sounds.",
       "PlayCreature": "Play for everyone: {name} ({creature}){variants}",
       "OwnSound": "Its own sound"
     },
@@ -577,7 +577,8 @@
       "Save": "Save",
       "Saved": "Creature sound words saved.",
       "MenuLabel": "Creature sounds",
-      "MenuHint": "Link your game system's creature types and traits to the names effects go by, for the director's creature sounds."
+      "MenuHint": "Link your game system's creature types and traits to the names effects go by, for the director's creature sounds.",
+      "Row": "Creature sounds for this scene"
     },
     "Mgs": {
       "NoPreview": "MGS effects stream to the whole table through MGS Toolbox; there's no listening first on your computer alone."

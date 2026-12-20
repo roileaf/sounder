@@ -8,6 +8,7 @@
   - Sound folders: Soundbrett, PF2e Creature Sounds (2,800+ creature takes), SoundFx Library and Moulinette downloads, plus any folders you list. Takes are named for their creature ("Rat Attack", "Owlbear Death") so they match the creatures on your scene.
   - Monk's Sound Enhancements: a selected actor's own sound leads its Creatures here row.
   - dScryb module: the dScryb music, ambience and effects your account owns join the library (director, soundscapes, creature sounds), streamed from dScryb to every player. Sounder's music stops dScryb's; a load-time reminder when both modules would switch combat music. A spot effect can also name a dScryb effect (`dscryb:Sword Clash`).
+- The paw button that opens Creature sounds is on the director line on every scene, and the mini player's "No sound matches yet" opens it too.
 - Creature sounds: wings, flybys and buzzing go only to creatures that fly, and crawlers (centipedes, scorpions, beetles, ants) are no longer "insects" with flying-insect sounds.
 - Creature sounds: a creature's own name beats the noises it's known for (a Wolf's howl before a lemur's), and a trait the name repeats (Kobold Warrior, kobold) leads its other traits.
 - Mini player: a Creatures here row with sounds for the creatures on the scene, narrowed to the selected token's creature. Listen first (only you hear it), then play it for everyone.

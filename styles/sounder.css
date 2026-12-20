@@ -2242,3 +2242,15 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 .sounder-mini .sounder-mini-creature button:hover { background: var(--sd-surface-hover); }
 .sounder-mini-creature-name { margin: 4px 2px 2px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sd-amber); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sounder-mini-creature-name:first-child { margin-top: 0; }
+
+/* "No sound matches yet": a link to the Creature sounds window. */
+.sounder-mini .sounder-mini-link {
+  all: unset;
+  cursor: pointer;
+  display: block;
+  color: var(--sd-text-dim);
+  font-size: var(--font-size-11);
+  line-height: 1.35;
+}
+.sounder-mini .sounder-mini-link:hover { color: var(--sd-amber); }
+.sounder-mini .sounder-mini-link i { margin-right: 3px; }

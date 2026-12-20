@@ -95,7 +95,7 @@
             {{/each}}
           </div>
         {{else}}
-          <small class="sounder-mini-idle">{{localize "SOUNDER.Mini.NoCreatureSounds"}}</small>
+          <button type="button" class="sounder-mini-idle sounder-mini-link" data-action="creatureSounds" data-tooltip="SOUNDER.Creatures.Open"><i class="fa-solid fa-paw"></i> {{localize "SOUNDER.Mini.NoCreatureSounds"}}</button>
         {{/each}}
       {{/if}}
     </div>

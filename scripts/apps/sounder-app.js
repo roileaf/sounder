@@ -490,6 +490,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       build: linked ? null : service.sceneBuildInfo(state),
     };
     if (ctx.build?.active) ctx.build = null;
+    // The paw opens Creature sounds even on scenes with nothing to build.
+    ctx.creatureLink = game.user.isGM && getSetting(SETTINGS.creatureEffects);
     // One line unless there is a strong pick to explain, or the GM opened the details.
     const finish = () => {
       ctx.compact = !this.directorOpen && (!ctx.suggestion || ctx.suggestion.weak);
