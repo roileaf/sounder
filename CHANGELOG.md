@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Loop stays the way you set it: once you press the loop button, the next tracks follow your choice. Before, turning loop off didn't stick when the next track came from a pack that ships its tracks set to repeat.
+
 ## 0.1.14
 
 - Install link fixed: the manifest link now points to a file in the repo (latest/module.json), because GitHub's "latest release" link skips prereleases and returned nothing. If you installed before, reinstall once with https://raw.githubusercontent.com/roileaf/sounder/main/latest/module.json to keep getting updates.

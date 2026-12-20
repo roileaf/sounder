@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { combatPlaylistChoices, planCombatEnd, planCombatStart } from '../scripts/combat-plan.js';
-import { effectiveFadeMs, formatTime, shouldAdvance } from '../scripts/crossfade.js';
+import { effectiveFadeMs, formatTime, loopFor, shouldAdvance } from '../scripts/crossfade.js';
 import { desiredLayers, oneShotVolume, planLayerChanges } from '../scripts/mix.js';
 import { isWildcard, nextDelayMs, pickSrc, randomPan } from '../scripts/scheduler.js';
 
@@ -183,4 +183,12 @@ test('a paused layer is silent but the others play; the state keeps the pause', 
   assert.deepEqual(out.map((l) => l.id), ['a']);
   assert.deepEqual(normalizeActiveState({ paused: ['x', 'x', ''] }).paused, ['x']);
   assert.deepEqual(normalizeActiveState({}).paused, []);
+});
+
+test('loopFor: the GM\'s loop choice carries to the next tracks, untouched until pressed', () => {
+  assert.equal(loopFor(null, true), null, 'never pressed: a track keeps its own repeat');
+  assert.equal(loopFor(false, true), false, 'loop off stays off on a track a pack set to repeat');
+  assert.equal(loopFor(true, false), true, 'loop on carries to the next track');
+  assert.equal(loopFor(false, false), null, 'already matches: no update');
+  assert.equal(loopFor(true, true), null);
 });

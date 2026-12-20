@@ -46,3 +46,14 @@ export function formatTime(seconds) {
   const sec = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 }
+
+/**
+ * The repeat flag a newly started music track should get. Until the GM presses the loop button
+ * (choice null) each track keeps its own flag; after that the choice carries over to the next
+ * tracks, so "loop off" stays off even when a pack ships its tracks set to repeat.
+ * @returns {boolean|null} the flag to set, or null to leave the track as it is
+ */
+export function loopFor(choice, repeat) {
+  if (choice === null || choice === undefined) return null;
+  return !!repeat === choice ? null : choice;
+}

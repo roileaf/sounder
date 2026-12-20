@@ -13,7 +13,7 @@ import { SoundscapeEditor } from './apps/soundscape-editor.js';
 import { currentSuggestion, registerAutomation } from './automation.js';
 import { MODULE_ID, SOCKET } from './constants.js';
 import { getLibrary, invalidateLibrary } from './library.js';
-import { installFadePatch, isActiveGM, startCrossfadeMonitor } from './music.js';
+import { carryLoop, installFadePatch, isActiveGM, startCrossfadeMonitor } from './music.js';
 import { installPlaybackShaping } from './playback-shaping.js';
 import { onTrackUpdate } from './now-playing.js';
 import { installPlaylistSidebarDeferral, onDeferralSettingChange } from './perf.js';
@@ -152,6 +152,7 @@ Hooks.once('ready', () => {
   });
   Hooks.on('updatePlaylistSound', (track, changed, options) => {
     onTrackUpdate(track, changed);
+    carryLoop(track, changed);
     if ('name' in changed || 'path' in changed || 'channel' in changed || 'repeat' in changed) return libraryChanged();
     if (options?.render !== false && ('playing' in changed || 'pausedTime' in changed)) SounderApp.refresh(['deck', 'body']);
   });

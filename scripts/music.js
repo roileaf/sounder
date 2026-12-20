@@ -1,5 +1,5 @@
 import { MODULE_ID } from './constants.js';
-import { effectiveFadeMs, isSequentialMode, shouldAdvance } from './crossfade.js';
+import { effectiveFadeMs, isSequentialMode, loopFor, shouldAdvance } from './crossfade.js';
 import { getItem } from './library.js';
 import { soundEnd } from './playback-shaping.js';
 import { SETTINGS, getSetting } from './settings.js';
@@ -199,9 +199,23 @@ export function setTrackVolume(track, volume) {
   track.debounceVolume(v);
 }
 
+/** The GM's loop choice for music this session (null until the loop button is pressed). */
+let loopChoice = null;
+
 export async function toggleRepeat(track) {
   if (!track) return;
-  return track.update({ repeat: !track.repeat });
+  loopChoice = !track.repeat;
+  return track.update({ repeat: loopChoice });
+}
+
+/** A music track just started: give it the loop choice the GM made on the tracks before it. */
+export function carryLoop(track, changed) {
+  if (changed.playing !== true || !game.user.isGM || !track.isOwner) return;
+  const item = getItem(track.uuid);
+  const music = item ? item.kind === 'music' : (track.channel || track.parent?.channel) === 'music';
+  if (!music) return;
+  const repeat = loopFor(loopChoice, track.repeat);
+  if (repeat !== null) track.update({ repeat }).catch((err) => console.warn(`${MODULE_ID} | could not set loop`, err));
 }
 
 export async function cycleMode(playlist) {
