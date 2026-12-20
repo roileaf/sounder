@@ -1,7 +1,7 @@
 {
   "id": "sounder",
   "title": "Sounder",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "description": "Immersive soundscapes and a better music player: layered looping ambience, randomized spot effects with stereo placement, true crossfading between tracks, and scene and combat automation.",
   "authors": [
     {
@@ -31,7 +31,7 @@
   "bugs": "https://github.com/roileaf/sounder/issues",
   "url": "https://github.com/roileaf/sounder",
   "manifest": "https://raw.githubusercontent.com/roileaf/sounder/main/latest/module.json",
-  "download": "https://github.com/roileaf/sounder/releases/download/v0.1.17/module.zip",
+  "download": "https://github.com/roileaf/sounder/releases/download/v0.1.18/module.zip",
   "documentTypes": {
     "RegionBehavior": {
       "soundscape": {}
