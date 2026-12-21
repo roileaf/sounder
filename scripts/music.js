@@ -171,6 +171,8 @@ export async function stopTrack(track) {
 export async function skip(track, direction = 1) {
   const playlist = track?.parent;
   if (!playlist) return;
+  // Music the director picked: it chooses the next one too, not the track's own playlist.
+  if (direction > 0 && watched?.uuid === track.uuid && endingHandler?.(track)) return;
   if (isSequentialMode(playlist.mode)) return playlist.playNext(track.id, { direction });
   // Soundboard-style playlists: walk the sorted list by hand.
   const order = playlist.playbackOrder;

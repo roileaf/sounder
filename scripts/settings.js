@@ -44,6 +44,7 @@ export const SETTINGS = Object.freeze({
   creatureKin: 'creatureKin',
   directorIntensity: 'directorIntensity',
   miniCreatureSounds: 'miniCreatureSounds',
+  creaturesInFight: 'creaturesInFight',
   miniPlaylistAmbience: 'miniPlaylistAmbience',
   layerPause: 'layerPause',
   moodParts: 'moodParts',
@@ -435,6 +436,14 @@ export function registerSettings() {
   reg(SETTINGS.miniCreatureSounds, {
     name: name('miniCreatureSounds'),
     hint: hint('miniCreatureSounds'),
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+  reg(SETTINGS.creaturesInFight, {
+    name: name('creaturesInFight'),
+    hint: hint('creaturesInFight'),
     scope: 'client',
     config: true,
     type: Boolean,

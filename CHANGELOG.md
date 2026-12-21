@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.22
+
+- Changing *Keep to the game's genre* updates the director's suggestion right away. The mini player kept showing the old one, so *Play* could still start a sci-fi track after you picked fantasy.
+- *Next* on music the director picked plays the director's next pick, not the next track in that track's playlist, which could be any genre.
+- Tabletop RPG Music tracks use the composer's own settings (fantasy, science fiction, cyberpunk, modern) for the genre. A track made for several fits each of them, but a name like "Galactic Valor" still counts as sci-fi.
+- During a fight, the mini player lists sounds only for the creatures in initiative, not for everyone on the scene (setting: *Only creatures in the fight*).
+
 ## 0.1.21
 
 - Sounder never plays a track louder than you set it. *Even out track volume* used to turn quiet music and ambience up, to as much as double. It went by a track's average loudness, so a storm of soft rain with sudden thunder counted as quiet and its thunder came out far too loud. It now only turns loud tracks down.

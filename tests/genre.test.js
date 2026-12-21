@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { contextTags, genreFits, rank } from '../scripts/director.js';
 import { genreOf, systemGenre } from '../scripts/tagger.js';
+import { genresFromWords } from '../scripts/trpg-music.js';
 
 test('genreOf reads the genre from names and paths', () => {
   assert.equal(genreOf('Starship Bridge Hum'), 'scifi');
@@ -35,6 +36,14 @@ test('the director keeps to the game genre and lets unmarked tracks in', () => {
   assert.deepEqual(ids(contextTags({ inCombat: true, genre: 'scifi' })), ['plain', 'ship']);
   assert.deepEqual(ids(contextTags({ inCombat: true })), ['elf', 'plain', 'ship'], 'off lets every genre in');
   assert.equal(genreFits({ genre: 'scifi' }, null), true);
+});
+
+test('a track made for several genres fits each of them', () => {
+  assert.deepEqual(genresFromWords(['Fantasy', 'cyberpunk', 'science fiction', 'orchestral']), ['fantasy', 'scifi']);
+  assert.equal(genresFromWords(['steampunk', 'hybrid']), null);
+  const item = { kind: 'music', genre: ['fantasy', 'scifi'] };
+  assert.equal(genreFits(item, contextTags({ genre: 'fantasy' })), true);
+  assert.equal(genreFits(item, contextTags({ genre: 'modern' })), false);
 });
 
 test('sound effects fit any genre', () => {

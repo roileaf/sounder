@@ -96,7 +96,7 @@
     <div class="sounder-mini-creatures {{#if creatures.focus}}focused{{/if}}">
       <button type="button" class="sounder-mini-heading" data-action="toggleCreatures" data-tooltip="SOUNDER.Mini.CreaturesHint">
         <i class="fa-solid fa-paw"></i>
-        {{#if creatures.focus}}<strong data-sounder-overflow>{{creatures.focus}}</strong>{{else}}{{localize "SOUNDER.Mini.Creatures" count=creatures.count}}{{/if}}
+        {{#if creatures.focus}}<strong data-sounder-overflow>{{creatures.focus}}</strong>{{else}}{{#if creatures.inFight}}{{localize "SOUNDER.Mini.CreaturesFight" count=creatures.count}}{{else}}{{localize "SOUNDER.Mini.Creatures" count=creatures.count}}{{/if}}{{/if}}
         <i class="fa-solid {{#if creatures.open}}fa-chevron-up{{else}}fa-chevron-down{{/if}}"></i>
       </button>
       {{#if creatures.open}}

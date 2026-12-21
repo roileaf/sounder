@@ -355,6 +355,10 @@
         "Name": "Playlist ambience in the mini player",
         "Hint": "Ambience playing from a scene's own playlist (or any looping or ambience-tagged track) shows in the mini player's Ambience block, with its volume, instead of under \"Also playing from playlists\"."
       },
+      "creaturesInFight": {
+        "Name": "Only creatures in the fight",
+        "Hint": "During a fight, the mini player's creature sounds list only the creatures in initiative, not everyone on the scene. Select a token to see its sounds either way."
+      },
       "miniCreatureSounds": {
         "Name": "Creature sounds in the mini player",
         "Hint": "The mini player lists sounds for the creatures on the scene, or for the token you select, with a button to listen first and one to play it for everyone."
@@ -508,6 +512,7 @@
       "FromPlaylists": "Also playing from playlists",
       "Close": "Close the mini player (drag it by any empty spot to move it)",
       "Creatures": "Creatures here ({count})",
+      "CreaturesFight": "Creatures in the fight ({count})",
       "CreaturesHint": "Sounds for the creatures on this scene: the headphones let you listen first (only you), the name plays it for everyone. Select a creature's token to see only its sounds (hidden ones too).",
       "Review": "Listen first: only you hear it",
       "NoCreatureSounds": "No sound matches yet. Click to link its words in Creature sounds.",

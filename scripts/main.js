@@ -176,6 +176,11 @@ Hooks.once('ready', () => {
     }
   });
   for (const hook of ['combatStart', 'deleteCombat']) Hooks.on(hook, () => SounderApp.refresh(['director', 'body']));
+  // combatStart fires before the fight is saved as started, and only for whoever pressed it.
+  Hooks.on('updateCombat', (_combat, changed) => ('round' in changed || 'active' in changed) && SounderMini.refresh());
+  for (const hook of ['createCombatant', 'deleteCombatant']) Hooks.on(hook, () => SounderMini.refresh());
+  onSettingChange(SETTINGS.creaturesInFight, () => SounderMini.refresh());
+  onSettingChange(SETTINGS.genre, () => SounderApp.refresh(['director', 'body']));
 
   // Syrinscape: catalog joins the library once loaded; live state shows on the deck.
   Hooks.on(`${MODULE_ID}.libraryChanged`, libraryChanged);

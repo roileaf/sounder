@@ -8,7 +8,7 @@ import { mgsItems, mgsTagsFor } from './mgs.js';
 import { SETTINGS, getSetting } from './settings.js';
 import { syrinscapeItems } from './syrinscape.js';
 import { classifyKind, genreOf, systemGenre, tagTrack, withTagOverride } from './tagger.js';
-import { trpgTagsFor, trpgTitleFor } from './trpg-music.js';
+import { trpgGenresFor, trpgTagsFor, trpgTitleFor } from './trpg-music.js';
 
 /**
  * Index of every playlist track in the world, tagged and classified.
@@ -173,10 +173,12 @@ export function getLibrary() {
 /** Syrinscape files its sounds under a genre, Ivan Duch tags his; other tracks get theirs from their words. */
 const SYRINSCAPE_GENRES = { 'sci-fi': 'scifi', 'general-fantasy': 'fantasy', pathfinder: 'fantasy', 'dungeons-and-dragons': 'fantasy' };
 
+/** One genre, a list of them (a track made for several), or null when nothing says. */
 function trackGenre(item) {
   if (item.source === 'syrinscape' && SYRINSCAPE_GENRES[item.subcategory]) return SYRINSCAPE_GENRES[item.subcategory];
   if (item.genreHint) return item.genreHint;
-  return genreOf(item.search, item.path ?? '');
+  // A telling name wins over the composer's list: "Galactic Valor" is no fantasy track.
+  return genreOf(item.search, item.path ?? '') ?? trpgGenresFor(item.path, item.name);
 }
 
 /**

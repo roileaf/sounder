@@ -1,7 +1,7 @@
 import { currentSuggestion, cycleSuggestion, suggestionStep } from '../automation.js';
 import { MODULE_ID } from '../constants.js';
 import { explainMatch } from '../director.js';
-import { currentContext, getItem, isLongSound, libraryVersion } from '../library.js';
+import { currentContext, gameGenre, getItem, isLongSound, libraryVersion } from '../library.js';
 import * as music from '../music.js';
 import * as service from '../service.js';
 import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape, setSetting } from '../settings.js';
@@ -164,7 +164,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     const scene = canvas?.scene;
     const tokens = (scene?.tokens ?? []).map((t) => `${t.id}${t.hidden ? 'h' : ''}`).join();
     const picked = (canvas?.tokens?.controlled ?? []).map((t) => t.id).join();
-    const key = `${libraryVersion()}|${scene?.id}|${tokens}|${picked}|${JSON.stringify(getSetting(SETTINGS.creatureKin))}|${game.combats.active?.started}`;
+    const key = `${libraryVersion()}|${scene?.id}|${tokens}|${picked}|${JSON.stringify(getSetting(SETTINGS.creatureKin))}|${game.combats.active?.started}|${[...service.fightTokenIds(scene)].join()}|${getSetting(SETTINGS.creaturesInFight)}`;
     if (this.#creatureCache?.key !== key) this.#creatureCache = { key, value: service.creatureSoundsNow() };
     const value = this.#creatureCache.value;
     // Every creature on the scene shows, those without a sound too (with a way to link one).
@@ -290,7 +290,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
   #suggestion(state) {
     if (getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.off) return null;
     const scene = game.scenes.active ?? canvas?.scene;
-    const key = `${libraryVersion()}|${scene?.id}|${state.id}|${state.extra.length}|${service.playingMusicUuids().join()}|${suggestionStep()}`;
+    const key = `${libraryVersion()}|${scene?.id}|${state.id}|${state.extra.length}|${service.playingMusicUuids().join()}|${suggestionStep()}|${gameGenre()}|${!!game.combats.active?.started}`;
     if (this.#suggestionCache?.key === key) return this.#suggestionCache.value;
     let value = null;
     if (!scene?.getFlag(MODULE_ID, 'soundscape')) {

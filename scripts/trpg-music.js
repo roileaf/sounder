@@ -151,6 +151,17 @@ const ALIASES = {
 /** Sounder tags for the composer's tag words. */
 export const tagsFromWords = (words) => [...tagTrack({ own: words.map((w) => ALIASES[String(w).toLowerCase()] ?? w) })];
 
+/** The composer's Setting tags as Sounder's genres. Steampunk fits none of them, so it says nothing. */
+const SETTING_GENRES = { fantasy: 'fantasy', 'science fiction': 'scifi', cyberpunk: 'scifi', modern: 'modern' };
+
+/** Every genre the composer made a track for, or null when their tags name none. */
+export function genresFromWords(words) {
+  const genres = [...new Set(words.map((w) => SETTING_GENRES[String(w).toLowerCase()]).filter(Boolean))];
+  return genres.length ? genres : null;
+}
+
+export const trpgGenresFor = (path, name) => genresFromWords(wordsFor(tagsByKey, path, name));
+
 /** Sounder tags for a Tabletop RPG Music track, from the composer's own tags. */
 export function trpgTagsFor(path, name) {
   const words = wordsFor(tagsByKey, path, name);

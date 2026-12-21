@@ -555,12 +555,13 @@ export const creatureKin = () => mergeKin(getSetting(SETTINGS.creatureKin));
  * The creatures on a scene that players can see, as names and whatever their system calls their
  * type or traits. Hidden tokens stay out, so a sound never gives an ambush away.
  */
-export function sceneCreatures(scene, { hidden = false } = {}) {
+export function sceneCreatures(scene, { hidden = false, only = null } = {}) {
   const byName = new Map();
   for (const token of scene?.tokens ?? []) {
     const actor = token.actor;
     if (!actor || actor.hasPlayerOwner) continue;
     if (token.hidden && !hidden) continue;
+    if (only && !only.has(token.id)) continue;
     if (['loot', 'vehicle', 'party', 'army', 'hazard', 'group'].includes(actor.type)) continue;
     const name = actor.name ?? token.name ?? '';
     const had = byName.get(name);
@@ -570,6 +571,16 @@ export function sceneCreatures(scene, { hidden = false } = {}) {
   }
   // Creatures the players can see first.
   return [...byName.values()].sort((a, b) => Number(a.hidden) - Number(b.hidden));
+}
+
+/** Tokens on this scene that are in a started fight's initiative. */
+export function fightTokenIds(scene) {
+  const ids = new Set();
+  for (const combat of game.combats ?? []) {
+    if (!combat.started) continue;
+    for (const c of combat.combatants) if (c.tokenId && c.sceneId === scene?.id) ids.add(c.tokenId);
+  }
+  return ids;
 }
 
 /** Spot effects for the creatures on the scene, not already among `scape`'s. */
@@ -587,18 +598,21 @@ export const biomeSoundscape = (key) => (key ? (getSoundscapes().find((s) => s.b
 
 /**
  * Sounds for the GM to fire by hand: for the creatures selected on the canvas (hidden ones too,
- * the GM chose them), or else for every creature players can see on the scene.
- * @returns {{focus: string|null, sounds: Array<{name: string, creature: string, uuids: string[], syrinscape: boolean}>}}
+ * the GM chose them), or else for every creature on the scene; in a fight, only those in it.
+ * @returns {{focus: string|null, inFight: boolean, sounds: Array<{name: string, creature: string, uuids: string[], syrinscape: boolean}>}}
  */
 export function creatureSoundsNow({ perCreature = 3, limit = 8 } = {}) {
   const scene = canvas?.scene ?? game.scenes.active ?? null;
   const picked = (canvas?.tokens?.controlled ?? [])
     .map((t) => t.document)
     .filter((t) => t.parent === scene && t.actor && !t.actor.hasPlayerOwner);
+  const everyone = sceneCreatures(scene, { hidden: true });
+  // In a fight, the creatures across the map only crowd the list. A fight with no foes added yet shows all.
+  const fighting = !picked.length && getSetting(SETTINGS.creaturesInFight) ? sceneCreatures(scene, { hidden: true, only: fightTokenIds(scene) }) : [];
   const creatures = picked.length
     ? [...new Map(picked.map((t) => [t.actor.name, { name: t.actor.name, traits: systemTraits(t.actor.system ?? {}) }])).values()]
     : // The GM's own list: hidden creatures too (the soundscapes that play for everyone leave them out).
-      sceneCreatures(scene, { hidden: true });
+      fighting.length ? fighting : everyone;
   const fight = !!game.combats.find((c) => c.started && c.scene?.id === scene?.id);
   const kin = creatureKin();
   const sounds = [];
@@ -622,6 +636,7 @@ export function creatureSoundsNow({ perCreature = 3, limit = 8 } = {}) {
   }
   return {
     focus: picked.length ? [...new Set(picked.map((t) => t.actor.name))].join(', ') : null,
+    inFight: fighting.length > 0,
     count: creatures.length,
     creatures: creatures.map((c) => c.name),
     hidden: creatures.filter((c) => c.hidden).map((c) => c.name),

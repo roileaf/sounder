@@ -95,7 +95,7 @@ export function scoreItem(item, context, playCount = 0) {
  * "Modern Magic" spell or a robotic construct's attack works in any setting.
  */
 export const genreFits = (item, context) =>
-  !context?.genre || !item?.genre || item.genre === context.genre || (item.kind !== 'music' && item.kind !== 'ambience' && item.kind !== 'mood');
+  !context?.genre || !item?.genre || [item.genre].flat().includes(context.genre) || (item.kind !== 'music' && item.kind !== 'ambience' && item.kind !== 'mood');
 
 /**
  * Rank items of one kind (or all) for the context.
