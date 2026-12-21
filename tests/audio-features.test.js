@@ -146,9 +146,9 @@ test('a slow build is found; a track that starts strong has no peak to skip to',
   assert.equal(peakTime(Float32Array.from({ length: 600 }, (_, i) => (i < 40 ? 0.05 : 0.3)), fps), 0);
 });
 
-test('levelling lifts quiet tracks a little and lowers loud ones more', () => {
+test('levelling lowers loud tracks and never lifts quiet ones', () => {
   assert.equal(levelGain(-25), 1);
-  assert.ok(levelGain(-35) > 1 && levelGain(-35) <= 2);
+  assert.equal(levelGain(-35), 1, 'a storm that is quiet on average keeps its thunder at the set volume');
   assert.ok(levelGain(-10) < 0.4);
   assert.equal(levelGain(-120), 1);
 });

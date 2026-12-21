@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.21
+
+- Sounder never plays a track louder than you set it. *Even out track volume* used to turn quiet music and ambience up, to as much as double. It went by a track's average loudness, so a storm of soft rain with sudden thunder counted as quiet and its thunder came out far too loud. It now only turns loud tracks down.
+
 ## 0.1.20
 
 - The director keeps to your game's genre. Music and ambience whose names point to another genre stay out of its picks: a starship or laser track in a fantasy game, a dragon or wizard track in a sci-fi one, a police-car track in either. Tracks whose names don't say stay in, and sound effects always do. The genre is guessed from the game system (PF2e and D&D are fantasy, Starfinder and Cyberpunk are sci-fi, Call of Cthulhu is modern), or set by hand (setting: *Keep to the game's genre*, which can also be turned off). Syrinscape sounds use Syrinscape's own fantasy and sci-fi sections.

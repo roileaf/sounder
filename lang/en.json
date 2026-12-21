@@ -289,7 +289,7 @@
       },
       "levelVolume": {
         "Name": "Even out track volume",
-        "Hint": "Play quiet music and ambience a little louder and loud ones softer, by how loud Sounder heard them, so changing tracks never jumps in volume. Your volume sliders work as before on top."
+        "Hint": "Play loud music and ambience softer, by how loud Sounder heard them, so changing tracks jumps less in volume. Nothing ever plays louder than you set it. Your volume sliders work as before on top."
       },
       "trimSilence": {
         "Name": "Skip silence at start and end",

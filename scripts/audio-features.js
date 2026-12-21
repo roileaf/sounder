@@ -438,13 +438,14 @@ const CLASHES = Object.fromEntries([
 ]);
 
 /**
- * Gain that brings a track to the library's usual loudness, as a multiplier. Quiet tracks are lifted
- * less than loud ones are lowered, so nothing clips.
+ * Gain that brings a loud track down to the library's usual loudness, as a multiplier. Never above 1:
+ * the energy is an average, so a storm of soft rain and sudden thunder measures as quiet, and lifting
+ * it would play the thunder far louder than the GM set it.
  */
 export const LEVEL_TARGET_DB = -25;
 export function levelGain(energy) {
   if (!Number.isFinite(energy) || energy <= -100) return 1;
-  const db = Math.max(-9, Math.min(6, LEVEL_TARGET_DB - energy));
+  const db = Math.max(-9, Math.min(0, LEVEL_TARGET_DB - energy));
   return Math.round(10 ** (db / 20) * 100) / 100;
 }
 

@@ -110,7 +110,7 @@ export function intensityOf(path) {
   return Math.round(value * 100) / 100;
 }
 
-/** Volume multiplier that brings a file to the library's usual loudness. */
+/** Volume multiplier (at most 1) that brings a loud file down to the library's usual loudness. */
 export const levelFor = (path) => {
   const row = analysisFor(path);
   return row ? levelGain(row[1]) : 1;

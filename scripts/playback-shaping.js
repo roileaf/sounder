@@ -5,8 +5,8 @@ import { getItem } from './library.js';
 import { SETTINGS, getSetting } from './settings.js';
 
 /**
- * What the analysis heard shapes how music and ambience play, in every browser alike: tracks are
- * brought to the same loudness, and dead air at their start and end is skipped (also between loops).
+ * What the analysis heard shapes how music and ambience play, in every browser alike: loud
+ * tracks are turned down to the usual loudness, and dead air at their start and end is skipped (also between loops).
  * Effects are left alone: they must hit exactly as recorded.
  */
 
