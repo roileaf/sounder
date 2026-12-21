@@ -169,3 +169,11 @@ test("a family link brings general sounds, not another member's voice", () => {
   const worg = suggestCreatureEffects(items, creatureWords([{ name: 'Worg', traits: ['beast'] }]), { limit: 4 });
   assert.ok(worg.some((s) => s.name === 'Wolf Howl'));
 });
+
+test('a song filed as an effect is no creature sound, whatever its title says', () => {
+  const words = creatureWords([{ name: 'Leng Envoy', traits: ['fey'] }]);
+  const names = (items) => suggestCreatureEffects(items, words, { fight: true }).map((s) => s.name);
+  assert.deepEqual(names([sfx('Fey Dreams', { duration: 150 })]), []);
+  assert.deepEqual(names([sfx('Fey Laugh', { duration: 4 })]), ['Fey Laugh']);
+  assert.deepEqual(names([sfx('Fey Laugh', { duration: null })]), ['Fey Laugh'], 'not listened to yet: stays in');
+});

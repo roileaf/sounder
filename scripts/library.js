@@ -1,5 +1,6 @@
 import { audioTagsFor, durationOf, hasMusic, intensityOf, keyOf } from './audio-analysis.js';
 import { compendiumRows } from './compendium-sounds.js';
+import { LONG_SECONDS } from './constants.js';
 import { contextTags } from './director.js';
 import { dscrybLibraryItems } from './dscryb.js';
 import { folderSoundItems } from './folder-sounds.js';
@@ -19,9 +20,6 @@ let cache = null;
 let byUuid = null;
 let kindsByPath = null;
 let version = 0;
-
-/** A file this long or longer is a loop or a track, not a spot effect. */
-const LONG_SECONDS = 30;
 
 export function invalidateLibrary() {
   cache = null;

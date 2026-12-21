@@ -83,3 +83,10 @@ test('events, spells and near-duplicates are left out', async () => {
   assert.equal(names.filter((n) => /door/i.test(n)).length, 1);
   assert.ok(names.includes('Laughter'));
 });
+
+test('long files are not suggested as spot effects', () => {
+  const weights = soundscapeTagWeights({ name: 'Swamp' });
+  const all = suggestSpotEffects(LIBRARY, weights, { limit: 4 });
+  assert.ok(all.length);
+  assert.deepEqual(suggestSpotEffects(LIBRARY.map((i) => ({ ...i, duration: 120 })), weights, { limit: 4 }), []);
+});

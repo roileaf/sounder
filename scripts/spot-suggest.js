@@ -1,3 +1,4 @@
+import { LONG_SECONDS } from './constants.js';
 import { TAG_GROUPS, tagText, tokenize } from './tagger.js';
 
 /**
@@ -152,7 +153,7 @@ export function suggestSpotEffects(items, weights, { limit = 4, exclude = [] } =
   const skip = new Set(exclude);
   const groups = new Map();
   for (const item of items) {
-    if (item.kind !== 'sfx') continue;
+    if (!isShortEffect(item)) continue;
     if (!fight && item.tags.some((t) => FIGHT_TAGS.includes(t))) continue;
     // It must name an ambient cue that belongs in this place or weather.
     const cues = cuesIn(item.name).filter((c) => CUES[c].fits.some(has));
@@ -474,6 +475,13 @@ export function creatureWords(creatures, kin = CREATURE_KIN) {
  * @param {Map<string, string>} words from creatureWords
  * @returns {Array<{name:string, srcs:string[], creature:string, source:string}>}
  */
+/**
+ * An effect that is as short as one should be. A song in a soundboard playlist is filed as an effect,
+ * and its title can name a creature ("Fey Dreams"): its measured length gives it away. A sound
+ * Sounder hasn't listened to yet has no length and stays in.
+ */
+const isShortEffect = (item) => item.kind === 'sfx' && !(item.duration >= LONG_SECONDS);
+
 /** Kinds broad enough to describe many creatures ("Undead Dragon Roar" is undead, but a dragon's). */
 const BROAD_KINDS = new Set([
   'undead', 'fiend', 'demon', 'devil', 'fey', 'beast', 'animal', 'insect', 'elemental', 'spirit', 'swarm', 'monster', 'creature',
@@ -510,7 +518,7 @@ function prepareEffects(items) {
   };
   const setWords = new Map();
   for (const item of items) {
-    if (item.kind !== 'sfx') continue;
+    if (!isShortEffect(item)) continue;
     const i = entries.length;
     const tokens = tokenize(item.name);
     const vocal = tokens.some((t) => VOCAL_WORDS.has(t));

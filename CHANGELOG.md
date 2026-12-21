@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.23
+
+- Songs no longer show up as creature sounds. A song in a soundboard playlist is filed as an effect, so "Fey Dreams" was offered as the sound of a fey creature. Sounds of 30 seconds or longer are now left out of creature sounds and of the spot effects Sounder suggests. This goes by the length Sounder measures when it listens to your files, so a file it hasn't listened to yet can still turn up.
+
 ## 0.1.22
 
 - Changing *Keep to the game's genre* updates the director's suggestion right away. The mini player kept showing the old one, so *Play* could still start a sci-fi track after you picked fantasy.
