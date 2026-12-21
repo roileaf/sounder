@@ -1,4 +1,4 @@
-import { audioTagsFor, durationOf, hasMusic, intensityOf, keyOf } from './audio-analysis.js';
+import { audioTagsFor, durationOf, hasMusic, intensityOf, keyOf, tempoOf } from './audio-analysis.js';
 import { compendiumRows } from './compendium-sounds.js';
 import { LONG_SECONDS } from './constants.js';
 import { contextTags } from './director.js';
@@ -158,6 +158,7 @@ export function getLibrary() {
     }
     if (item.kind !== 'music') continue;
     item.intensity = getSetting(SETTINGS.directorIntensity) ? intensityOf(item.path) : null;
+    item.tempo = getSetting(SETTINGS.tempoMatch) ? tempoOf(item.path) : 0;
     const heard = audioTagsFor(item.path, item.tags).filter((t) => !item.tags.includes(t));
     if (!heard.length) continue;
     item.heardTags = heard;
@@ -224,7 +225,9 @@ export function currentContext({ extraTags = [] } = {}) {
   return {
     scene,
     // The key of the music playing now, so the next track can follow it smoothly.
-    key: playingMusicKey(),
+    key: playingMusic((item) => item.key >= 0)?.key ?? -1,
+    // And its tempo.
+    tempo: playingMusic((item) => item.tempo > 0)?.tempo ?? 0,
     ...contextTags({
       sceneName: scene?.name ?? '',
       folderNames: folderChain(scene),
@@ -240,15 +243,16 @@ export function currentContext({ extraTags = [] } = {}) {
   };
 }
 
-function playingMusicKey() {
+/** The first playing music track the library knows that passes the test. */
+function playingMusic(test) {
   for (const playlist of game.playlists?.playing ?? []) {
     for (const sound of playlist.sounds) {
       if (!sound.playing) continue;
       const item = getItem(sound.uuid);
-      if (item?.kind === 'music' && item.key >= 0) return item.key;
+      if (item?.kind === 'music' && test(item)) return item;
     }
   }
-  return -1;
+  return null;
 }
 
 /**

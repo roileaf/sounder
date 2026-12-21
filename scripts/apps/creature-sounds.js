@@ -1,10 +1,11 @@
 import { MODULE_ID } from '../constants.js';
+import { creatureVolume } from '../effect-level.js';
 import { mgsNoPreview } from '../mgs.js';
 import { directorPool, getItem } from '../library.js';
 import { runner } from '../runner.js';
 import * as service from '../service.js';
 import { SETTINGS, getSetting, setSetting } from '../settings.js';
-import { CREATURE_KIN, creatureStem, creatureWords, suggestCreatureEffects } from '../spot-suggest.js';
+import { CREATURE_KIN, creatureStem, creatureWords, isEmptyLink, suggestCreatureEffects } from '../spot-suggest.js';
 import * as syr from '../syrinscape.js';
 import { isSyrinscapeUuid } from '../syrinscape-catalog.js';
 
@@ -60,6 +61,7 @@ export class CreatureSounds extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const [word, list] of Object.entries(own)) {
       const key = word.trim().toLowerCase();
       const words = parseList(Array.isArray(list) ? list.join(',') : list);
+      if (isEmptyLink(key, words)) continue;
       const row = rows.get(key) ?? { list: [], builtin: null, hidden: false };
       if (words.length) Object.assign(row, { list: words, hidden: false });
       else row.hidden = true;
@@ -263,7 +265,7 @@ export class CreatureSounds extends HandlebarsApplicationMixin(ApplicationV2) {
     const { uuid, path } = target.dataset;
     if (uuid?.startsWith('mgs:')) mgsNoPreview();
     else if (uuid) await syr.toggleSyrinscapePreview(getItem(uuid));
-    else if (path) await runner.togglePreview(path, path, { volume: 0.8, loop: false });
+    else if (path) await runner.togglePreview(path, path, { volume: await creatureVolume(path), loop: false });
   }
 
   _onClose(options) {

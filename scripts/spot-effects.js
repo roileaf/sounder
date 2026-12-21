@@ -1,4 +1,5 @@
 import { MODULE_ID, SOCKET } from './constants.js';
+import { creatureVolume } from './effect-level.js';
 import { getItem, isLongSound } from './library.js';
 import { oneShotVolume } from './mix.js';
 import { isActiveGM } from './music.js';
@@ -69,10 +70,11 @@ async function fire(shot, state) {
   if (isMgsUuid(src)) return fireMgs(src);
   // A dScryb effect plays by name through the dScryb module, which sends it to every player.
   if (isDscrybSrc(src)) return playDscryb(src, { volume: oneShotVolume(shot, state) });
+  const volume = oneShotVolume(shot, state);
   const payload = {
     action: 'oneShot',
     src,
-    volume: oneShotVolume(shot, state),
+    volume: shot.creature ? await creatureVolume(src, { at: volume }) : volume,
     pan: getSetting(SETTINGS.stereoPan) ? randomPan(shot.pan) : 0,
   };
   game.socket.emit(SOCKET, payload);

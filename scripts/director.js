@@ -1,4 +1,4 @@
-import { keyAffinity } from './audio-features.js';
+import { keyAffinity, tempoAffinity } from './audio-features.js';
 import { TAG_GROUPS, tagText } from './tagger.js';
 
 /**
@@ -49,6 +49,16 @@ export function contextTags(ctx = {}) {
 /** How much a matching key counts: enough to break ties between fitting tracks, never to pick an unfitting one. */
 const KEY_WEIGHT = 1.5;
 
+/** The same for a similar tempo. */
+const TEMPO_WEIGHT = 1;
+
+/**
+ * How much earlier plays count (times log2 of 1 + plays). In a fight it only breaks ties:
+ * otherwise a favourite wins at every stage, and the boss sounds like the first round.
+ */
+const LEARNED_WEIGHT = 2;
+const LEARNED_WEIGHT_FIGHT = 0.4;
+
 /** Scenes that want quiet music: a loud, busy track there is wrong even when its tags fit. */
 const QUIET_TAGS = ['calm', 'sad', 'mystery', 'night'];
 
@@ -81,11 +91,15 @@ export function scoreItem(item, context, playCount = 0) {
     if (!context.combat && combatTrack) score -= 3;
     // A track in the same or a neighbouring key follows the current one smoothly.
     score += KEY_WEIGHT * keyAffinity(context.key, item.key);
+    score += TEMPO_WEIGHT * tempoAffinity(context.tempo, item.tempo);
     // How it was heard to sound: quiet scenes get quiet music, fights get driving music.
     score += intensityFit(item.intensity, context);
   }
   if (context.playlistId && item.playlistId === context.playlistId) score += 2;
-  if (playCount > 0 && historyCounts(item, context)) score += 2 * Math.log2(1 + playCount);
+  if (playCount > 0 && historyCounts(item, context)) {
+    const learned = item.kind === 'music' && context.combat ? LEARNED_WEIGHT_FIGHT : LEARNED_WEIGHT;
+    score += learned * Math.log2(1 + playCount);
+  }
   return Math.round(score * 100) / 100;
 }
 
@@ -138,9 +152,15 @@ export function spreadPicks(ranked, { limit = 8, perSource = 2 } = {}) {
   return [...taken].sort((a, b) => a - b).map((i) => ranked[i]);
 }
 
-/** The pick to play next: the best one not heard in the last few fights. */
+/**
+ * The pick to play next: the best one not heard lately, or once all were, the one heard longest ago.
+ * @param {string[]} recent uuids, newest first
+ */
 export function nextPick(picks, recent = []) {
-  return picks.find((p) => !recent.includes(p.item.uuid)) ?? picks[0] ?? null;
+  const fresh = picks.find((p) => !recent.includes(p.item.uuid));
+  if (fresh || !picks.length) return fresh ?? null;
+  const age = (p) => recent.indexOf(p.item.uuid);
+  return picks.reduce((oldest, p) => (age(p) > age(oldest) ? p : oldest));
 }
 
 /**
@@ -172,7 +192,7 @@ export function voiceOutOfPlace(item, context) {
 }
 
 /** Ranked picks with each name kept once (the best copy), leaving out the name of `except`. */
-function uniqueNames(ranked, except = null) {
+export function uniqueNames(ranked, except = null) {
   const seen = new Set(except ? [sortName(except.item.name)] : []);
   return ranked.filter((r) => {
     const name = sortName(r.item.name);
@@ -185,30 +205,49 @@ function uniqueNames(ranked, except = null) {
 /**
  * One music track plus up to `maxAmbience` ambience layers that complement each other:
  * a second layer only joins if it brings a tag the first lacks (rain on top of forest).
+ * Sounds already in use are told by uuid or file path (the same file can sit in several playlists).
+ * @param {object} [options]
+ * @param {string[]} [options.skipMusic] playing now: never offered
+ * @param {string[]} [options.recentMusic] played lately, newest first: offered only after the rest
+ * @param {string[]} [options.playingAmbience] playing now. If any of it fits, the mix keeps it and
+ *   offers only music (`keepAmbience`); stepping on (variant) offers other ambience.
  */
-export function suggestMix(items, context, { history = {}, maxAmbience = 2, variant = 0, skipMusic = [] } = {}) {
+export function suggestMix(items, context, { history = {}, maxAmbience = 2, variant = 0, skipMusic = [], recentMusic = [], playingAmbience = [] } = {}) {
   // A weak hint like "it's daytime" alone isn't enough to suggest anything.
+  const isIn = (keys, item) => keys.has(item.uuid) || (!!item.path && keys.has(item.path));
   const skip = new Set(skipMusic);
-  const music = rank(items, context, { kind: 'music', history, limit: 8 + skip.size, minScore: 1 })
-    .filter((r) => !skip.has(r.item.uuid))
+  const lately = (item) => Math.max(recentMusic.indexOf(item.uuid), item.path ? recentMusic.indexOf(item.path) : -1);
+  const music = rank(items, context, { kind: 'music', history, limit: 8 + skip.size + recentMusic.length, minScore: 1 })
+    .filter((r) => !isIn(skip, r.item))
+    .map((r) => ({ r, at: lately(r.item) }))
+    // Not played lately first, best first; then the ones played longest ago.
+    .sort((a, b) => (a.at < 0 ? 0 : 1) - (b.at < 0 ? 0 : 1) || b.at - a.at)
+    .map(({ r }) => r)
     .slice(0, 8);
   // Ambience has to fit the place or weather: "it's night" alone would offer a city ship deck
   // for an underground tunnel.
   const telling = [...context.tags.keys()].filter((t) => t !== 'night' && t !== 'day' && t !== 'combat');
   // An ambience file with music in it would fight the music slot.
-  const ambience = rank(items, context, { kind: 'ambience', history, limit: 30, minScore: 1 }).filter(
+  const fitting = rank(items, context, { kind: 'ambience', history, limit: 30, minScore: 1 }).filter(
     (r) => !r.item.hasMusic && r.item.tags.some((t) => telling.includes(t)) && !voiceOutOfPlace(r.item, context),
   );
   // Another suggestion (variant 1, 2, …) starts from the next music track and the next first
   // ambience layer, so the GM can step through several good mixes.
   const n = Math.max(0, Math.floor(Number(variant) || 0));
+  const live = new Set(playingAmbience);
+  const ambience = fitting.filter((r) => !isIn(live, r.item));
+  const fits = ambience.length < fitting.length;
   const firsts = Math.min(ambience.length, 5);
-  const start = firsts ? n % firsts : 0;
+  // With fitting ambience playing, the first step keeps it.
+  const steps = firsts + (fits ? 1 : 0);
+  const step = steps ? n % steps : 0;
+  const keepAmbience = fits && step === 0;
+  const start = fits ? Math.max(0, step - 1) : step;
   const order = [...ambience.slice(start), ...ambience.slice(0, start)];
   const chosen = [];
   const covered = new Set();
   for (const candidate of order) {
-    if (chosen.length >= maxAmbience) break;
+    if (keepAmbience || chosen.length >= maxAmbience) break;
     if (!chosen.length) {
       chosen.push(candidate);
       candidate.item.tags.forEach((t) => covered.add(t));
@@ -226,8 +265,9 @@ export function suggestMix(items, context, { history = {}, maxAmbience = 2, vari
     // The same track often sits in a pack twice (two files, one name): offer each name once.
     musicAlternatives: uniqueNames(music.filter((_, i) => i !== mi), music[mi]),
     ambience: chosen,
+    keepAmbience,
     // How many different mixes there are to step through.
-    variants: Math.max(1, music.length, firsts),
+    variants: Math.max(1, music.length, steps),
   };
 }
 
@@ -366,7 +406,8 @@ export function explainMatch(item, context, playCount = 0) {
   const weight = tags.reduce((sum, t) => sum + context.tags.get(t), 0);
   const scenePlaylist = !!context.playlistId && item.playlistId === context.playlistId;
   const sameKey = item.kind === 'music' && keyAffinity(context.key, item.key) > 0;
-  return { tags, learned: playCount > 0 && historyCounts(item, context), scenePlaylist, sameKey, strong: weight >= 1 || scenePlaylist };
+  const sameTempo = item.kind === 'music' && tempoAffinity(context.tempo, item.tempo) >= 0.5;
+  return { tags, learned: playCount > 0 && historyCounts(item, context), scenePlaylist, sameKey, sameTempo, strong: weight >= 1 || scenePlaylist };
 }
 
 /** Does the context carry any real signal (more than a faint "it's daytime")? */

@@ -10,6 +10,8 @@
         {{localize "SOUNDER.Director.Suggested"}}: <strong data-sounder-overflow>{{director.suggestion.names}}</strong>{{#if director.suggestion.why}} <small>· {{director.suggestion.why}}</small>{{/if}}
       {{else if (eq director.mode "off")}}
         <small>{{localize "SOUNDER.Director.Off"}}</small>
+      {{else if director.resting}}
+        <small>{{localize "SOUNDER.Director.Resting"}}</small>
       {{else}}
         <small>{{localize "SOUNDER.Director.NothingShort"}}</small>
       {{/if}}
@@ -17,9 +19,10 @@
     {{#if director.linked}}
       {{#unless director.linked.active}}<button type="button" class="sounder-go small" data-action="toggleScape" data-scape-id="{{director.linked.id}}"><i class="fa-solid fa-play"></i> {{localize "SOUNDER.Play"}}</button>{{/unless}}
     {{else if director.suggestion}}
-      <button type="button" class="sounder-go small" data-action="applySuggestion" data-music="{{director.suggestion.music.uuid}}" data-ambience="{{director.suggestion.ambienceUuids}}" data-tooltip="SOUNDER.Director.ApplyHint">{{director.suggestion.verb}}</button>
+      <button type="button" class="sounder-go small" data-action="applySuggestion" data-music="{{director.suggestion.music.uuid}}" data-ambience="{{director.suggestion.ambienceUuids}}" data-keep-ambience="{{director.suggestion.keepAmbience}}" data-tooltip="SOUNDER.Director.{{#if director.suggestion.keepAmbience}}KeepHint{{else}}ApplyHint{{/if}}">{{director.suggestion.verb}}</button>
       {{#if director.suggestion.canCycle}}<button type="button" class="icon small sounder-cycle" data-action="nextSuggestion" data-tooltip="SOUNDER.Director.Another" aria-label="{{localize 'SOUNDER.Director.Another'}}"><i class="fa-solid fa-shuffle"></i></button>{{/if}}
     {{/if}}
+    {{#if director.resting.canAsk}}<button type="button" class="icon small sounder-cycle" data-action="nextSuggestion" data-tooltip="SOUNDER.Director.Another" aria-label="{{localize 'SOUNDER.Director.Another'}}"><i class="fa-solid fa-shuffle"></i></button>{{/if}}
     {{#if director.build}}<button type="button" class="icon small sounder-build" data-action="buildScape" data-tooltip="{{director.build.tip}}" aria-label="{{director.build.label}}"><i class="fa-solid {{director.build.icon}}"></i></button>{{/if}}
     {{#if director.creatureLink}}<button type="button" class="icon small" data-action="creatureSounds" data-tooltip="SOUNDER.Creatures.Open" aria-label="{{localize 'SOUNDER.Creatures.Open'}}"><i class="fa-solid fa-paw"></i></button>{{/if}}
     <div class="sounder-segment icons" role="group" aria-label="{{localize 'SOUNDER.Director.Title'}}">
@@ -72,7 +75,7 @@
           {{/if}}
         </div>
         <div class="sounder-suggest-actions">
-          <button type="button" class="sounder-go" data-action="applySuggestion" data-music="{{music.uuid}}" data-ambience="{{ambienceUuids}}" data-tooltip="SOUNDER.Director.ApplyHint">
+          <button type="button" class="sounder-go" data-action="applySuggestion" data-music="{{music.uuid}}" data-ambience="{{ambienceUuids}}" data-keep-ambience="{{keepAmbience}}" data-tooltip="SOUNDER.Director.{{#if keepAmbience}}KeepHint{{else}}ApplyHint{{/if}}">
             <i class="fa-solid fa-play"></i> {{verb}}
           </button>
           {{#if canPreview}}<button type="button" class="icon sounder-listen {{#if previewing}}on{{/if}}" data-action="previewSuggestion" data-music="{{music.uuid}}" data-ambience="{{ambienceUuids}}" aria-pressed="{{#if previewing}}true{{else}}false{{/if}}" data-tooltip="SOUNDER.Director.{{#if previewing}}StopPreview{{else}}Preview{{/if}}" aria-label="{{localize 'SOUNDER.Director.Preview'}}"><i class="fa-solid {{#if previewing}}fa-stop{{else}}fa-headphones{{/if}}"></i></button>{{/if}}
@@ -86,6 +89,8 @@
     {{/with}}
   {{else if (eq director.mode "off")}}
     <p class="sounder-hint">{{localize "SOUNDER.Director.Off"}}</p>
+  {{else if director.resting}}
+    <p class="sounder-hint">{{localize "SOUNDER.Director.Resting"}} {{#if director.resting.canAsk}}<button type="button" class="icon small sounder-cycle" data-action="nextSuggestion" data-tooltip="SOUNDER.Director.Another" aria-label="{{localize 'SOUNDER.Director.Another'}}"><i class="fa-solid fa-shuffle"></i></button>{{/if}}</p>
   {{else}}
     <p class="sounder-hint">{{localize "SOUNDER.Director.Nothing"}}</p>
   {{/if}}

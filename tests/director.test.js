@@ -193,7 +193,7 @@ test('combat picks spread across playlists and rotate', async () => {
   const picks = spreadPicks(ranked, { limit: 4 });
   assert.equal(nextPick(picks, []).item.name, 'a1');
   assert.equal(nextPick(picks, ['a1']).item.name, 'a2');
-  assert.equal(nextPick(picks, ['a1', 'a2', 'b1', 'c1']).item.name, 'a1');
+  assert.equal(nextPick(picks, ['a1', 'a2', 'b1', 'c1']).item.name, 'c1', 'all heard: the one heard longest ago');
   assert.equal(nextPick([], ['x']), null);
 });
 
@@ -249,7 +249,7 @@ test('after a director track, the next best fit plays: not the same file, not Sy
   const ranked = [r('a', 'a.ogg'), r('a2', 'a.ogg'), r('s', null, 'syrinscape'), r('b', 'b.ogg'), r('c', 'c.ogg')];
   assert.equal(continuePick(ranked, { uuid: 'a', path: 'a.ogg' }).item.uuid, 'b');
   assert.equal(continuePick(ranked, { uuid: 'a', path: 'a.ogg' }, ['b']).item.uuid, 'c');
-  assert.equal(continuePick(ranked, { uuid: 'a', path: 'a.ogg' }, ['b', 'c']).item.uuid, 'b', 'all heard lately: still the best fit');
+  assert.equal(continuePick(ranked, { uuid: 'a', path: 'a.ogg' }, ['b', 'c']).item.uuid, 'c', 'all heard lately: the one heard longest ago');
   assert.equal(continuePick([r('a', 'a.ogg')], { uuid: 'a', path: 'a.ogg' }), null);
 });
 
@@ -361,4 +361,28 @@ test('suggestMix can leave out music that is already playing', () => {
   assert.equal(suggestMix(items, ctx).music.item.uuid, 'f1');
   assert.equal(suggestMix(items, ctx, { skipMusic: ['f1'] }).music.item.uuid, 'f2', 'offers another fight track');
   assert.equal(suggestMix(items, ctx, { skipMusic: ['f1', 'f2'] }).music, null);
+});
+
+test('suggestMix offers music heard lately only after the rest, the longest ago first', () => {
+  const track = (uuid, extra = 0) => ({ uuid, path: `${uuid}.ogg`, name: uuid, kind: 'music', tags: extra ? ['forest', 'night'] : ['forest'], playlistName: uuid });
+  const items = [track('best', 1), track('good', 1), track('fine')];
+  const ctx = contextTags({ sceneName: 'Forest at Night' });
+  const offered = (options) => suggestMix(items, ctx, options).music?.item.uuid;
+  assert.equal(offered({ recentMusic: ['best'] }), 'good');
+  assert.equal(offered({ recentMusic: ['best.ogg', 'good'] }), 'fine', 'told by file as well');
+  assert.equal(offered({ skipMusic: ['fine'], recentMusic: ['fine', 'best', 'good'] }), 'good', 'all used: the longest ago');
+  assert.equal(offered({ skipMusic: ['best.ogg'] }), 'good', 'the same file from another playlist is playing');
+});
+
+test('suggestMix keeps fitting ambience that is playing, and steps to other ambience', () => {
+  const layer = (uuid) => ({ uuid, path: `${uuid}.ogg`, name: uuid, kind: 'ambience', tags: ['forest'], playlistName: uuid });
+  const items = [layer('birds'), layer('leaves'), { uuid: 'm', name: 'm', kind: 'music', tags: ['forest'], playlistName: 'm' }];
+  const ctx = contextTags({ sceneName: 'Forest' });
+  const mix = (variant, playingAmbience) => suggestMix(items, ctx, { variant, playingAmbience });
+  assert.deepEqual([mix(0, ['birds.ogg']).ambience.length, mix(0, ['birds.ogg']).keepAmbience], [0, true]);
+  assert.deepEqual(mix(1, ['birds']).ambience.map((r) => r.item.uuid), ['leaves']);
+  assert.equal(mix(1, ['birds']).keepAmbience, false);
+  assert.equal(mix(2, ['birds']).keepAmbience, true, 'wraps around');
+  assert.equal(mix(0, ['a cave drip']).ambience.length, 1, "ambience that doesn't fit the scene is replaced");
+  assert.equal(mix(0, ['a cave drip']).keepAmbience, false);
 });

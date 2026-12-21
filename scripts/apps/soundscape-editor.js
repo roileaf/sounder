@@ -1,4 +1,5 @@
 import { MODULE_ID } from '../constants.js';
+import { creatureVolume } from '../effect-level.js';
 import { indexedToArray, nameFromSrc, normalizeLayer, normalizeOneShot, normalizeSoundscape, parseSrcList } from '../model.js';
 import { runner } from '../runner.js';
 import { saveSoundscape, spotEffectsFor } from '../service.js';
@@ -338,7 +339,7 @@ export class SoundscapeEditor extends HandlebarsApplicationMixin(ApplicationV2) 
         const item = getItem(src);
         if (item) await syr.toggleSyrinscapePreview(item, { onEnd: () => this.render() });
       } else if (shot && src) {
-        await runner.togglePreview(`shot-${shot.id}`, src, { volume: shot.volume });
+        await runner.togglePreview(`shot-${shot.id}`, src, { volume: shot.creature ? await creatureVolume(src, { at: shot.volume }) : shot.volume });
       }
     }
     this.render();

@@ -9,7 +9,7 @@
       <label>{{localize "SOUNDER.Editor.Icon"}}</label>
       <div class="sounder-icons">
         {{#each icons}}
-          <button type="button" class="icon {{#if selected}}on{{/if}}" data-action="pickIcon" data-icon="{{icon}}" aria-label="{{label}}" aria-pressed="{{#if selected}}true{{else}}false{{/if}}"><i class="{{icon}}"></i></button>
+          <button type="button" class="icon {{#if selected}}on{{/if}}" data-action="pickIcon" data-icon="{{icon}}" data-tooltip="" aria-label="{{label}}" aria-pressed="{{#if selected}}true{{else}}false{{/if}}"><i class="{{icon}}"></i></button>
         {{/each}}
       </div>
     </div>

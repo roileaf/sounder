@@ -177,3 +177,24 @@ test('a song filed as an effect is no creature sound, whatever its title says', 
   assert.deepEqual(names([sfx('Fey Laugh', { duration: 4 })]), ['Fey Laugh']);
   assert.deepEqual(names([sfx('Fey Laugh', { duration: null })]), ['Fey Laugh'], 'not listened to yet: stays in');
 });
+
+test('a hydra sounds like its dragon kin, from every source, but beats no wings', () => {
+  const sfx = (name, source, playlistName = '') => ({ name, kind: 'sfx', tags: [], source, playlistName, path: source === 'syrinscape' ? null : `${name}.ogg`, uuid: `${source}:${name}` });
+  const items = [
+    sfx('Hydra roar', 'syrinscape'),
+    sfx('Dragon growl', 'syrinscape'),
+    sfx('Dragon Roar', 'folder'),
+    sfx('Dragon wings flapping', 'folder'),
+    sfx('Zombie Dragon Roar', 'folder'),
+    sfx('Gorilla Roar', 'folder'),
+  ];
+  const creature = { name: 'Hydra', traits: ['beast'] };
+  // The empty link an older version saved doesn't get in the way.
+  const names = suggestCreatureEffects(items, creatureWords([creature], mergeKin({ hydra: ['hydra'] })), { limit: 6 }).map((s) => s.name);
+  assert.deepEqual(names, ['Hydra Roar', 'Dragon Roar', 'Dragon Growl']);
+  const dragon = creatureWords([{ name: 'Red Dragon', traits: ['dragon'] }]);
+  const wings = items.filter((i) => i.name.includes('wings'));
+  assert.equal(suggestCreatureEffects(wings, dragon).length, 1);
+  assert.equal(suggestCreatureEffects(wings, creatureWords([creature])).length, 0);
+  assert.deepEqual(mergeKin({ wolf: ['wolf'] }).wolf, ['wolf'], "a GM's shorter list still counts");
+});

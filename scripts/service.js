@@ -9,9 +9,11 @@ import { bannedNow, currentContext, directorPool, getItem, getLibrary, isLongSou
 import { banKey } from './never-suggest.js';
 import { normalizeActiveState, normalizeLayer, normalizeOneShot, normalizeSoundscape, fixMusicLayers, fixSyrinscapeMusic, splitLongEffects } from './model.js';
 import { creatureWords, mergeKin, soundscapeTagWeights, suggestCreatureEffects, suggestSpotEffects, systemTraits } from './spot-suggest.js';
-import { playPlaylist, watchEnding } from './music.js';
+import { playPlaylist, releaseWatched, watchEnding } from './music.js';
 import { noteReason } from './play-reason.js';
+import { creatureVolume } from './effect-level.js';
 import * as syr from './syrinscape.js';
+import { transitionFor, withTransition } from './transitions.js';
 import { isSyrinscapeUuid } from './syrinscape-catalog.js';
 import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape, getSoundscapes, setSetting } from './settings.js';
 
@@ -77,12 +79,72 @@ export function pausedMusicTrack() {
   return null;
 }
 
+/** The music heard last: a track's uuid, or SYRINSCAPE_MUSIC. */
+let lastMusic = null;
+const SYRINSCAPE_MUSIC = 'syrinscape';
+const lastMusicKey = () => `${MODULE_ID}.lastMusic.${game.world?.id ?? ''}`;
+
+function rememberMusic(value) {
+  if (lastMusic === value) return;
+  lastMusic = value;
+  try {
+    sessionStorage.setItem(lastMusicKey(), value);
+  } catch {
+    /* storage is off */
+  }
+}
+
+/**
+ * The track the players' windows show: the one playing, else the one heard last, paused or stopped.
+ * An older track that happens to be paused somewhere never takes its place. Null when nothing was
+ * heard, or when Syrinscape's music is (or was) on.
+ */
+export function shownMusicTrack() {
+  const playing = playingMusicTracks()[0];
+  if (playing) {
+    rememberMusic(playing.uuid);
+    return playing;
+  }
+  if (syr.getSyrinscapeLive().music) {
+    rememberMusic(SYRINSCAPE_MUSIC);
+    return null;
+  }
+  try {
+    lastMusic ??= sessionStorage.getItem(lastMusicKey());
+  } catch {
+    /* storage is off */
+  }
+  if (lastMusic === SYRINSCAPE_MUSIC) return null;
+  return (lastMusic && fromUuidSync(lastMusic)) || pausedMusicTrack();
+}
+
 /** Uuids of all music playing, playlist tracks and Syrinscape music alike. */
 export function playingMusicUuids() {
   const out = playingMusicTracks().map((t) => t.uuid);
   const live = syr.getSyrinscapeLive();
   if (live.music) out.push(`syrinscape:${live.music.sid}`);
   return out;
+}
+
+/** The music playing, by uuid and by file: the same file can sit in several playlists. */
+export function playingMusicKeys() {
+  return [...new Set([...playingMusicUuids(), ...playingMusicTracks().map((t) => t.path)])].filter(Boolean);
+}
+
+/** The ambience playing (layers, Syrinscape, playlist tracks), by uuid and by file. */
+export function playingAmbienceKeys() {
+  const state = getActiveState();
+  const live = syr.getSyrinscapeLive();
+  const layers = [...(getSoundscape(state.id)?.layers ?? []).filter((l) => l.enabled && !state.off.includes(l.id)), ...state.extra];
+  const tracks = [];
+  for (const playlist of game.playlists) {
+    for (const track of playlist.sounds) if (track.playing && getItem(track.uuid)?.kind === 'ambience') tracks.push(track);
+  }
+  return [
+    ...layers.flatMap((l) => [l.ref, l.src]),
+    ...live.layers.map((l) => `syrinscape:${l.sid}`),
+    ...tracks.flatMap((t) => [t.uuid, t.path]),
+  ].filter(Boolean);
 }
 
 /** Why the director chose this: what it did, and the scene's tags the track matches. */
@@ -96,10 +158,15 @@ export function directorWhy(by, uuid) {
  * @param {string} uuid
  * @param {{remember?: boolean, fromPeak?: boolean, why?: object}} [options] fromPeak: skip a slow
  *   intro and start where the track reaches full strength (combat), when that setting is on;
- *   why: what started it (see play-reason.js), a GM's own pick when left out
+ *   why: what started it (see play-reason.js), a GM's own pick when left out; transition: how it
+ *   takes over from the music before it (see transitions.js), by what started it when left out
  */
-export async function playMusic(uuid, { remember = true, fromPeak = false, why = { by: 'picked' } } = {}) {
+export async function playMusic(uuid, { why = { by: 'picked' }, transition = transitionFor(why?.by), ...options } = {}) {
   requireGM();
+  return withTransition(transition, () => changeMusic(uuid, { why, ...options }));
+}
+
+async function changeMusic(uuid, { remember = true, fromPeak = false, why }) {
   // Music started by hand (or by a fight) follows its own playlist; the director lets go.
   watchEnding(null);
   if (isSyrinscapeUuid(uuid)) {
@@ -131,7 +198,7 @@ export async function playMusic(uuid, { remember = true, fromPeak = false, why =
 
 export async function stopMusic() {
   requireGM();
-  watchEnding(null);
+  releaseWatched();
   await Promise.all(playingMusicTracks().map((t) => t.parent.stopSound(t)));
   await syr.stopMusicElement();
 }
@@ -201,9 +268,19 @@ export async function togglePauseLayer(layerId) {
   await writeState({ paused });
 }
 
-/** Apply a director suggestion (a GM took it, or the autopilot did): its music and its ambience layers, replacing the live mix. */
-export async function applySuggestion({ musicUuid = null, ambienceUuids = [], by = 'suggestion' }) {
+/**
+ * Apply a director suggestion (a GM took it, or the autopilot did): its music and its ambience
+ * layers, replacing the live mix, or only its music when the ambience playing stays.
+ */
+export async function applySuggestion({ musicUuid = null, ambienceUuids = [], keepAmbience = false, by = 'suggestion' }) {
   requireGM();
+  if (!keepAmbience) await replaceAmbience(musicUuid, ambienceUuids);
+  const played = musicUuid ? await playMusic(musicUuid, { why: directorWhy(by, musicUuid) }) : null;
+  // The director picked this music, so it picks what follows too.
+  if (played && !isSyrinscapeUuid(musicUuid) && getSetting(SETTINGS.directorContinues)) watchEnding(played.uuid);
+}
+
+async function replaceAmbience(musicUuid, ambienceUuids) {
   const items = ambienceUuids.map(getItem).filter(Boolean);
   const layers = items.filter((i) => i.source !== 'syrinscape').map(layerFromItem);
   const syrLayers = items
@@ -217,9 +294,6 @@ export async function applySuggestion({ musicUuid = null, ambienceUuids = [], by
     await syr.applySet({ mood: null, music: keepMusic, layers: syrLayers });
   }
   for (const uuid of ambienceUuids) await rememberPlay(uuid);
-  const played = musicUuid ? await playMusic(musicUuid, { why: directorWhy(by, musicUuid) }) : null;
-  // The director picked this music, so it picks what follows too.
-  if (played && !isSyrinscapeUuid(musicUuid) && getSetting(SETTINGS.directorContinues)) watchEnding(played.uuid);
 }
 
 /** Mark the start of director-picked combat music; live ambience keeps playing under it. */
@@ -355,9 +429,10 @@ export async function activateSoundscape(id, { combat, extra = [], skipMusic = f
       // The last soundscape's playlist may hold ambience tracks that stopMusic() leaves alone.
       const before = getSoundscape(prev.id);
       if (before?.music.playlistId !== scape.music.playlistId) await stopScapeMusic(before);
-      await stopMusic();
+      const transition = transitionFor(by);
+      await withTransition(transition, stopMusic);
       noteReason({ playlist: playlist.id }, why);
-      await playPlaylist(playlist, { exclusive: false });
+      await playPlaylist(playlist, { exclusive: false, transition });
     }
   }
   return scape;
@@ -471,13 +546,15 @@ export function sceneHistory(sceneId) {
 }
 
 /** Play a sound effect once for everyone. */
-export function fireEffect(uuid) {
+export async function fireEffect(uuid, { creature = false } = {}) {
   // A bare file (an actor's own sound) plays as it is.
   const item = getItem(uuid) ?? (isAudioPath(uuid) ? { path: uuid, volume: 0.8 } : null);
   if (!item) return;
   if (item.source === 'syrinscape') return syr.fireElement(item);
   if (item.source === 'mgs') return fireMgs(uuid);
-  foundry.audio.AudioHelper.play({ src: item.path, volume: item.volume ?? 0.8, channel: 'environment' }, true);
+  const own = item.volume ?? 0.8;
+  const volume = creature ? await creatureVolume(item.path, { own }) : own;
+  foundry.audio.AudioHelper.play({ src: item.path, volume, channel: 'environment' }, true);
 }
 
 /** Start or stop a Syrinscape mood. */
@@ -508,7 +585,7 @@ export async function playCombatPlaylist(playlist = combatPlaylist()) {
   if (!playlist || playlist.playing) return;
   await syr.stopMusicElement();
   noteReason({ playlist: playlist.id }, { by: 'combatPlaylist', name: playlist.name });
-  await playPlaylist(playlist, { exclusive: true });
+  await playPlaylist(playlist, { exclusive: true, transition: transitionFor('combatPlaylist') });
 }
 
 /** Choose the combat playlist ('' lets the director pick). During a fight the new choice starts at once. */

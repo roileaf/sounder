@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0
+
+- New: DJ transitions. When one music track takes over from another, the old one is muffled as it leaves while the new one opens up. When a fight starts or reaches its next stage, the old track cuts into a fading echo and the new one comes in fast. Works for playlist music with a fade of at least a second; Syrinscape keeps its own fades. Setting: DJ transitions.
+- New: the director prefers a next track with a similar tempo, as it already did with the key. Setting: Match the tempo.
+- Fights have more variety: each stage goes through 12 tracks before one comes round again. It used to go back and forth between about three. What you played before now only breaks ties in a fight, so the boss and the turning point get music of their own.
+- New: creature sounds play about equally loud, whichever pack they come from: the ones you fire from the mini player and the ones the director adds to a soundscape. Syrinscape's audio can't be measured from Foundry, so its sounds keep their level; match them with the Syrinscape effects slider. Setting: Even out creature sounds.
+- After Stop all, the player keeps showing the track you stopped, ready to play again; if the director had picked it, the director goes on choosing what follows. It used to switch to any older track that was still paused, which looked as if the music had changed. An old paused track also no longer hides Syrinscape's music.
+- Stopping the music during a fight keeps it stopped. The next stage of the fight started it again.
+- Once you play the director's suggestion, or it starts music itself, the suggestion goes away until the scene changes, a fight starts or ends, or the music stops. To see another, press the shuffle button in the main window, or skip the track. Setting: Quiet once a suggestion plays.
+- The director's suggestion no longer offers what you already used. Music played lately comes back only when nothing else fits. Ambience that's playing isn't offered again: while it fits the scene, the suggestion is only new music and Play leaves the ambience alone; the shuffle button still steps to other ambience.
+- Hydras (and behirs and linnorms) also get dragon and wyvern sounds: hardly any sound set names them, so a Hydra found one Syrinscape roar and nothing else. Among creature sounds that fit equally well, your own files now come before Syrinscape, and different sources take turns.
+- Every icon button shows what it does when you point at it; pause, skip, stop and close had no tooltip. In the mini player, point anywhere on the line under the track name to see why it plays and its full playlist name.
+
 ## 0.1.24
 
 - New: the deck says why the music plays: you picked it, the director did (with the scene's tags it matched), a fight started, a soundscape brought it, or its playlist moved on. In the mini player, point at the small icon before the playlist's name. Setting: Show why music plays.

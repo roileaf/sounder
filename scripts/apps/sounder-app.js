@@ -1,4 +1,4 @@
-import { currentSuggestion, cycleSuggestion, directorCombatPicks, recentCombatPicks } from '../automation.js';
+import { currentSuggestion, cycleSuggestion, directorCombatPicks, recentCombatPicks, suggestionResting, suggestionTaken } from '../automation.js';
 import { combatPlaylistChoices } from '../combat-plan.js';
 import { MODULE_ID } from '../constants.js';
 import { formatTime } from '../crossfade.js';
@@ -360,8 +360,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
    */
   #deckContext(state, scape, syrLive) {
     const musicTracks = service.playingMusicTracks();
-    // Nothing playing: offer the paused music track (if any) so it can be resumed.
-    const main = musicTracks[0] ?? service.pausedMusicTrack();
+    // Nothing playing: the last track stays, paused or stopped, so it can be started again.
+    const main = service.shownMusicTrack();
     let musicCtx = null;
     if (main) {
       const sound = main.sound;
@@ -372,13 +372,14 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
         uuid: main.uuid,
         name: main.name,
         paused: !main.playing,
+        stopped: !main.playing && !main.pausedTime,
         source: main.parent.name,
-        why: reasonFor({ uuid: main.uuid, playlist: main.parent }),
+        why: main.playing || main.pausedTime ? reasonFor({ uuid: main.uuid, playlist: main.parent }) : null,
         volume: foundry.audio.AudioHelper.volumeToInput(main.volume),
         time: formatTime(time),
         duration: known ? formatTime(duration) : null,
         pct: known ? Math.min(100, (time / duration) * 100) : 0,
-        canSkip: main.parent.sounds.size > 1,
+        canSkip: main.playing && main.parent.sounds.size > 1,
         canLoop: getSetting(SETTINGS.loopButton),
         loop: !!main.repeat,
       };
@@ -588,6 +589,10 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       return ctx;
     };
     if (mode === DIRECTOR_MODES.off || linked) return finish();
+    if (suggestionResting()) {
+      ctx.resting = { canAsk: getSetting(SETTINGS.suggestionCycle) };
+      return finish();
+    }
     const pick = currentSuggestion({ cycled: true });
     if (pick.music || pick.ambience.length) {
       const explain = (r) => explainMatch(r.item, director, history[r.item.uuid] ?? 0);
@@ -599,6 +604,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (reasons.some((r) => r.scenePlaylist)) why.push(game.i18n.localize('SOUNDER.Director.FromScenePlaylist'));
       if (reasons.some((r) => r.learned)) why.push(game.i18n.localize('SOUNDER.Director.PlayedBefore'));
       if (reasons.some((r) => r.sameKey)) why.push(game.i18n.localize('SOUNDER.Director.SameKey'));
+      if (reasons.some((r) => r.sameTempo)) why.push(game.i18n.localize('SOUNDER.Director.SameTempo'));
       const verb = pick.music && pick.ambience.length ? 'PlayBoth' : pick.music ? 'PlayMusic' : 'PlayAmbience';
       ctx.suggestion = {
         why: why.join(' · '),
@@ -610,6 +616,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
         alternatives: pick.musicAlternatives.slice(0, 3).map((r) => ({ uuid: r.item.uuid, name: r.item.name })),
         ambience: pick.ambience.map((r) => ({ uuid: r.item.uuid, name: r.item.name })),
         ambienceUuids: pick.ambience.map((r) => r.item.uuid).join(','),
+        keepAmbience: pick.keepAmbience,
         names: [pick.music?.item.name, ...pick.ambience.map((r) => r.item.name)].filter(Boolean).join(' + '),
         canCycle: pick.variants > 1 && getSetting(SETTINGS.suggestionCycle),
         canBan: getSetting(SETTINGS.neverSuggestButton),
@@ -1290,10 +1297,11 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #onApplySuggestion(_event, target) {
-    const { music: musicUuid, ambience } = target.dataset;
+    const { music: musicUuid, ambience, keepAmbience } = target.dataset;
     // The table hears it now: the private preview stops.
     if (SounderApp.#previewingMix(SounderApp.#suggestionItems(target.dataset))) await SounderApp.#stopAllPreviews();
-    return service.applySuggestion({ musicUuid: musicUuid || null, ambienceUuids: ambience ? ambience.split(',') : [] });
+    suggestionTaken({ music: !!musicUuid });
+    return service.applySuggestion({ musicUuid: musicUuid || null, ambienceUuids: ambience ? ambience.split(',') : [], keepAmbience: keepAmbience === 'true' });
   }
 
   /** Rule out sounds the director suggests or plays; its suggestion's music comes ticked. */
@@ -1310,6 +1318,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onAltMusic(_event, target) {
     const uuid = SounderApp.#uuid(target);
+    suggestionTaken();
     return service.playMusic(uuid, { why: service.directorWhy('suggestion', uuid) });
   }
 

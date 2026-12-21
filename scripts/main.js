@@ -16,6 +16,7 @@ import { MODULE_ID, SOCKET } from './constants.js';
 import { getLibrary, invalidateLibrary, poolChanged } from './library.js';
 import { carryLoop, installFadePatch, isActiveGM, startCrossfadeMonitor, syncWatched } from './music.js';
 import { installPlaybackShaping } from './playback-shaping.js';
+import { installTransitions } from './transitions.js';
 import { onTrackUpdate } from './now-playing.js';
 import { forgetReason } from './play-reason.js';
 import { SoundCheck } from './apps/sound-check.js';
@@ -69,6 +70,7 @@ Hooks.on('renderSettingsConfig', groupSettings);
 Hooks.once('setup', () => {
   installFadePatch();
   installPlaybackShaping();
+  installTransitions();
 });
 
 Hooks.once('ready', () => {
@@ -164,6 +166,8 @@ Hooks.once('ready', () => {
   });
   Hooks.on('updatePlaylistSound', (track, changed, options, userId) => {
     onTrackUpdate(track, changed);
+    // Note what plays even while no window shows it.
+    if (changed.playing) service.shownMusicTrack();
     carryLoop(track, changed, options);
     // Paused (or seeking) music keeps its reason; stopped music loses it.
     if (changed.playing === false && !changed.pausedTime && userId === game.user.id) forgetReason({ uuid: track.uuid });
@@ -205,7 +209,7 @@ Hooks.once('ready', () => {
   Hooks.on(`${MODULE_ID}.libraryChanged`, libraryChanged);
   onSettingChange(SETTINGS.tagOverrides, libraryChanged);
   onSettingChange(SETTINGS.combatPlaylist, () => SounderApp.refresh(['deck']));
-  onSettingChange(SETTINGS.syrinscapeLive, () => SounderApp.refresh(['deck', 'body']));
+  onSettingChange(SETTINGS.syrinscapeLive, () => SounderApp.refresh(['deck', 'body', 'director']));
   onSettingChange(SETTINGS.syrinscapeGenres, () => {
     syr.resetSyrinscapeItems();
     libraryChanged();

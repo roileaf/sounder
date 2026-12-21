@@ -47,8 +47,11 @@ export const SETTINGS = Object.freeze({
   combatFromPeak: 'combatFromPeak',
   directorBuilds: 'directorBuilds',
   creatureEffects: 'creatureEffects',
+  evenCreatures: 'evenCreatures',
   creatureKin: 'creatureKin',
   directorIntensity: 'directorIntensity',
+  tempoMatch: 'tempoMatch',
+  djTransitions: 'djTransitions',
   miniCreatureSounds: 'miniCreatureSounds',
   creaturesInFight: 'creaturesInFight',
   miniPlaylistAmbience: 'miniPlaylistAmbience',
@@ -58,6 +61,7 @@ export const SETTINGS = Object.freeze({
   libraryColumns: 'libraryColumns',
   loopButton: 'loopButton',
   suggestionCycle: 'suggestionCycle',
+  suggestionRest: 'suggestionRest',
   suggestionPreview: 'suggestionPreview',
   directorContinues: 'directorContinues',
   genre: 'genre',
@@ -286,7 +290,7 @@ export function registerSettings() {
     type: Boolean,
     default: true,
   });
-  for (const key of [SETTINGS.directorBuilds, SETTINGS.creatureEffects, SETTINGS.directorIntensity]) {
+  for (const key of [SETTINGS.directorBuilds, SETTINGS.creatureEffects, SETTINGS.directorIntensity, SETTINGS.tempoMatch, SETTINGS.djTransitions, SETTINGS.suggestionRest, SETTINGS.evenCreatures]) {
     reg(key, { name: name(key), hint: hint(key), scope: 'world', config: true, type: Boolean, default: true });
   }
   reg(SETTINGS.compendiumPlaylists, {

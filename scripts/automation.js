@@ -1,17 +1,20 @@
 import { MODULE_ID } from './constants.js';
 import { isEscalation, readStage, stageMusic } from './combat-intensity.js';
 import { planCombatEnd, planCombatStart } from './combat-plan.js';
-import { continuePick, nextPick, rank, spreadPicks, suggestMix } from './director.js';
+import { continuePick, nextPick, rank, spreadPicks, suggestMix, uniqueNames } from './director.js';
 import { currentContext, directorPool } from './library.js';
 import { isSyrinscapeUuid } from './syrinscape-catalog.js';
 import { tagText } from './tagger.js';
 import { isActiveGM, setEndingHandler, watchEnding, watchedTrack } from './music.js';
 import * as service from './service.js';
 import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape } from './settings.js';
+import { TRANSITIONS } from './transitions.js';
 
 /** Scene and combat automation. Runs only on the active GM so nothing fires twice. */
 export function registerAutomation() {
   setEndingHandler(onDirectedEnding);
+  // Every GM's browser keeps track: each shows its own suggestions.
+  Hooks.on('updatePlaylistSound', (_track, changed) => changed.playing && noteMusicHeard());
   Hooks.on('updateScene', onUpdateScene);
   Hooks.on('updateCombat', onUpdateCombat);
   Hooks.on('deleteCombat', onCombatGone);
@@ -59,25 +62,33 @@ function onDirectedEnding(track) {
  */
 function continueFight(track) {
   if (service.combatPlaylist() || getSoundscape(getSetting(SETTINGS.combatSoundscape))) return false;
-  const combat = game.combats.active;
-  const stage = combat && getSetting(SETTINGS.combatIntensity) ? encounterStage(combat) : { stage: 'fight', heat: 2 };
-  rememberCombatPick(track.uuid);
-  const pick = continuePick(directorCombatPicks(8, stage), { uuid: track.uuid, path: track.path }, recentCombat);
+  const pick = continueFightPick(track);
   if (!pick) return false;
-  rememberCombatPick(pick.item.uuid);
+  // The fight goes on as it was, so this blends; only a new stage hits hard.
   playDirected(pick.item.uuid, 'fight');
   return true;
 }
 
+/** The fight track to follow this one, for how the fight stands; both count as heard. */
+export function continueFightPick(track) {
+  const combat = game.combats.active;
+  const stage = combat && getSetting(SETTINGS.combatIntensity) ? encounterStage(combat) : { stage: 'fight', heat: 2 };
+  rememberCombatPick(track.uuid);
+  const pick = continuePick(directorCombatPicks(FIGHT_PICKS, stage), { uuid: track.uuid, path: track.path }, recentCombat);
+  if (pick) rememberCombatPick(pick.item.uuid);
+  return pick;
+}
+
 function playDirected(uuid, by) {
   service
-    .playMusic(uuid, { why: service.directorWhy(by, uuid) })
+    .playMusic(uuid, { why: service.directorWhy(by, uuid), transition: TRANSITIONS.blend })
     .then((played) => watchDirected(played?.uuid))
     .catch((err) => console.error(`${MODULE_ID} | director could not continue the music`, err));
 }
 
 /** Music the director started: it picks what follows too (Syrinscape can't tell when it ends). */
 function watchDirected(uuid) {
+  if (uuid) restSuggestions();
   if (uuid && !isSyrinscapeUuid(uuid) && getSetting(SETTINGS.directorContinues)) watchEnding(uuid);
 }
 
@@ -85,9 +96,94 @@ function watchDirected(uuid) {
 let variant = 0;
 let variantScene = null;
 
-/** Step to the director's next suggestion for this scene. */
+/** Music heard lately (uuids and file paths, newest first), so the panels offer something else. */
+const RECENT_MUSIC = 16;
+const recentMusic = [];
+let recentLoaded = false;
+/** Kept for this browser tab, so a reload doesn't bring what was just used back to the top. */
+const recentKey = () => `${MODULE_ID}.recentMusic.${game.world?.id ?? ''}`;
+
+function loadRecentMusic() {
+  if (recentLoaded) return;
+  recentLoaded = true;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(recentKey()));
+    if (Array.isArray(saved)) recentMusic.push(...saved.filter((k) => typeof k === 'string'));
+  } catch {
+    /* storage is off: the list starts empty */
+  }
+}
+
+function noteMusicHeard() {
+  loadRecentMusic();
+  const before = recentMusic.join('|');
+  for (const key of service.playingMusicKeys()) {
+    const at = recentMusic.indexOf(key);
+    if (at >= 0) recentMusic.splice(at, 1);
+    recentMusic.unshift(key);
+  }
+  recentMusic.splice(RECENT_MUSIC);
+  if (recentMusic.join('|') === before) return;
+  try {
+    sessionStorage.setItem(recentKey(), JSON.stringify(recentMusic));
+  } catch {
+    /* storage is off */
+  }
+}
+
+/**
+ * Once the director's pick plays there is nothing left to suggest: the panels go quiet until the
+ * scene changes, a fight starts or ends, or the music stops. {moment, music, asked}: when it was
+ * taken, whether it brought music, and whether the GM asked for another since.
+ */
+let rest = null;
+let restLoaded = false;
+const restKey = () => `${MODULE_ID}.suggestionRest.${game.world?.id ?? ''}`;
+const moment = () => `${(game.scenes.active ?? canvas?.scene)?.id ?? ''}|${!!game.combats.active?.started}`;
+
+function setRest(value) {
+  rest = value;
+  restLoaded = true;
+  try {
+    sessionStorage.setItem(restKey(), JSON.stringify(rest));
+  } catch {
+    /* storage is off */
+  }
+}
+
+const restSuggestions = (music = true) => setRest({ moment: moment(), music, asked: false });
+
+function loadRest() {
+  if (restLoaded) return;
+  restLoaded = true;
+  try {
+    rest = JSON.parse(sessionStorage.getItem(restKey()));
+  } catch {
+    /* storage is off */
+  }
+}
+
+/** Has the GM (or the director itself) already used a suggestion that still plays? */
+export function suggestionResting() {
+  if (!getSetting(SETTINGS.suggestionRest)) return false;
+  loadRest();
+  // Opened while the director's music was already on.
+  if (!rest && watchedTrack() && fromUuidSync(watchedTrack())?.playing) restSuggestions();
+  if (!rest || rest.asked || rest.moment !== moment()) return false;
+  if (!rest.music) return service.playingAmbienceKeys().length > 0;
+  return service.playingMusicKeys().length > 0 || !!(watchedTrack() && fromUuidSync(watchedTrack())?.pausedTime);
+}
+
+/** The GM took the suggestion: go quiet, and start again from the best of what is left. */
+export function suggestionTaken({ music = true } = {}) {
+  variant = 0;
+  restSuggestions(music);
+}
+
+/** Step to the director's next suggestion for this scene; when it had gone quiet, bring it back. */
 export function cycleSuggestion() {
-  variant += 1;
+  if (suggestionResting()) setRest({ ...rest, asked: true });
+  else variant += 1;
 }
 
 /** How many times the GM stepped on this scene (for caches). */
@@ -98,8 +194,9 @@ export const suggestionStep = () => variant;
  * suggestions (the panels do); autopilot always takes the best.
  */
 export function currentSuggestion({ cycled = false } = {}) {
-  // The panels offer music that isn't already playing: suggesting the track you hear is no suggestion.
-  const skipMusic = cycled ? service.playingMusicUuids() : [];
+  // The panels offer something new: not what plays now, and music heard lately only as a last resort.
+  if (cycled) noteMusicHeard();
+  const inUse = cycled ? { skipMusic: service.playingMusicKeys(), recentMusic, playingAmbience: service.playingAmbienceKeys() } : {};
   const context = currentContext();
   const sceneId = context.scene?.id ?? null;
   if (sceneId !== variantScene) {
@@ -107,7 +204,7 @@ export function currentSuggestion({ cycled = false } = {}) {
     variant = 0;
   }
   const history = context.scene ? service.sceneHistory(context.scene.id) : {};
-  return { context, ...suggestMix(directorPool(), context, { history, variant: cycled ? variant : 0, skipMusic }) };
+  return { context, ...suggestMix(directorPool(), context, { history, variant: cycled ? variant : 0, ...inUse }) };
 }
 
 /** Fight music: tagged combat or boss (by its own name, a label folder, or the GM's hand). */
@@ -120,9 +217,13 @@ export const isFightMusic = (item) => item.tags.includes('combat') || item.tags.
  */
 /** Combat tracks the director played lately (newest first), so fights rotate through its picks. */
 const recentCombat = [];
+/** How many tracks each stage of a fight goes through before one comes round again. */
+const FIGHT_PICKS = 12;
+/** Enough to remember what every stage of a long fight played. */
+const RECENT_COMBAT = 3 * FIGHT_PICKS;
 export const recentCombatPicks = () => [...recentCombat];
 
-export function directorCombatPicks(limit = 8, { stage = 'fight', heat = 2 } = {}) {
+export function directorCombatPicks(limit = FIGHT_PICKS, { stage = 'fight', heat = 2 } = {}) {
   if (getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.off) return [];
   const context = currentContext();
   // Treat the scene as a fight even before the encounter starts.
@@ -133,17 +234,20 @@ export function directorCombatPicks(limit = 8, { stage = 'fight', heat = 2 } = {
   // Only music for this stage of the fight: a calm track that happens to fit the scene must never win.
   const fightMusic = directorPool().filter((i) => i.kind === 'music' && wanted.allow(i));
   // Rank deep, then spread across playlists so one big "Combat" playlist doesn't fill every slot.
-  return spreadPicks(rank(fightMusic, context, { kind: 'music', history, limit: limit * 10 }), { limit });
+  // Packs ship a track in several copies (a loop, a full version): one place each.
+  return spreadPicks(uniqueNames(rank(fightMusic, context, { kind: 'music', history, limit: limit * 10 })), { limit });
 }
 
 /** The track the director plays at the next fight (or the next stage of this one). */
 export function nextDirectorCombatPick(stage = {}) {
-  return nextPick(directorCombatPicks(8, stage), recentCombat);
+  return nextPick(directorCombatPicks(FIGHT_PICKS, stage), recentCombat);
 }
 
 function rememberCombatPick(uuid) {
+  const at = recentCombat.indexOf(uuid);
+  if (at >= 0) recentCombat.splice(at, 1);
   recentCombat.unshift(uuid);
-  recentCombat.splice(3);
+  recentCombat.splice(RECENT_COMBAT);
 }
 
 /* -------------------------------------------- */
@@ -186,8 +290,10 @@ async function checkIntensity() {
   if (!combat) return;
   const now = encounterStage(combat);
   if (!isEscalation(fightStage(combat), now.stage)) return;
-  const pick = nextDirectorCombatPick(now);
   await setFightStage(combat, now.stage);
+  // The GM stopped (or paused) the fight's music: a new stage doesn't bring it back.
+  if (!service.playingMusicUuids().length) return;
+  const pick = nextDirectorCombatPick(now);
   if (!pick || service.playingMusicUuids().includes(pick.item.uuid)) return;
   rememberCombatPick(pick.item.uuid);
   const played = await service.playMusic(pick.item.uuid, { fromPeak: true, why: service.directorWhy('fightTurn', pick.item.uuid) });
@@ -217,6 +323,7 @@ async function onUpdateScene(scene, changed) {
           ambienceUuids: pick.ambience.map((a) => a.item.uuid),
           by: 'autopilot',
         });
+        restSuggestions(!!pick.music);
         return;
       }
     }

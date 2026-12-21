@@ -343,7 +343,21 @@ export const CREATURE_KIN = Object.freeze({
   griffon: ['griffon', 'griffin'],
   wyvern: ['wyvern', 'dragon'],
   bandit: ['bandit', 'brigand', 'thug'],
+  // Few sound sets name these; they go by their nearest kin.
+  hydra: ['hydra', 'dragon', 'wyvern'],
+  behir: ['behir', 'dragon', 'wyvern'],
+  linnorm: ['linnorm', 'dragon', 'wyrm'],
 });
+
+/** Sound like a dragon, but have no wings to beat. */
+const GROUNDED = new Set(['hydra', 'behir']);
+
+/**
+ * Rows Sounder got after 0.1.24. "Link a word" used to save such a word linked to itself, which
+ * says nothing more than the name does: that must not hide the row it has now.
+ */
+const LATER_ROWS = new Set(['hydra', 'behir', 'linnorm']);
+export const isEmptyLink = (key, words) => LATER_ROWS.has(key) && words.length === 1 && words[0] === key;
 
 /** The built-in rows with the GM's own on top; an empty list hides a built-in row. */
 export function mergeKin(own = {}) {
@@ -354,6 +368,7 @@ export function mergeKin(own = {}) {
     const words = (Array.isArray(list) ? list : String(list).split(','))
       .map((w) => String(w).trim().toLowerCase())
       .filter(Boolean);
+    if (isEmptyLink(key, words)) continue;
     if (words.length) out[key] = words;
     else delete out[key];
   }
@@ -413,14 +428,16 @@ export function creatureWords(creatures, kin = CREATURE_KIN) {
   const words = new Map();
   // `family`: the word came only through a link naming a whole family of creatures (undead: zombie,
   // vampire, mummy...). It still fits general sounds, but not another member's own voice.
-  const add = (word, trait = false, weight = 1, family = false) => {
+  // `grounded`: only linked from a creature without wings.
+  const add = (word, trait = false, weight = 1, family = false, grounded = false) => {
     const stem = creatureStem(word);
     const had = words.get(stem);
-    if (!had) words.set(stem, { label: titleCase(stem), trait, weight, family });
+    if (!had) words.set(stem, { label: titleCase(stem), trait, weight, family, grounded });
     else {
       had.trait ||= trait;
       had.weight = Math.max(had.weight, weight);
       had.family &&= family;
+      had.grounded &&= grounded;
     }
   };
   // A family lists several creatures that have rows of their own (undead: zombie, skeleton, ghoul, ghost...);
@@ -446,14 +463,14 @@ export function creatureWords(creatures, kin = CREATURE_KIN) {
       const key = String(phrase ?? '').trim().toLowerCase();
       const list = key ? (kin[key] ?? []) : [];
       // Still below the creature's own word: a Wolf's howl, before any howl.
-      list.forEach((w) => add(w, trait, Math.min(kinWeight(list, trait) + 0.5, trait ? 1.9 : 0.9), isFamily(list, key)));
+      list.forEach((w) => add(w, trait, Math.min(kinWeight(list, trait) + 0.5, trait ? 1.9 : 0.9), isFamily(list, key), GROUNDED.has(key)));
     }
     for (const word of nameWords) {
       // In a name, "giant" is a size ("Giant Rat"); as a trait it's what the creature is.
       if (vague(word)) continue;
       add(word, false, 1);
       const list = kinOf(word);
-      list.forEach((w) => add(w, false, kinWeight(list, false), isFamily(list, word)));
+      list.forEach((w) => add(w, false, kinWeight(list, false), isFamily(list, word), GROUNDED.has(creatureStem(word))));
     }
     for (const word of traitWords) {
       const list = kinOf(word);
@@ -540,7 +557,7 @@ export function suggestCreatureEffects(items, words, { limit = 2, exclude = [], 
   if (!words.size) return [];
   const nouns = creatureNouns();
   const skip = new Set(exclude);
-  const flies = [...words.keys()].some((w) => FLYERS.has(w) || FLYERS.has(creatureStem(w)));
+  const flies = [...words].some(([w, { grounded }]) => !grounded && (FLYERS.has(w) || FLYERS.has(creatureStem(w))));
   const groups = new Map();
   const { entries, index } = prepareEffects(items);
   // Only sounds sharing a word with the creature can match; in library order, as before.
@@ -592,11 +609,16 @@ export function suggestCreatureEffects(items, words, { limit = 2, exclude = [], 
   const ranked = [...groups.values()].sort((a, b) => b.score - a.score || b.srcs.length - a.srcs.length || a.name.localeCompare(b.name));
   const out = [];
   const per = new Map();
+  const used = new Set();
   for (const round of [1, 2]) {
-    for (const g of ranked) {
-      if (out.length >= limit) break;
-      if (out.includes(g) || (per.get(g.creature) ?? 0) >= round) continue;
+    while (out.length < limit) {
+      const open = ranked.filter((g) => !out.includes(g) && (per.get(g.creature) ?? 0) < round);
+      if (!open.length) break;
+      // Among equally good sounds, one from a source not used yet, and the table's own files before Syrinscape.
+      const best = open.filter((g) => g.score === open[0].score);
+      const g = best.find((b) => !used.has(b.source) && b.source !== 'syrinscape') ?? best.find((b) => !used.has(b.source)) ?? best[0];
       per.set(g.creature, (per.get(g.creature) ?? 0) + 1);
+      used.add(g.source);
       out.push(g);
     }
   }

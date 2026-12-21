@@ -25,14 +25,14 @@ test('every setting on the settings page is in one group, with a name and a hint
   for (const { id } of SETTING_GROUPS) assert.ok(lang.SettingsGroup[id], id);
 });
 
-test('every icon-only button and every slider has a name for screen readers', () => {
+test('every icon-only button has a tooltip, and it and every slider a name for screen readers', () => {
   const tag = String.raw`(?:\{\{[^}]*\}\}|"(?:\{\{[^}]*\}\}|[^"])*"|[^>"{])*`;
   const nameless = [];
   for (const file of templates) {
     const html = read(`templates/${file}`);
     for (const [, attributes, inner] of html.matchAll(new RegExp(`<button(${tag})>(.*?)</button>`, 'gs'))) {
       const text = inner.replace(/<i\b(?:"[^"]*"|[^>"])*><\/i>/g, '').replace(/\{\{[#/]?(?:if|else|unless)[^}]*\}\}/g, '').trim();
-      if (!text && !attributes.includes('aria-label')) nameless.push(`${file}: ${attributes}`);
+      if (!text && !(attributes.includes('aria-label') && attributes.includes('data-tooltip'))) nameless.push(`${file}: ${attributes}`);
     }
     for (const [slider] of html.matchAll(new RegExp(`<input(${tag})>`, 'gs'))) {
       if (slider.includes('type="range"') && !slider.includes('aria-label')) nameless.push(`${file}: ${slider}`);

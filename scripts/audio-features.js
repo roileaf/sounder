@@ -189,6 +189,18 @@ export function keyAffinity(a, b) {
   return x.minor === y.minor && step === 1 ? 0.8 : 0;
 }
 
+/**
+ * How close two tempos feel, 1 (the same) to 0. Double or half time counts as the same pulse.
+ * 0 when either has no clear beat.
+ */
+export function tempoAffinity(a, b) {
+  if (!(a > 0) || !(b > 0)) return 0;
+  const octaves = Math.log2(a / b);
+  const off = Math.abs(octaves - Math.round(octaves));
+  // Full marks within 2%, none from 12%.
+  return Math.max(0, Math.min(1, (Math.log2(1.12) - off) / (Math.log2(1.12) - Math.log2(1.02))));
+}
+
 /** Long frames for pitch: at 11 kHz a 1024-sample frame can't tell low notes apart. */
 const PITCH_FRAME = 8192;
 

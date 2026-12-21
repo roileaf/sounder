@@ -89,6 +89,9 @@ export const keyOf = (path) => {
   return Number.isInteger(key) ? key : (analysisFor(path)?.[9] ?? -1);
 };
 
+/** A file's tempo in beats per minute, or 0 when it has no clear beat or wasn't measured. */
+export const tempoOf = (path) => analysisFor(path)?.[3] || 0;
+
 /** A file's scale mode (see SCALES), or null. */
 export function scaleOf(path) {
   const o = overrideFor(path);

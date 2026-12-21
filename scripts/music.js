@@ -1,8 +1,10 @@
 import { MODULE_ID } from './constants.js';
 import { effectiveFadeMs, isSequentialMode, nextLoop, shouldAdvance } from './crossfade.js';
 import { getItem } from './library.js';
+import { noteReason } from './play-reason.js';
 import { soundEnd } from './playback-shaping.js';
 import { SETTINGS, getSetting, onSettingChange, setSetting } from './settings.js';
+import { TRANSITIONS, isMusicTrack, withTransition } from './transitions.js';
 
 /**
  * Music player built on Foundry's own Playlist documents, so playback stays in sync
@@ -58,6 +60,7 @@ export function setEndingHandler(fn) {
   endingHandler = fn;
 }
 export function watchEnding(uuid) {
+  released = null;
   watched = watching(uuid);
   if (!saving && getSetting(SETTINGS.directedTrack) === (uuid ?? '')) return;
   saving += 1;
@@ -68,6 +71,18 @@ export function watchEnding(uuid) {
       adoptWatched();
     });
 }
+/** The director's track the GM stopped, and why it had played: starting it again hands it back. */
+let released = null;
+
+/** The music is being stopped: let go of the director's track, but remember it was the director's. */
+export function releaseWatched() {
+  const uuid = watchedTrack();
+  const note = getSetting(SETTINGS.playReason);
+  const kept = uuid ? { uuid, why: note?.uuid === uuid ? note : null } : released;
+  watchEnding(null);
+  released = kept;
+}
+
 export const watchedTrack = () => watched?.uuid ?? null;
 
 /** Saves of the followed track still on their way; older values echoing back are ignored meanwhile. */
@@ -187,10 +202,12 @@ export function playingMusicPlaylistIds() {
 }
 
 /** Start a playlist, fading out any other music playlist so the two overlap. */
-export async function playPlaylist(playlist, { exclusive = true } = {}) {
+export async function playPlaylist(playlist, { exclusive = true, transition = TRANSITIONS.blend } = {}) {
   if (!playlist) return;
-  if (exclusive) await stopOtherMusic(playlist.id);
-  return playlist.playAll();
+  return withTransition(transition, async () => {
+    if (exclusive) await stopOtherMusic(playlist.id);
+    return playlist.playAll();
+  });
 }
 
 export async function stopOtherMusic(keepId = null) {
@@ -202,8 +219,10 @@ export async function stopOtherMusic(keepId = null) {
 
 export async function playTrack(track, { exclusive = true } = {}) {
   if (!track?.parent) return;
-  if (exclusive && (track.parent.channel || 'music') === 'music') await stopOtherMusic(track.parent.id);
-  return track.parent.playSound(track);
+  return withTransition(TRANSITIONS.blend, async () => {
+    if (exclusive && (track.parent.channel || 'music') === 'music') await stopOtherMusic(track.parent.id);
+    return track.parent.playSound(track);
+  });
 }
 
 export async function togglePause(track) {
@@ -211,6 +230,11 @@ export async function togglePause(track) {
   if (track.playing) {
     const time = track.sound?.currentTime ?? 0;
     return track.update({ playing: false, pausedTime: time });
+  }
+  if (released?.uuid === track.uuid) {
+    const { why } = released;
+    watchEnding(track.uuid);
+    noteReason({ uuid: track.uuid }, why);
   }
   return track.parent.playSound(track);
 }
@@ -266,11 +290,6 @@ export async function toggleRepeat(track) {
   // The mark tells the other GMs' browsers this was the button, so they follow the same choice.
   return track.update({ repeat: loopChoice }, { [MODULE_ID]: { loopButton: true } });
 }
-
-const isMusicTrack = (track) => {
-  const item = getItem(track.uuid);
-  return item ? item.kind === 'music' : (track.channel || track.parent?.channel) === 'music';
-};
 
 /** The loop of the music playing before `track`: one still fading out, else one that just stopped. */
 function previousLoop(track) {

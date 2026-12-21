@@ -1,5 +1,6 @@
-import { currentSuggestion, cycleSuggestion, suggestionStep } from '../automation.js';
+import { currentSuggestion, cycleSuggestion, suggestionResting, suggestionStep, suggestionTaken } from '../automation.js';
 import { MODULE_ID } from '../constants.js';
+import { creatureVolume, prepareLevels } from '../effect-level.js';
 import { explainMatch } from '../director.js';
 import { currentContext, gameGenre, getItem, isLongSound, libraryVersion } from '../library.js';
 import * as music from '../music.js';
@@ -32,7 +33,7 @@ const PADS = 6;
 /** Playing playlist tracks that are ambience (the scene's own playlist, tracks tagged ambience). */
 function playlistAmbience() {
   if (!getSetting(SETTINGS.miniPlaylistAmbience)) return [];
-  const shown = service.playingMusicTracks()[0] ?? service.pausedMusicTrack();
+  const shown = service.shownMusicTrack();
   const sceneId = canvas?.scene?.playlist?.id ?? null;
   return music.getPlayingTracks().filter((t) => {
     if (!t.playing || t.uuid === shown?.uuid) return false;
@@ -113,7 +114,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       creatureSounds: () => openCreatureSounds(),
       fireCreature: (_event, target) => {
         const uuids = target.closest('[data-uuids]').dataset.uuids.split(',');
-        return service.fireEffect(uuids[Math.floor(Math.random() * uuids.length)]);
+        return service.fireEffect(uuids[Math.floor(Math.random() * uuids.length)], { creature: true });
       },
       reviewCreature: SounderMini.#onReviewCreature,
       closeMini: function () {
@@ -145,14 +146,15 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     const context = await super._prepareContext(options);
     const state = getActiveState();
     const scape = getSoundscape(state.id);
+    const resting = getSetting(SETTINGS.directorMode) !== DIRECTOR_MODES.off && suggestionResting();
     return Object.assign(context, {
       music: this.#musicContext(),
       ambience: this.#ambienceContext(state, scape),
       other: this.#otherContext(),
       pads: this.#pads(scape),
       combat: this.#combatContext(state),
-      suggestion: this.#suggestion(state),
-      build: (({ build }) => (build && !build.active ? build : null))({ build: service.sceneBuildInfo(state) }),
+      suggestion: resting ? null : this.#suggestion(state),
+      build: (({ build }) => (build && !resting && !build.active ? build : null))({ build: service.sceneBuildInfo(state) }),
       creatures: this.#creatures(),
     });
   }
@@ -170,6 +172,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     const value = this.#creatureCache.value;
     // Every creature on the scene shows, those without a sound too (with a way to link one).
     if (!value.count) return null;
+    prepareLevels(value.sounds.flatMap((s) => s.uuids).map((u) => getItem(u)?.path ?? (isAudioPath(u) ? u : null)).filter(Boolean));
     const open = getSetting(SETTINGS.miniState)?.creaturesOpen !== false;
     const reviewing = (uuids) => uuids.some((u) => (isSyrinscapeUuid(u) ? syr.isPreviewingSyrinscape(getItem(u)?.sid) : runner.isPreviewing(u)));
     const sounds = value.sounds.map((s) => ({ ...s, uuidList: s.uuids.join(','), reviewing: reviewing(s.uuids), tip: game.i18n.format('SOUNDER.Mini.PlayCreature', { name: s.name, creature: s.creature, variants: s.uuids.length > 1 ? ` · ${s.uuids.length}` : '' }) + (s.syrinscape ? ' · Syrinscape' : '') }));
@@ -195,15 +198,16 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   #musicContext() {
-    const track = service.playingMusicTracks()[0] ?? service.pausedMusicTrack();
+    const track = service.shownMusicTrack();
     if (track) {
       return {
         uuid: track.uuid,
         name: track.name,
         source: track.parent.name,
-        why: reasonFor({ uuid: track.uuid, playlist: track.parent }),
+        why: track.playing || track.pausedTime ? reasonFor({ uuid: track.uuid, playlist: track.parent }) : null,
         paused: !track.playing,
-        canSkip: track.parent.sounds.size > 1,
+        stopped: !track.playing && !track.pausedTime,
+        canSkip: track.playing && track.parent.sounds.size > 1,
         canLoop: getSetting(SETTINGS.loopButton),
         loop: !!track.repeat,
         volume: foundry.audio.AudioHelper.volumeToInput(track.volume),
@@ -253,7 +257,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Playlist tracks playing outside Sounder's music and ambience (a scene's playlist, a soundboard). */
   #otherContext() {
-    const shown = service.playingMusicTracks()[0] ?? service.pausedMusicTrack();
+    const shown = service.shownMusicTrack();
     const ambience = new Set(playlistAmbience().map((t) => t.uuid));
     const tracks = music.getPlayingTracks().filter((t) => t.playing && t.uuid !== shown?.uuid && !ambience.has(t.uuid));
     return tracks.map((t) => ({
@@ -292,7 +296,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
   #suggestion(state) {
     if (getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.off) return null;
     const scene = game.scenes.active ?? canvas?.scene;
-    const key = `${libraryVersion()}|${scene?.id}|${state.id}|${state.extra.length}|${service.playingMusicUuids().join()}|${suggestionStep()}|${gameGenre()}|${!!game.combats.active?.started}`;
+    const key = `${libraryVersion()}|${scene?.id}|${state.id}|${service.playingAmbienceKeys().join()}|${service.playingMusicUuids().join()}|${suggestionStep()}|${gameGenre()}|${!!game.combats.active?.started}`;
     if (this.#suggestionCache?.key === key) return this.#suggestionCache.value;
     let value = null;
     if (!scene?.getFlag(MODULE_ID, 'soundscape')) {
@@ -300,13 +304,12 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       const context = currentContext();
       const picks = [pick.music, ...pick.ambience].filter(Boolean);
       const strong = picks.some((r) => explainMatch(r.item, context).strong);
-      const playing = new Set([...service.playingMusicUuids(), ...state.extra.map((l) => l.ref)]);
-      const fresh = picks.some((r) => !playing.has(r.item.uuid));
-      if (picks.length && strong && fresh) {
+      if (picks.length && strong) {
         value = {
           names: picks.map((r) => r.item.name).join(' + '),
           music: pick.music?.item.uuid ?? '',
           ambience: pick.ambience.map((r) => r.item.uuid).join(','),
+          keepAmbience: pick.keepAmbience,
           canCycle: pick.variants > 1 && getSetting(SETTINGS.suggestionCycle),
         };
       }
@@ -410,7 +413,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!item) return;
     if (isSyrinscapeUuid(uuid)) await syr.toggleSyrinscapePreview(item, { onEnd: () => this.render() });
     else if (item.source === 'mgs') return mgsNoPreview();
-    else await runner.togglePreview(uuids[0], item.path, { volume: 0.8, loop: false });
+    else await runner.togglePreview(uuids[0], item.path, { volume: await creatureVolume(item.path), loop: false });
     this.render();
   }
 
@@ -436,7 +439,8 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static #onApplySuggestion(_event, target) {
-    const { music: musicUuid, ambience } = target.dataset;
-    return service.applySuggestion({ musicUuid: musicUuid || null, ambienceUuids: ambience ? ambience.split(',') : [] });
+    const { music: musicUuid, ambience, keepAmbience } = target.dataset;
+    suggestionTaken({ music: !!musicUuid });
+    return service.applySuggestion({ musicUuid: musicUuid || null, ambienceUuids: ambience ? ambience.split(',') : [], keepAmbience: keepAmbience === 'true' });
   }
 }

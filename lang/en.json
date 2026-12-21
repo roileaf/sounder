@@ -103,13 +103,16 @@
       "PlayMusic": "Play this music",
       "PlayAmbience": "Set this ambience",
       "ApplyHint": "Replaces the current ambience; music changes only if a track is suggested",
+      "KeepHint": "Plays this music; the ambience playing fits the scene, so it stays",
       "AutopilotNote": "Autopilot plays this by itself when this scene is activated.",
       "AutopilotBlocked": "Autopilot stays out of this scene because it has its own Foundry playlist.",
       "Suggested": "Suggested",
+      "Resting": "The director's pick is playing.",
       "NothingShort": "Nothing stands out for this scene.",
       "Details": "Show why and alternatives",
       "Less": "Show less",
-      "SameKey": "in key with what’s playing"
+      "SameKey": "in key with what’s playing",
+      "SameTempo": "similar tempo"
     },
     "Tag": {
       "forest": "Forest",
@@ -199,6 +202,10 @@
       "crossfadeEnabled": {
         "Name": "True crossfade",
         "Hint": "Start the next track while the current one fades out, so playlists blend without a gap."
+      },
+      "djTransitions": {
+        "Name": "DJ transitions",
+        "Hint": "Music changes with more than a fade: the old track is muffled as it leaves while the new one opens up, and when a fight starts or turns, the old track cuts into a fading echo. Follows the crossfade length; needs a fade of at least one second."
       },
       "defaultCrossfade": {
         "Name": "Default fade (seconds)",
@@ -312,6 +319,10 @@
         "Name": "Creature sounds",
         "Hint": "Soundscapes the director builds get spot effects for the creatures on the scene (wolves howl, boggards croak), from your files and Syrinscape alike. Hidden tokens are left out."
       },
+      "tempoMatch": {
+        "Name": "Match the tempo",
+        "Hint": "Among tracks that fit equally well, the director prefers one about as fast as the music playing now. Works on music Sounder has listened to that has a clear beat."
+      },
       "directorIntensity": {
         "Name": "Music fits the moment",
         "Hint": "Outside combat, the director avoids loud, busy music for quiet scenes (night, calm, sad, mystery), using how each track was heard to sound."
@@ -327,6 +338,14 @@
       "suggestionPreview": {
         "Name": "Preview suggestions",
         "Hint": "A headphones button beside the director's Play: hear its music and ambience together, only on your computer, before playing them for the table. The shuffle moves the preview to the next suggestion."
+      },
+      "evenCreatures": {
+        "Name": "Even out creature sounds",
+        "Hint": "Creature sounds play about equally loud, whichever pack they come from: the ones you fire yourself and the ones the director adds to a soundscape. A soundscape effect's own volume still counts on top. Syrinscape's can't be measured: match them with the Syrinscape effects slider in the main window."
+      },
+      "suggestionRest": {
+        "Name": "Quiet once a suggestion plays",
+        "Hint": "After you play the director's suggestion, or it starts music itself, it stops suggesting until the scene changes, a fight starts or ends, or the music stops. The shuffle button in the main window still asks for another."
       },
       "suggestionCycle": {
         "Name": "Another suggestion button",
@@ -468,6 +487,7 @@
     },
     "NothingPlaying": "Silence. Play the suggestion below or pick something from the library.",
     "Paused": "Paused",
+    "Stopped": "Stopped",
     "Resume": "Resume",
     "StopEverythingShort": "Fade out all",
     "SceneTag": "Describes this scene",
