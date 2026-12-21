@@ -1,5 +1,7 @@
 import { MODULE_ID } from './constants.js';
+import { getItem } from './library.js';
 import { desiredLayers, planLayerChanges } from './mix.js';
+import { isShapedKind, shapeSound } from './playback-shaping.js';
 import { getActiveState, getSoundscape } from './settings.js';
 
 /**
@@ -46,9 +48,14 @@ export class SoundscapeRunner {
       await sound.load();
       // Superseded while loading (stopped or re-pointed): don't start it.
       if (this.layers.get(id) !== entry) return;
+      // Foundry only marks a file it can't load: let go of it, so the next change tries again.
+      if (sound.failed) throw new Error('the file did not load');
+      const span = shapeSound(sound, src, { loop: true });
       // Start somewhere inside the loop so a reload doesn't always open on the same bar.
-      const offset = Number.isFinite(sound.duration) ? Math.random() * sound.duration * 0.9 : 0;
-      await sound.play({ loop: true, volume: entry.volume, fade: fadeMs, offset });
+      const from = span.loopStart ?? 0;
+      const to = span.loopEnd ?? sound.duration;
+      const offset = Number.isFinite(to) ? from + Math.random() * (to - from) * 0.9 : from;
+      await sound.play({ ...span, volume: entry.volume, fade: fadeMs, offset });
     } catch (err) {
       console.warn(`${MODULE_ID} | could not play layer ${src}`, err);
       if (this.layers.get(id) === entry) this.layers.delete(id);
@@ -95,7 +102,13 @@ export class SoundscapeRunner {
     sound.addEventListener('end', () => this.#preview.delete(key), { once: true });
     await sound.load();
     if (this.#preview.get(key) !== sound) return false;
-    await sound.play({ volume, loop });
+    if (sound.failed) {
+      this.#preview.delete(key);
+      return false;
+    }
+    // Heard as the table will hear it. Effects play exactly as recorded.
+    const span = loop || isShapedKind(getItem(key)?.kind) ? shapeSound(sound, src, { loop }) : { loop };
+    await sound.play({ ...span, volume });
     return true;
   }
 

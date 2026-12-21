@@ -52,6 +52,26 @@ function shape(track, sound) {
   };
 }
 
+/**
+ * The same for a sound Sounder plays itself (a soundscape layer, a preview): turns it down if it is
+ * loud and returns the play options that skip its dead air.
+ * @param {object} sound a loaded Foundry sound
+ * @returns {{loopStart?: number, loopEnd?: number}}
+ */
+export function shapeSound(sound, path, { loop = false } = {}) {
+  const options = { loop };
+  try {
+    level(sound, path);
+    trim(sound, path, options);
+  } catch (err) {
+    console.warn(`${MODULE_ID} | could not shape ${path}`, err);
+  }
+  return options;
+}
+
+/** Music and ambience are shaped; effects are not. */
+export const isShapedKind = (kind) => shapedKinds.has(kind);
+
 /** A gain stage in the sound's own effect chain, so the GM's volume slider still works as before. */
 function level(sound, path) {
   const gain = getSetting(SETTINGS.levelVolume) ? levelFor(path) : 1;

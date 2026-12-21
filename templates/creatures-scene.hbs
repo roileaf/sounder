@@ -15,7 +15,7 @@
         <ul class="sounder-creature-sounds">
           {{#each sounds}}
             <li>
-              <button type="button" class="icon small" data-action="preview" {{#if uuid}}data-uuid="{{uuid}}"{{else}}data-path="{{path}}"{{/if}} data-tooltip="SOUNDER.Editor.Preview"><i class="fa-solid fa-headphones"></i></button>
+              <button type="button" class="icon small" data-action="preview" {{#if uuid}}data-uuid="{{uuid}}"{{else}}data-path="{{path}}"{{/if}} data-tooltip="SOUNDER.Editor.Preview" aria-label="{{localize 'SOUNDER.Editor.Preview'}}"><i class="fa-solid fa-headphones"></i></button>
               <span>{{name}}</span>
               {{#if (gt count 1)}}<small>× {{count}}</small>{{/if}}
               {{#if syrinscape}}<span class="sounder-badge syr">Syrinscape</span>{{/if}}

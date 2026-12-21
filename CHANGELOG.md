@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.24
+
+- New: the deck says why the music plays: you picked it, the director did (with the scene's tags it matched), a fight started, a soundscape brought it, or its playlist moved on. In the mini player, point at the small icon before the playlist's name. Setting: Show why music plays.
+- New: a Never suggest this button beside the director's suggestion. It keeps a sound out of the director's picks, on this scene or everywhere. Never suggest in the window's menu lists what is left out and lets it back in. Setting: Never suggest this.
+- New: Find broken sounds, in the window's menu, lists the files your playlists and soundscapes use that are gone, and opens the playlist or soundscape that uses each. Setting: Broken sound finder.
+- Soundscape layers get the same treatment as playlist tracks: loud ones are turned down, and silence at the ends is skipped, so loops no longer have a gap. Previews of music and ambience do the same. This follows the settings Even out track volume and Skip silence at start and end, and works on files Sounder has listened to.
+- Sounder's settings are sorted into folding groups on the settings page.
+- Easier to read: no text is smaller than 11 pixels, faint text has more contrast, and every icon button and slider has a name for screen readers.
+- Fight music the director picks moves on to another track when one ends. Music packs often ship every track set to repeat, so when a fight started from silence its first track played over and over. The same goes for the director's other music. The loop button still keeps a track going.
+- Fight music starts whichever GM begins the fight. With two GMs online it only started when the main one (Foundry's active GM) pressed Begin Combat.
+- After a fight, the director goes on choosing what follows the music it had picked. That music came back but then followed its own playlist, which could be any genre. The same goes after a reload, when another GM pressed Play, and for tracks from compendiums and sound folders.
+- Stopping the ambience right after moving a volume slider keeps it stopped. The slider's delayed save could bring it back.
+- Losing the connection while Sounder listens to your tracks no longer marks them as unreadable. It waits for the server and carries on. Tracks marked before are tried once more.
+- With two GMs online, their browsers no longer undo each other's loop choice: the latest press of the loop button counts for both.
+
 ## 0.1.23
 
 - Songs no longer show up as creature sounds. A song in a soundboard playlist is filed as an effect, so "Fey Dreams" was offered as the sound of a fey creature. Sounds of 30 seconds or longer are now left out of creature sounds and of the spot effects Sounder suggests. This goes by the length Sounder measures when it listens to your files, so a file it hasn't listened to yet can still turn up.

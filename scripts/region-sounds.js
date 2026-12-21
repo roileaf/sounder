@@ -78,7 +78,7 @@ async function settle() {
   const plan = planArea({ target, active: state.id, before, inCombat: !!state.combat });
   if (!plan) return;
   before = plan.before;
-  if (plan.play) await service.activateSoundscape(plan.play);
+  if (plan.play) await service.activateSoundscape(plan.play, { by: 'area' });
   else if ('restore' in plan) {
     if (plan.restore && getSoundscape(plan.restore)) await service.activateSoundscape(plan.restore);
     else await service.stopSoundscape({ withMusic: true });

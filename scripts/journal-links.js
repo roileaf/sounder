@@ -1,6 +1,7 @@
 import { MODULE_ID } from './constants.js';
 import { getItem } from './library.js';
 import { playPlaylist } from './music.js';
+import { noteReason } from './play-reason.js';
 import * as service from './service.js';
 import { SETTINGS, getActiveState, getSetting, getSoundscapes } from './settings.js';
 
@@ -111,8 +112,9 @@ async function playTarget(target) {
     case 'stop':
       return service.stopEverything();
     case 'scape':
-      return getActiveState().id === target.id ? service.stopSoundscape({ withMusic: true }) : service.activateSoundscape(target.id);
+      return getActiveState().id === target.id ? service.stopSoundscape({ withMusic: true }) : service.activateSoundscape(target.id, { by: 'journal' });
     case 'playlist':
+      noteReason({ playlist: fromUuidSync(target.uuid)?.id }, { by: 'journal' });
       return playPlaylist(fromUuidSync(target.uuid), { exclusive: true });
     case 'ambience':
       return service.toggleLayer(target.uuid);
@@ -122,6 +124,6 @@ async function playTarget(target) {
     case 'sting':
       return service.fireEffect(target.uuid);
     default:
-      return service.playMusic(target.uuid);
+      return service.playMusic(target.uuid, { why: { by: 'journal' } });
   }
 }

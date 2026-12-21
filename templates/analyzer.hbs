@@ -39,7 +39,7 @@
     <div class="sounder-analyzer-like">
       <i class="fa-solid fa-clone"></i>
       <span>{{localize "SOUNDER.Analyzer.LikeBanner" name=like.name}}</span>
-      <button type="button" class="icon small" data-action="clearLike" data-tooltip="SOUNDER.Analyzer.ClearLike"><i class="fa-solid fa-xmark"></i></button>
+      <button type="button" class="icon small" data-action="clearLike" data-tooltip="SOUNDER.Analyzer.ClearLike" aria-label="{{localize 'SOUNDER.Analyzer.ClearLike'}}"><i class="fa-solid fa-xmark"></i></button>
     </div>
   {{/if}}
 
@@ -54,7 +54,7 @@
     <div class="sounder-analyzer-rows">
       {{#each rows}}
         <div class="sounder-analyzer-row {{#unless heard}}unheard{{/unless}}">
-          <button type="button" class="icon {{#if playing}}on{{/if}}" data-action="preview" data-uuid="{{uuid}}" data-path="{{path}}" data-tooltip="SOUNDER.Editor.Preview">
+          <button type="button" class="icon {{#if playing}}on{{/if}}" data-action="preview" data-uuid="{{uuid}}" data-path="{{path}}" data-tooltip="SOUNDER.Editor.Preview" aria-label="{{localize 'SOUNDER.Editor.Preview'}}">
             <i class="fa-solid {{#if playing}}fa-stop{{else}}fa-headphones{{/if}}"></i>
           </button>
           <span class="col-name">
@@ -74,7 +74,7 @@
               {{#each heardTags}}<span class="tag heard {{#if ../corrected}}corrected{{/if}}">{{this}}</span>{{/each}}
               {{#each nameTags}}<span class="tag named">{{this}}</span>{{/each}}
             </button>
-            {{#if heard}}<button type="button" class="icon small sounder-like-button" data-action="like" data-path="{{path}}" data-tooltip="SOUNDER.Analyzer.Like"><i class="fa-solid fa-clone"></i></button>{{/if}}
+            {{#if heard}}<button type="button" class="icon small sounder-like-button" data-action="like" data-path="{{path}}" data-tooltip="SOUNDER.Analyzer.Like" aria-label="{{localize 'SOUNDER.Analyzer.Like'}}"><i class="fa-solid fa-clone"></i></button>{{/if}}
           </span>
         </div>
       {{else}}

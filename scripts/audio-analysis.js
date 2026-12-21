@@ -17,8 +17,11 @@ const RATE = 11025;
 /** Enough of a long track to judge it; the rest is only counted for its length. */
 const MAX_BYTES = 3_000_000;
 const MAX_SECONDS = 150;
-/** A file that could not be decoded; not tried again. */
-const FAILED = 0;
+/**
+ * A file that could not be decoded; not tried again. Up to 0.1.23 this was 0, and a lost connection
+ * was marked the same way: those are tried once more.
+ */
+const FAILED = -1;
 /** A long mix is heard in pieces from across it, not just its start. */
 const LONG_SECONDS = 600;
 const PIECE_SECONDS = 35;
@@ -365,6 +368,43 @@ async function analyzeStart(path, maxBytes) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** The connection or the server failed, not the file itself. */
+const isConnectionError = (err) => err instanceof TypeError || /^HTTP (408|429|5\d\d)$/.test(err?.message ?? '');
+
+/** Does the server answer at all? */
+export const serverAnswers = () =>
+  fetch(`modules/${MODULE_ID}/module.json`, { method: 'HEAD', cache: 'no-store' }).then(
+    (r) => r.ok,
+    () => false,
+  );
+
+const SERVER_CHECK_MS = 2000;
+/** With the server up, a file that still won't load is the file's own trouble. */
+const TRIES = 3;
+
+/**
+ * Listen to one file. While the server is out of reach it waits, so an outage never marks a file.
+ * @param {string} path
+ * @param {() => boolean} keepGoing
+ * @returns {Promise<Array|number|null>} the measured row, FAILED, or null when stopped while waiting
+ */
+async function listenTo(path, keepGoing) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await analyzeFile(path);
+    } catch (err) {
+      if (!isConnectionError(err) || attempt >= TRIES) {
+        console.debug(`${MODULE_ID} | could not analyze ${path}`, err);
+        return FAILED;
+      }
+    }
+    while (!(await serverAnswers())) {
+      if (!keepGoing()) return null;
+      await sleep(SERVER_CHECK_MS);
+    }
+  }
+}
+
 /**
  * Results shipped with Sounder for published music packs (Ivan Duch, Michael Ghelfi Studios, adventure
  * modules...), keyed by path with each file's size: a matching file is tagged without listening.
@@ -473,20 +513,16 @@ export async function analyzeLibrary({ force = false, manual = false } = {}) {
   Hooks.callAll(`${MODULE_ID}.analysisProgress`, analysisStatus());
   console.log(`${MODULE_ID} | listening to ${queue.length} of ${files.length} tracks in the background`);
   let unsaved = 0;
+  const keepGoing = () => !stopRequested && (getSetting(SETTINGS.audioAnalysis) || force || manual);
   try {
     for (const path of queue) {
-      if (stopRequested || (!getSetting(SETTINGS.audioAnalysis) && !force && !manual)) break;
+      if (!keepGoing()) break;
       // A file Sounder ships results for needs no listening: a size check is enough.
       // Then by content, for a copy under another name; only a truly unknown file is listened to.
       const shipped = (await shippedResult(path)) ?? (await shippedByContent(path));
-      if (shipped) data.tracks[path] = shipped;
-      else
-        try {
-          data.tracks[path] = await analyzeFile(path);
-        } catch (err) {
-          data.tracks[path] = FAILED;
-          console.debug(`${MODULE_ID} | could not analyze ${path}`, err);
-        }
+      const result = shipped ?? (await listenTo(path, keepGoing));
+      if (result === null) break;
+      data.tracks[path] = result;
       status.done += 1;
       unsaved += 1;
       if (unsaved >= 10) {

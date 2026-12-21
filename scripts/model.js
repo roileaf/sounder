@@ -132,6 +132,7 @@ export function normalizeActiveState(raw = {}) {
       ? {
           previousId: str(raw.combat.previousId) || null,
           previousTracks: parseSrcList(raw.combat.previousTracks),
+          previousDirected: str(raw.combat.previousDirected) || null,
           previousExtra: (Array.isArray(raw.combat.previousExtra) ? raw.combat.previousExtra : [])
             .map((l) => normalizeLayer(l))
             .filter((l) => l.src),

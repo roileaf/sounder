@@ -53,7 +53,7 @@ test('normalizeActiveState cleans mix and combat memory', () => {
   const st = normalizeActiveState({ id: 'a', master: 2, mix: { l1: 0.5, l2: 'bad', l3: 9 }, combat: { previousId: '', previousTracks: ['t1'] } });
   assert.equal(st.master, 1);
   assert.deepEqual(st.mix, { l1: 0.5, l3: 1 });
-  assert.deepEqual(st.combat, { previousId: null, previousTracks: ['t1'], previousExtra: [] });
+  assert.deepEqual(st.combat, { previousId: null, previousTracks: ['t1'], previousDirected: null, previousExtra: [] });
   assert.deepEqual(normalizeActiveState(undefined), { id: null, master: 1, mix: {}, extra: [], off: [], paused: [], combat: null });
   const withExtra = normalizeActiveState({ extra: [{ src: 'rain.ogg', ref: 'Playlist.a.PlaylistSound.b' }, { src: '' }] });
   assert.equal(withExtra.extra.length, 1, 'layers without a file are dropped');

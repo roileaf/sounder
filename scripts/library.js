@@ -6,6 +6,7 @@ import { dscrybLibraryItems } from './dscryb.js';
 import { folderSoundItems } from './folder-sounds.js';
 import { withIvanTags } from './ivan-duch.js';
 import { mgsItems, mgsTagsFor } from './mgs.js';
+import { banKey, bannedKeys } from './never-suggest.js';
 import { SETTINGS, getSetting } from './settings.js';
 import { syrinscapeItems } from './syrinscape.js';
 import { classifyKind, genreOf, systemGenre, tagTrack, withTagOverride } from './tagger.js';
@@ -30,6 +31,11 @@ export function invalidateLibrary() {
 
 /** Bumps whenever the library is rebuilt, so callers can cache work derived from it. */
 export const libraryVersion = () => version;
+
+/** What the director may pick changed, though the sounds themselves didn't: only that work is stale. */
+export function poolChanged() {
+  version += 1;
+}
 
 function folderChain(doc) {
   const names = [];
@@ -190,10 +196,19 @@ export function gameGenre() {
   return systemGenre(game.system?.id);
 }
 
-/** What the director may pick from: everything, or only playlist tracks if Syrinscape is kept out of it. */
+/** What the GM told the director never to pick, everywhere or on the scene everyone is on. */
+export function bannedNow() {
+  if (!getSetting(SETTINGS.neverSuggestButton)) return new Set();
+  return bannedKeys(getSetting(SETTINGS.neverSuggest), (game.scenes.active ?? canvas?.scene)?.id ?? null);
+}
+
+/** What the director may pick from: everything but Syrinscape when it is kept out of it, and what the GM ruled out. */
 export function directorPool() {
   const all = getLibrary();
-  return getSetting(SETTINGS.syrinscapeInDirector) ? all : all.filter((i) => i.source !== 'syrinscape');
+  const banned = bannedNow();
+  const syrinscape = getSetting(SETTINGS.syrinscapeInDirector);
+  if (syrinscape && !banned.size) return all;
+  return all.filter((i) => (syrinscape || i.source !== 'syrinscape') && !banned.has(banKey(i)));
 }
 
 export function getItem(uuid) {

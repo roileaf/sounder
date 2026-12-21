@@ -10,6 +10,7 @@
         {{#if deck.inCombat}}<span class="sounder-badge combat"><i class="fa-solid fa-khanda"></i> {{localize "SOUNDER.CombatAudio"}}</span>{{/if}}
         {{#if deck.music.paused}}<span class="sounder-badge paused">{{localize "SOUNDER.Paused"}}</span>{{/if}}
         {{#if deck.music.syrinscape}}<span class="sounder-badge syr"><i class="fa-solid fa-dragon"></i> Syrinscape</span>{{/if}}
+        {{#if deck.music.why}}<span class="sounder-because" data-tooltip-text="{{deck.music.why.text}}"><i class="fa-solid {{deck.music.why.icon}}"></i> {{deck.music.why.text}}</span>{{/if}}
       </div>
       {{#with deck.music}}
         {{#if syrinscape}}
@@ -79,8 +80,8 @@
         {{#if deck.ambienceName}}
           <span class="sounder-slot-name"><i class="{{deck.ambienceIcon}}"></i> {{deck.ambienceName}}</span>
           <span class="sounder-slot-actions">
-            {{#if deck.mixDirty}}<button type="button" class="icon" data-action="saveMix" data-tooltip="SOUNDER.SaveMix"><i class="fa-solid fa-floppy-disk"></i></button>{{/if}}
-            {{#if deck.canSave}}<button type="button" class="icon" data-action="saveLive" data-tooltip="SOUNDER.SaveLive"><i class="fa-solid fa-bookmark"></i></button>{{/if}}
+            {{#if deck.mixDirty}}<button type="button" class="icon" data-action="saveMix" data-tooltip="SOUNDER.SaveMix" aria-label="{{localize 'SOUNDER.SaveMix'}}"><i class="fa-solid fa-floppy-disk"></i></button>{{/if}}
+            {{#if deck.canSave}}<button type="button" class="icon" data-action="saveLive" data-tooltip="SOUNDER.SaveLive" aria-label="{{localize 'SOUNDER.SaveLive'}}"><i class="fa-solid fa-bookmark"></i></button>{{/if}}
             <button type="button" class="icon" data-action="stopAmbience" aria-label="{{localize 'SOUNDER.StopAmbience'}}"><i class="fa-solid fa-stop"></i></button>
           </span>
         {{/if}}
@@ -89,20 +90,20 @@
         <div class="sounder-mixer">
           {{#if deck.showMaster}}
             <label class="sounder-mix-row master"><span>{{localize "SOUNDER.Master"}}</span>
-              <input type="range" min="0" max="1" step="0.01" value="{{deck.master}}" data-master-level><span></span></label>
+              <input type="range" min="0" max="1" step="0.01" value="{{deck.master}}" data-master-level aria-label="{{localize 'SOUNDER.Master'}}"><span></span></label>
           {{/if}}
           {{#each deck.layers}}
             <label class="sounder-mix-row {{#if ../deck.pausable}}with-pause{{/if}} {{#if paused}}paused{{/if}}"><span data-sounder-overflow>{{name}}</span>
-              <input type="range" min="0" max="1" step="0.01" value="{{level}}" data-layer-level="{{id}}">
+              <input type="range" min="0" max="1" step="0.01" value="{{level}}" data-layer-level="{{id}}" aria-label="{{name}}">
               {{#if ../deck.pausable}}<button type="button" class="icon small sounder-pause" data-action="pauseLayer" data-layer-id="{{id}}" aria-label="{{#if paused}}{{localize 'SOUNDER.Resume'}}{{else}}{{localize 'SOUNDER.Pause'}}{{/if}}"><i class="fa-solid {{#if paused}}fa-play{{else}}fa-pause{{/if}}"></i></button>{{/if}}
-              {{#if removable}}<button type="button" class="icon small" data-action="removeLayer" data-layer-id="{{id}}" data-tooltip="SOUNDER.RemoveLayer"><i class="fa-solid fa-xmark"></i></button>{{else}}<span></span>{{/if}}
+              {{#if removable}}<button type="button" class="icon small" data-action="removeLayer" data-layer-id="{{id}}" data-tooltip="SOUNDER.RemoveLayer" aria-label="{{localize 'SOUNDER.RemoveLayer'}}"><i class="fa-solid fa-xmark"></i></button>{{else}}<span></span>{{/if}}
             </label>
           {{/each}}
           {{#each deck.syrLayers}}
             <label class="sounder-mix-row syr {{#if ../deck.pausable}}with-pause{{/if}} {{#if paused}}paused{{/if}}"><span data-sounder-overflow><i class="fa-solid {{#if mood}}fa-clapperboard{{else}}fa-dragon{{/if}}"></i> {{name}} {{#if parts.length}}<button type="button" class="sounder-mood-toggle" data-action="toggleMoodParts" aria-expanded="{{#if partsOpen}}true{{else}}false{{/if}}" aria-label="{{#if partsOpen}}{{localize 'SOUNDER.Syrinscape.HideMoodSounds'}}{{else}}{{localize 'SOUNDER.Syrinscape.ShowMoodSounds'}}{{/if}}">{{parts.length}} <i class="fa-solid {{#if partsOpen}}fa-chevron-up{{else}}fa-chevron-down{{/if}}"></i></button>{{/if}}</span>
-              {{#if mood}}<input type="range" min="0" max="1" step="0.05" value="{{level}}" data-syr-mood="{{sid}}" aria-label="{{localize 'SOUNDER.Syrinscape.MoodVolume'}}" data-tooltip="SOUNDER.Syrinscape.MoodVolumeHint">{{else}}<input type="range" min="0" max="1" step="0.05" value="{{level}}" data-syr-element="{{sid}}">{{/if}}
+              {{#if mood}}<input type="range" min="0" max="1" step="0.05" value="{{level}}" data-syr-mood="{{sid}}" aria-label="{{localize 'SOUNDER.Syrinscape.MoodVolume'}}" data-tooltip="SOUNDER.Syrinscape.MoodVolumeHint">{{else}}<input type="range" min="0" max="1" step="0.05" value="{{level}}" data-syr-element="{{sid}}" aria-label="{{name}}">{{/if}}
               {{#if ../deck.pausable}}<button type="button" class="icon small sounder-pause" data-action="syrPause" data-sid="{{sid}}" aria-label="{{#if paused}}{{localize 'SOUNDER.Resume'}}{{else}}{{localize 'SOUNDER.Pause'}}{{/if}}"><i class="fa-solid {{#if paused}}fa-play{{else}}fa-pause{{/if}}"></i></button>{{/if}}
-              <button type="button" class="icon small" data-action="syrStop" data-sid="{{sid}}" data-tooltip="SOUNDER.RemoveLayer"><i class="fa-solid fa-xmark"></i></button>
+              <button type="button" class="icon small" data-action="syrStop" data-sid="{{sid}}" data-tooltip="SOUNDER.RemoveLayer" aria-label="{{localize 'SOUNDER.RemoveLayer'}}"><i class="fa-solid fa-xmark"></i></button>
             </label>
             {{#if partsOpen}}{{#each parts}}
               <label class="sounder-mix-row syr part {{#unless playing}}quiet{{/unless}} {{#if stopped}}paused{{/if}} {{#if ../../deck.pausable}}with-pause{{/if}}"><span data-sounder-overflow>{{#if ../rings}}<i class="sounder-ring" data-sample-ring="{{sid}}"></i>{{/if}}{{name}}</span>
@@ -139,7 +140,7 @@
       <span class="sounder-other" data-tooltip-text="{{deck.other.names}}"><i class="fa-solid fa-list"></i> {{localize "SOUNDER.AlsoPlaying" count=deck.other.count}}
         <button type="button" class="icon small" data-action="stopOther" aria-label="{{localize 'SOUNDER.Stop'}}"><i class="fa-solid fa-stop"></i></button></span>
     {{/if}}
-    {{#if isGM}}<button type="button" class="icon sounder-mini-open" data-action="openMini" data-tooltip="SOUNDER.Mini.Open"><i class="fa-regular fa-window-restore"></i></button>{{/if}}
+    {{#if isGM}}<button type="button" class="icon sounder-mini-open" data-action="openMini" data-tooltip="SOUNDER.Mini.Open" aria-label="{{localize 'SOUNDER.Mini.Open'}}"><i class="fa-regular fa-window-restore"></i></button>{{/if}}
     <button type="button" class="sounder-panic" data-action="stopEverything" data-tooltip="SOUNDER.StopEverythingHint"><i class="fa-solid fa-volume-xmark"></i> {{localize "SOUNDER.StopEverythingShort"}}</button>
   </div>
 
@@ -148,12 +149,12 @@
       <div class="sounder-syr-panel">
         {{#each channels}}
           <label class="sounder-mix-row"><span>{{label}}</span>
-            <input type="range" min="0" max="1.5" step="0.05" value="{{value}}" data-syr-channel="{{id}}"><span></span></label>
+            <input type="range" min="0" max="1.5" step="0.05" value="{{value}}" data-syr-channel="{{id}}" aria-label="{{label}}"><span></span></label>
         {{/each}}
         <div class="sounder-syr-panel-foot">
           <small>{{#if loading}}{{localize "SOUNDER.Syrinscape.LoadingShort"}}{{else}}{{localize "SOUNDER.Syrinscape.InLibrary" count=catalogCount}}{{/if}}{{#if other}} · {{localize "SOUNDER.Syrinscape.OtherCount" count=other}}{{/if}}</small>
-          <button type="button" class="icon small" data-action="syrRefresh" data-tooltip="SOUNDER.Syrinscape.Refresh"><i class="fa-solid fa-rotate"></i></button>
-          <button type="button" class="icon small" data-action="syrStopAll" data-tooltip="SOUNDER.Syrinscape.StopAll"><i class="fa-solid fa-stop"></i></button>
+          <button type="button" class="icon small" data-action="syrRefresh" data-tooltip="SOUNDER.Syrinscape.Refresh" aria-label="{{localize 'SOUNDER.Syrinscape.Refresh'}}"><i class="fa-solid fa-rotate"></i></button>
+          <button type="button" class="icon small" data-action="syrStopAll" data-tooltip="SOUNDER.Syrinscape.StopAll" aria-label="{{localize 'SOUNDER.Syrinscape.StopAll'}}"><i class="fa-solid fa-stop"></i></button>
         </div>
       </div>
     {{/if}}

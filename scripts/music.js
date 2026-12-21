@@ -2,7 +2,7 @@ import { MODULE_ID } from './constants.js';
 import { effectiveFadeMs, isSequentialMode, nextLoop, shouldAdvance } from './crossfade.js';
 import { getItem } from './library.js';
 import { soundEnd } from './playback-shaping.js';
-import { SETTINGS, getSetting } from './settings.js';
+import { SETTINGS, getSetting, onSettingChange, setSetting } from './settings.js';
 
 /**
  * Music player built on Foundry's own Playlist documents, so playback stays in sync
@@ -51,27 +51,79 @@ export function installFadePatch() {
  * of the track's playlist. The handler returns false to leave it to the playlist after all.
  */
 let watched = null;
+/** loopSeen: its repeat flag was looked at once; unlooped: Sounder turned that flag off. */
+const watching = (uuid, loopSeen = false) => (uuid ? { uuid, fired: null, loopSeen, unlooped: false } : null);
 let endingHandler = null;
 export function setEndingHandler(fn) {
   endingHandler = fn;
 }
 export function watchEnding(uuid) {
-  watched = uuid ? { uuid, fired: null } : null;
+  watched = watching(uuid);
+  if (!saving && getSetting(SETTINGS.directedTrack) === (uuid ?? '')) return;
+  saving += 1;
+  setSetting(SETTINGS.directedTrack, uuid ?? '')
+    .catch((err) => console.warn(`${MODULE_ID} | could not save which track the director follows`, err))
+    .finally(() => {
+      saving -= 1;
+      adoptWatched();
+    });
 }
 export const watchedTrack = () => watched?.uuid ?? null;
+
+/** Saves of the followed track still on their way; older values echoing back are ignored meanwhile. */
+let saving = 0;
+
+/** Follow the track the world says the director picked (another GM may have pressed Play). */
+function adoptWatched({ onLoad = false } = {}) {
+  if (saving) return;
+  const uuid = getSetting(SETTINGS.directedTrack) || null;
+  // Still repeating after a reload: a GM wanted that (a pack's own flag was cleared when it started).
+  if (uuid !== watchedTrack()) watched = watching(uuid, onLoad);
+}
+
+/** On load: go on following the director's track if it is still on, and keep up with other GMs. */
+export function syncWatched() {
+  onSettingChange(SETTINGS.directedTrack, () => adoptWatched());
+  const uuid = getSetting(SETTINGS.directedTrack);
+  const track = uuid ? fromUuidSync(uuid) : null;
+  if (track?.playing || track?.pausedTime) adoptWatched({ onLoad: true });
+  else if (uuid && isActiveGM()) watchEnding(null);
+}
 
 function tickWatched() {
   if (!watched || !endingHandler) return;
   const track = fromUuidSync(watched.uuid);
   const sound = track?.sound;
-  if (!track || track.repeat || !track.playing || !sound?.playing || watched.fired === sound) return;
+  if (!track?.playing || !sound?.playing) return;
+  if (!watched.loopSeen) {
+    watched.loopSeen = true;
+    if (clearPackLoop(track)) return;
+  }
+  if (track.repeat || watched.fired === sound) return;
   const end = soundEnd(track, sound);
   if (!Number.isFinite(end) || end <= 0) return;
   // Start the next one while this fades out, a little before Foundry's own end handling.
   if ((end - sound.currentTime) * 1000 > (track.fadeDuration || 0) + 500) return;
   watched.fired = sound;
-  if (!endingHandler(track)) watched = null;
+  if (endingHandler(track)) return;
+  // Nothing else fits, and its playlist has no next track either: go round again, not silent.
+  if (watched?.unlooped && !isSequentialMode(track.parent?.mode)) setRepeat(track, true);
+  watchEnding(null);
 }
+
+/**
+ * Packs often ship every track set to repeat, so the director's pick would play forever and it
+ * would never get to choose the next one. Its music moves on unless a GM asked for a loop. Looked
+ * at once per track: a repeat turned on after that is the GM's.
+ */
+function clearPackLoop(track) {
+  if (!track.repeat || loopChoice === true || !getSetting(SETTINGS.directorContinues)) return false;
+  watched.unlooped = true;
+  setRepeat(track, false);
+  return true;
+}
+
+const setRepeat = (track, repeat) => track.update({ repeat }).catch((err) => console.warn(`${MODULE_ID} | could not set loop`, err));
 
 /** GM-side loop that starts the next track while the current one fades out. */
 export function startCrossfadeMonitor() {
@@ -201,7 +253,7 @@ export function setTrackVolume(track, volume) {
   track.debounceVolume(v);
 }
 
-/** The GM's loop choice for music this session (null until the loop button is pressed). */
+/** The GMs' latest loop choice for music this session (null until a loop button is pressed). */
 let loopChoice = null;
 /** The loop of the last music track that stopped, and when: the next track follows it. */
 let lastStopped = null;
@@ -211,7 +263,8 @@ const FOLLOW_MS = 30_000;
 export async function toggleRepeat(track) {
   if (!track) return;
   loopChoice = !track.repeat;
-  return track.update({ repeat: loopChoice });
+  // The mark tells the other GMs' browsers this was the button, so they follow the same choice.
+  return track.update({ repeat: loopChoice }, { [MODULE_ID]: { loopButton: true } });
 }
 
 const isMusicTrack = (track) => {
@@ -232,20 +285,22 @@ function previousLoop(track) {
 /**
  * A music track just started: give it the loop choice the GM made with the button, or, without
  * one, the loop of the track before it. A pack that ships its tracks set to repeat would
- * otherwise turn loop back on after a track that just ended.
+ * otherwise turn loop back on after a track that just ended. Every GM's browser keeps up with the
+ * choice; only the active GM's writes it.
  */
-export function carryLoop(track, changed) {
+export function carryLoop(track, changed, options = {}) {
+  if (options?.[MODULE_ID]?.loopButton && 'repeat' in changed) loopChoice = !!changed.repeat;
   if (!('playing' in changed) || !game.user.isGM || !track.isOwner || !isMusicTrack(track)) return;
   if (changed.playing === false) {
     lastStopped = { repeat: !!track.repeat, at: Date.now() };
     return;
   }
-  if (changed.playing !== true) return;
+  if (changed.playing !== true || !isActiveGM()) return;
   // Foundry may report the ended track and the next one in either order: decide once both are in.
   setTimeout(() => {
     if (!track.playing) return;
     const repeat = nextLoop(loopChoice, previousLoop(track), track.repeat);
-    if (repeat !== null) track.update({ repeat }).catch((err) => console.warn(`${MODULE_ID} | could not set loop`, err));
+    if (repeat !== null) setRepeat(track, repeat);
   }, 0);
 }
 

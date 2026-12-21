@@ -180,7 +180,8 @@
       "DropHint": "You can also drag sounds here from the Sounder library.",
       "AddTo": "Add to the soundscape \"{name}\"",
       "Added": "Added {name} to {scape}.",
-      "DropSyrinscapeEffectOnly": "{name} is a Syrinscape sound: it can be a spot effect, but layers and music need a file."
+      "DropSyrinscapeEffectOnly": "{name} is a Syrinscape sound: it can be a spot effect, but layers and music need a file.",
+      "IconName": "Icon: {icon}"
     },
     "Keybinding": {
       "Open": "Open or close Sounder",
@@ -289,11 +290,11 @@
       },
       "levelVolume": {
         "Name": "Even out track volume",
-        "Hint": "Play loud music and ambience softer, by how loud Sounder heard them, so changing tracks jumps less in volume. Nothing ever plays louder than you set it. Your volume sliders work as before on top."
+        "Hint": "Play loud music, ambience and soundscape layers softer, by how loud Sounder heard them, so changing sounds jumps less in volume. Nothing ever plays louder than you set it. Your volume sliders work as before on top."
       },
       "trimSilence": {
         "Name": "Skip silence at start and end",
-        "Hint": "Start music and ambience where the sound begins, end them where it stops, and loop without the dead air in between."
+        "Hint": "Start music, ambience and soundscape layers where the sound begins, end them where it stops, and loop without the dead air in between."
       },
       "ambienceMusicCheck": {
         "Name": "Keep music out of ambience",
@@ -394,6 +395,18 @@
       "dscrybSounds": {
         "Name": "dScryb",
         "Hint": "With the dScryb module, the dScryb music, ambience and effects your account owns join the library: the director, soundscapes and creature sounds can use them. Sounder's music stops dScryb's. A spot effect can also name a dScryb effect: dscryb:Sword Clash. Turn off dScryb's own combat music if Sounder runs combat audio."
+      },
+      "whyPlaying": {
+        "Name": "Show why music plays",
+        "Hint": "The Sounder window and the mini player say what started the music: you, the director (with the scene's tags it matched), a fight, a soundscape or a playlist."
+      },
+      "neverSuggestButton": {
+        "Name": "Never suggest this",
+        "Hint": "A button beside the director's Play keeps sounds out of its picks, on one scene or everywhere. The window's menu has the same list, to let them back in. Turned off, the list is kept but not used."
+      },
+      "soundCheck": {
+        "Name": "Broken sound finder",
+        "Hint": "Adds Find broken sounds to the Sounder window's menu: it lists the files your playlists and soundscapes use that are gone, and where each is used."
       }
     },
     "Genre": {
@@ -672,6 +685,60 @@
     "Dscryb": {
       "Unavailable": "dScryb effects need the dScryb module, active and signed in, and the dScryb effects setting.",
       "CombatClash": "Sounder and dScryb both change the music when combat starts. Turn off dScryb's Combat music setting (or Sounder's Combat audio) so only one does."
+    },
+    "SettingsGroup": {
+      "director": "Director",
+      "music": "Music and volume",
+      "combat": "Combat",
+      "scapes": "Scenes and soundscapes",
+      "windows": "Windows and buttons",
+      "library": "Where sounds come from",
+      "syrinscape": "Syrinscape"
+    },
+    "Why": {
+      "You": "You",
+      "AGM": "A GM",
+      "picked": "{user} picked it",
+      "suggestion": "{user} took the director's suggestion",
+      "journal": "{user} clicked a journal link",
+      "autopilot": "Autopilot picked it for this scene",
+      "follow": "The director picked it to come next",
+      "biome": "The director plays it for this scene",
+      "fight": "The director picked it for the fight",
+      "fightTurn": "The fight changed, so the director switched",
+      "combatPlaylist": "Your combat playlist",
+      "combatScape": "Your combat soundscape {name}",
+      "afterFight": "Back from before the fight",
+      "soundscape": "Soundscape {name}",
+      "sceneScape": "Soundscape {name}, linked to this scene",
+      "area": "Soundscape {name}, for the area the party is in",
+      "scenePlaylist": "This scene's own playlist",
+      "playlist": "Its playlist played it"
+    },
+    "Never": {
+      "Title": "Never suggest",
+      "Button": "Never suggest this…",
+      "Leave": "Never suggest these",
+      "Where": "Where",
+      "OnScene": "On {scene}",
+      "Everywhere": "Everywhere",
+      "LetBack": "Left out now: tick to let back in",
+      "SceneGone": "A deleted scene",
+      "Hint": "The director leaves these out of its suggestions, autopilot and fight music. You can still play them yourself.",
+      "Nothing": "Nothing is suggested, playing or left out right now."
+    },
+    "Check": {
+      "Title": "Find broken sounds",
+      "Starting": "Looking for your sounds…",
+      "Running": "Looked for {done} of {total} files",
+      "Found": "{count} of {total} sounds are broken.",
+      "AllFine": "All {total} sounds are where they should be.",
+      "Unknown": "{count} on other sites couldn't be checked.",
+      "ServerGone": "The server didn't answer, so nothing can be said about your files. Try again when it's back.",
+      "Hint": "These files are gone or have moved. Click where one is used to open it and pick the file again.",
+      "MusicGone": "The soundscape's music (a track or playlist) was deleted",
+      "Open": "Open it",
+      "Again": "Check again"
     }
   },
   "TYPES": {

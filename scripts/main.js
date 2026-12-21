@@ -13,10 +13,13 @@ import { installOverflowTooltips } from './apps/ui.js';
 import { SoundscapeEditor } from './apps/soundscape-editor.js';
 import { currentSuggestion, registerAutomation } from './automation.js';
 import { MODULE_ID, SOCKET } from './constants.js';
-import { getLibrary, invalidateLibrary } from './library.js';
-import { carryLoop, installFadePatch, isActiveGM, startCrossfadeMonitor } from './music.js';
+import { getLibrary, invalidateLibrary, poolChanged } from './library.js';
+import { carryLoop, installFadePatch, isActiveGM, startCrossfadeMonitor, syncWatched } from './music.js';
 import { installPlaybackShaping } from './playback-shaping.js';
 import { onTrackUpdate } from './now-playing.js';
+import { forgetReason } from './play-reason.js';
+import { SoundCheck } from './apps/sound-check.js';
+import { groupSettings } from './settings-groups.js';
 import { installPlaylistSidebarDeferral, onDeferralSettingChange } from './perf.js';
 import { registerAreaSoundscapes } from './region-sounds.js';
 import { registerJournalLinks } from './journal-links.js';
@@ -60,6 +63,8 @@ Hooks.once('init', () => {
     },
   });
 });
+
+Hooks.on('renderSettingsConfig', groupSettings);
 
 Hooks.once('setup', () => {
   installFadePatch();
@@ -138,7 +143,10 @@ Hooks.once('ready', () => {
   // The active GM drives timed parts; hand them over if a different GM becomes active.
   restartSpotEffects();
   Hooks.on('userConnected', () => (isActiveGM() ? restartSpotEffects() : stopSpotEffects()));
-  if (game.user.isGM) startCrossfadeMonitor();
+  if (game.user.isGM) {
+    syncWatched();
+    startCrossfadeMonitor();
+  }
 
   registerAutomation();
 
@@ -148,13 +156,17 @@ Hooks.once('ready', () => {
     SounderApp.refresh();
   };
   for (const hook of ['createPlaylist', 'deletePlaylist', 'createPlaylistSound', 'deletePlaylistSound']) Hooks.on(hook, libraryChanged);
-  Hooks.on('updatePlaylist', (_doc, changed, options) => {
+  Hooks.on('updatePlaylist', (playlist, changed, options, userId) => {
+    // Only the browser that stopped it: another one's late write could wipe the next track's reason.
+    if (changed.playing === false && userId === game.user.id) forgetReason({ playlist: playlist.id });
     if ('name' in changed || 'folder' in changed || 'mode' in changed || 'channel' in changed) return libraryChanged();
     if (options?.render !== false) SounderApp.refresh(['deck', 'body']);
   });
-  Hooks.on('updatePlaylistSound', (track, changed, options) => {
+  Hooks.on('updatePlaylistSound', (track, changed, options, userId) => {
     onTrackUpdate(track, changed);
-    carryLoop(track, changed);
+    carryLoop(track, changed, options);
+    // Paused (or seeking) music keeps its reason; stopped music loses it.
+    if (changed.playing === false && !changed.pausedTime && userId === game.user.id) forgetReason({ uuid: track.uuid });
     if ('name' in changed || 'path' in changed || 'channel' in changed || 'repeat' in changed) return libraryChanged();
     if (options?.render !== false && ('playing' in changed || 'pausedTime' in changed)) {
       // The director offers music that isn't playing, so a track starting changes its suggestion.
@@ -180,6 +192,13 @@ Hooks.once('ready', () => {
   Hooks.on('updateCombat', (_combat, changed) => ('round' in changed || 'active' in changed) && SounderMini.refresh());
   for (const hook of ['createCombatant', 'deleteCombatant']) Hooks.on(hook, () => SounderMini.refresh());
   onSettingChange(SETTINGS.creaturesInFight, () => SounderMini.refresh());
+  for (const key of [SETTINGS.playReason, SETTINGS.whyPlaying]) onSettingChange(key, () => SounderApp.refresh(['deck']));
+  for (const key of [SETTINGS.neverSuggest, SETTINGS.neverSuggestButton]) {
+    onSettingChange(key, () => {
+      poolChanged();
+      SounderApp.refresh(['director', 'deck']);
+    });
+  }
   onSettingChange(SETTINGS.genre, () => SounderApp.refresh(['director', 'body']));
 
   // Syrinscape: catalog joins the library once loaded; live state shows on the deck.
@@ -204,6 +223,8 @@ Hooks.once('ready', () => {
     analyzer: () => SounderAnalyzer.toggle(),
     /** The window linking creature types and traits to effect names. */
     creatureSounds: () => openCreatureSounds(),
+    /** Look for files that playlists and soundscapes use but that are gone. */
+    findBrokenSounds: () => SoundCheck.open(),
     /** Build (or reuse) the director's soundscape for the scene's biome and play it. */
     buildSceneSoundscape: (options) => service.buildSceneSoundscape(options),
     open: () => SounderApp.instance.render({ force: true }),

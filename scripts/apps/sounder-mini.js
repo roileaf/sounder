@@ -13,6 +13,7 @@ import { openCreatureSounds } from './creature-sounds.js';
 import { isPlaylistAmbience } from '../playlist-ambience.js';
 import { isAudioPath } from '../folder-sounds.js';
 import * as syr from '../syrinscape.js';
+import { reasonFor } from '../play-reason.js';
 import { SounderApp } from './sounder-app.js';
 
 /** Narrow enough to sit under a clock or calendar widget (PF2e Docker's clock is 262px). */
@@ -200,6 +201,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
         uuid: track.uuid,
         name: track.name,
         source: track.parent.name,
+        why: reasonFor({ uuid: track.uuid, playlist: track.parent }),
         paused: !track.playing,
         canSkip: track.parent.sounds.size > 1,
         canLoop: getSetting(SETTINGS.loopButton),
@@ -209,7 +211,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     const live = syr.getSyrinscapeLive();
     if (live.music) {
-      return { syrinscape: true, sid: live.music.sid, name: live.music.name, source: 'Syrinscape', volume: syr.elementVolume(live.music.sid) ?? 1 };
+      return { syrinscape: true, sid: live.music.sid, name: live.music.name, source: 'Syrinscape', why: reasonFor({ uuid: `syrinscape:${live.music.sid}` }), volume: syr.elementVolume(live.music.sid) ?? 1 };
     }
     return null;
   }

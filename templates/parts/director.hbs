@@ -27,7 +27,7 @@
         <button type="button" class="{{#if active}}active{{/if}}" data-action="directorMode" data-mode="{{id}}" data-tooltip="{{tip}}" aria-label="{{label}}"><i class="fa-solid {{icon}}"></i></button>
       {{/each}}
     </div>
-    {{#if director.canExpand}}<button type="button" class="icon small" data-action="directorExpand" data-tooltip="SOUNDER.Director.Details"><i class="fa-solid fa-chevron-down"></i></button>{{/if}}
+    {{#if director.canExpand}}<button type="button" class="icon small" data-action="directorExpand" data-tooltip="SOUNDER.Director.Details" aria-label="{{localize 'SOUNDER.Director.Details'}}"><i class="fa-solid fa-chevron-down"></i></button>{{/if}}
   </div>
 {{else}}
   <header>
@@ -43,7 +43,7 @@
         <button type="button" class="{{#if active}}active{{/if}}" data-action="directorMode" data-mode="{{id}}" data-tooltip="SOUNDER.Director.ModeHint.{{id}}">{{label}}</button>
       {{/each}}
     </div>
-    <button type="button" class="icon small" data-action="directorExpand" data-tooltip="SOUNDER.Director.Less"><i class="fa-solid fa-chevron-up"></i></button>
+    <button type="button" class="icon small" data-action="directorExpand" data-tooltip="SOUNDER.Director.Less" aria-label="{{localize 'SOUNDER.Director.Less'}}"><i class="fa-solid fa-chevron-up"></i></button>
   </header>
 
   {{#if director.linked}}
@@ -77,6 +77,7 @@
           </button>
           {{#if canPreview}}<button type="button" class="icon sounder-listen {{#if previewing}}on{{/if}}" data-action="previewSuggestion" data-music="{{music.uuid}}" data-ambience="{{ambienceUuids}}" aria-pressed="{{#if previewing}}true{{else}}false{{/if}}" data-tooltip="SOUNDER.Director.{{#if previewing}}StopPreview{{else}}Preview{{/if}}" aria-label="{{localize 'SOUNDER.Director.Preview'}}"><i class="fa-solid {{#if previewing}}fa-stop{{else}}fa-headphones{{/if}}"></i></button>{{/if}}
           {{#if canCycle}}<button type="button" class="icon sounder-cycle" data-action="nextSuggestion" data-tooltip="SOUNDER.Director.Another" aria-label="{{localize 'SOUNDER.Director.Another'}}"><i class="fa-solid fa-shuffle"></i></button>{{/if}}
+          {{#if canBan}}<button type="button" class="icon" data-action="neverSuggest" data-music="{{music.uuid}}" data-ambience="{{ambienceUuids}}" data-tooltip="SOUNDER.Never.Button" aria-label="{{localize 'SOUNDER.Never.Button'}}"><i class="fa-solid fa-ban"></i></button>{{/if}}
         </div>
       </div>
       {{#if autopilot}}
@@ -92,14 +93,14 @@
     <div class="sounder-build-row">
       <i class="fa-solid fa-layer-group"></i>
       <span>{{#if director.build.exists}}{{localize "SOUNDER.Build.Have"}}{{else}}{{localize "SOUNDER.Build.Can"}}{{/if}} <strong>{{director.build.name}}</strong></span>
-      <button type="button" class="icon small" data-action="creatureSounds" data-tooltip="SOUNDER.Creatures.Open"><i class="fa-solid fa-paw"></i></button>
+      <button type="button" class="icon small" data-action="creatureSounds" data-tooltip="SOUNDER.Creatures.Open" aria-label="{{localize 'SOUNDER.Creatures.Open'}}"><i class="fa-solid fa-paw"></i></button>
       <button type="button" class="sounder-go small" data-action="buildScape" data-tooltip="{{director.build.tip}}"><i class="fa-solid {{director.build.icon}}"></i> {{director.build.label}}</button>
     </div>
   {{else if director.creatureLink}}
     <div class="sounder-build-row">
       <i class="fa-solid fa-paw"></i>
       <span>{{localize "SOUNDER.Creatures.Row"}}</span>
-      <button type="button" class="icon small" data-action="creatureSounds" data-tooltip="SOUNDER.Creatures.Open"><i class="fa-solid fa-paw"></i></button>
+      <button type="button" class="icon small" data-action="creatureSounds" data-tooltip="SOUNDER.Creatures.Open" aria-label="{{localize 'SOUNDER.Creatures.Open'}}"><i class="fa-solid fa-paw"></i></button>
     </div>
   {{/if}}
   {{#if (and director.scenePlaylist (not director.suggestion.autopilotBlocked))}}

@@ -16,7 +16,7 @@
   --sd-ink: #1a1512;
   --sd-text: #ece3d6;
   --sd-text-dim: #a69a8b;
-  --sd-text-faint: #6f665c;
+  --sd-text-faint: #8f8578;
   --sd-surface: rgb(255 255 255 / 3.5%);
   --sd-surface-2: rgb(255 255 255 / 6%);
   --sd-surface-hover: rgb(255 255 255 / 8%);
@@ -38,7 +38,7 @@
   --sd-ink: #fffaf2;
   --sd-text: #2a221b;
   --sd-text-dim: #6d6155;
-  --sd-text-faint: #9a8f83;
+  --sd-text-faint: #776c61;
   --sd-surface: rgb(0 0 0 / 3%);
   --sd-surface-2: rgb(0 0 0 / 5%);
   --sd-surface-hover: rgb(0 0 0 / 7%);
@@ -63,6 +63,10 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+/* Browsers draw <small> at 5/6 of the text around it, which gets too small to read. */
+:where(.sounder, .sounder-dialog) small {
+  font-size: max(11px, 0.8333em);
 }
 .sounder ol {
   list-style: none;
@@ -305,7 +309,7 @@
 .sounder .sounder-chip.static {
   height: 17px;
   padding: 0 7px;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.02em;
   color: var(--sd-text-faint);
   background: none;
@@ -316,7 +320,7 @@
   gap: 4px;
   padding: 1px 7px;
   border-radius: 8px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
   vertical-align: middle;
@@ -379,7 +383,7 @@
   align-items: center;
   gap: 6px;
   min-height: 22px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -461,7 +465,7 @@
   align-items: center;
   gap: 7px;
   margin-top: 8px;
-  font-size: 10px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--sd-text-faint);
 }
@@ -929,7 +933,7 @@
   gap: 6px;
   margin: 10px 0 8px;
   border: none;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1155,7 +1159,7 @@
 }
 .sounder-editor legend {
   padding: 0 6px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1358,7 +1362,7 @@ button.sounder-open {
 }
 .sounder-syr-label {
   flex: 0 0 auto;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1457,7 +1461,7 @@ button.sounder-open {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--sd-text-faint);
 }
 .sounder-pad-source i {
@@ -1528,7 +1532,7 @@ button.sounder-open {
   color: var(--sd-violet);
 }
 .sounder-mix-row.syr small {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--sd-text-faint);
 }
 
@@ -1569,7 +1573,7 @@ button.sounder-open {
 .sounder-deck-bar .sounder-syr-other {
   padding: 0 6px;
   border-radius: 8px;
-  font-size: 10px;
+  font-size: 11px;
   background: var(--sd-violet-soft);
   color: var(--sd-violet);
 }
@@ -1619,7 +1623,7 @@ button.sounder-open {
 }
 .sounder-syr-panel-foot small {
   flex: 1;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--sd-text-faint);
 }
 .sounder-mixer input[data-syr-element] {
@@ -1733,7 +1737,7 @@ button.sounder-open {
   font-size: 12.5px;
 }
 .sounder-row-main small {
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .sounder-row-tags {
   color: var(--sd-text-faint);
@@ -1851,7 +1855,7 @@ button.sounder-open {
 .sounder-dialog .sounder-pick-rank {
   width: 16px;
   text-align: center;
-  font-size: 10px;
+  font-size: 11px;
   opacity: 0.6;
 }
 .sounder-dialog .sounder-pick-rank i {
@@ -1882,7 +1886,7 @@ button.sounder-open {
 }
 .sounder .sounder-combat-toggle .sounder-auto {
   color: var(--sd-amber);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 /* Tag editor */
@@ -2248,7 +2252,7 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 .sounder-mini .sounder-mini-creature button.review { padding: 0 5px; }
 .sounder-mini .sounder-mini-creature button.fire span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sounder-mini .sounder-mini-creature button:hover { background: var(--sd-surface-hover); }
-.sounder-mini-creature-name { margin: 4px 2px 2px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sd-amber); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sounder-mini-creature-name { margin: 4px 2px 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sd-amber); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sounder-mini-creature-name:first-child { margin-top: 0; }
 
 /* "No sound matches yet": a link to the Creature sounds window. */
@@ -2279,13 +2283,13 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
 .sounder .sounder-mini-layer.paused button.sounder-pause, .sounder-mix-row.paused button.icon.small.sounder-pause { opacity: 1; }
 
 /* A Syrinscape mood's own sounds, listed under it. */
-.sounder-mini-layer.part span, .sounder-mix-row.part span { padding-left: 14px; font-size: 0.92em; color: var(--sd-text); }
+.sounder-mini-layer.part span, .sounder-mix-row.part span { padding-left: 14px; color: var(--sd-text); }
 /* A sound of the mood that isn't playing right now (moods bring sounds in and out). */
 .sounder-mini-layer.part.quiet span, .sounder-mix-row.part.quiet span { color: var(--sd-text-faint); opacity: 0.7; }
 .sounder-mini-layer.part span::before, .sounder-mix-row.part span::before { content: '└ '; opacity: 0.5; }
 .sounder .sounder-mood-toggle {
   display: inline; width: auto; height: auto; min-height: 0; margin: 0 0 0 4px; padding: 0 2px; border: none; background: none;
-  font-size: 0.85em; line-height: inherit; color: var(--sd-text-faint); cursor: pointer;
+  font-size: 1em; line-height: inherit; color: var(--sd-text-dim); cursor: pointer;
 }
 .sounder .sounder-mood-toggle:hover { color: var(--sd-text); }
 .sounder-mood-toggle i { font-size: 0.8em; }
@@ -2489,3 +2493,46 @@ a.sounder-link.broken { opacity: 0.7; border-style: dashed; cursor: help; }
   background: var(--sd-teal-soft);
   box-shadow: inset 0 0 0 1px var(--sd-teal);
 }
+
+/* ---------- Why the music plays ---------- */
+.sounder-because i, i.sounder-because { font-size: 0.95em; color: var(--sd-amber); }
+.sounder-slot-label .sounder-because {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
+  font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--sd-text-dim);
+}
+
+/* ---------- Never suggest ---------- */
+.sounder-dialog .sounder-never fieldset { display: flex; flex-direction: column; gap: 2px; margin: 0 0 8px; }
+.sounder-dialog .sounder-never legend { font-size: 12px; font-weight: 600; }
+.sounder-dialog .sounder-never .sounder-never-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+.sounder-dialog .sounder-never .sounder-never-row:hover { background: rgb(128 128 128 / 14%); }
+.sounder-dialog .sounder-never .sounder-never-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sounder-dialog .sounder-never .sounder-never-row small { flex: 0 1 auto; max-width: 45%; opacity: 0.75; overflow-wrap: anywhere; text-align: right; }
+.sounder-dialog .sounder-never .sounder-never-where { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 6px 6px 2px; }
+.sounder-dialog .sounder-never .sounder-never-where label { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; width: auto; cursor: pointer; }
+.sounder-dialog .sounder-never .sounder-never-list { max-height: 220px; overflow-y: auto; }
+
+/* ---------- Broken sound finder ---------- */
+.sounder-broken .window-content { padding: 10px 12px; }
+.sounder-broken-body { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+.sounder-broken-status { display: flex; align-items: center; gap: 8px; }
+.sounder-broken-status > i { color: var(--sd-teal); }
+.sounder-broken-status > span { flex: 1; }
+.sounder-broken-status small { color: var(--sd-text-dim); }
+.sounder .sounder-broken-status .sounder-go.small { flex: none; padding: 3px 10px; min-height: 0; height: 26px; font-size: 12px; }
+.sounder-broken .hint { margin: 0; color: var(--sd-text-dim); font-size: 12px; }
+.sounder ul.sounder-broken-list { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
+.sounder-broken-list li { margin: 0; padding: 7px 2px; border-top: 1px solid var(--sd-line); }
+.sounder-broken-list code { display: block; padding: 0; background: none; color: var(--sd-text); font-size: 12px; overflow-wrap: anywhere; }
+.sounder-broken-uses { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.sounder .sounder-broken-uses .sounder-chip { width: auto; max-width: 100%; height: auto; min-height: 22px; white-space: normal; text-align: left; }
+
+/* ---------- Settings, in groups ---------- */
+.sounder-settings-group { border: 1px solid rgb(128 128 128 / 30%); border-radius: 8px; margin: 0 0 8px; }
+.sounder-settings-group > summary { padding: 8px 12px; font-weight: 600; cursor: pointer; }
+.sounder-settings-group > summary > i { width: 1.4em; text-align: center; color: #c98a35; }
+.sounder-settings-group > summary > small { font-weight: 400; opacity: 0.7; }
+.sounder-settings-group[open] > summary { border-bottom: 1px solid rgb(128 128 128 / 30%); }
+.sounder-settings-group > .form-group { margin: 0; padding: 8px 12px; }
+/* Foundry's search hides rows that don't match; a group with none left goes too. */
+.sounder-settings-group:not(:has(> .form-group:not([hidden]))) { display: none; }

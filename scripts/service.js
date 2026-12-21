@@ -4,11 +4,13 @@ import { fireMgs } from './mgs.js';
 import { stopDscrybMusic } from './dscryb.js';
 import { isAudioPath } from './folder-sounds.js';
 import { MODULE_ID } from './constants.js';
-import { biomeOf, recordPlay, suggestMix } from './director.js';
-import { currentContext, directorPool, getItem, getLibrary, isLongSound, isMusicSound } from './library.js';
+import { biomeOf, explainMatch, rank, recordPlay, suggestMix } from './director.js';
+import { bannedNow, currentContext, directorPool, getItem, getLibrary, isLongSound, isMusicSound } from './library.js';
+import { banKey } from './never-suggest.js';
 import { normalizeActiveState, normalizeLayer, normalizeOneShot, normalizeSoundscape, fixMusicLayers, fixSyrinscapeMusic, splitLongEffects } from './model.js';
 import { creatureWords, mergeKin, soundscapeTagWeights, suggestCreatureEffects, suggestSpotEffects, systemTraits } from './spot-suggest.js';
 import { playPlaylist, watchEnding } from './music.js';
+import { noteReason } from './play-reason.js';
 import * as syr from './syrinscape.js';
 import { isSyrinscapeUuid } from './syrinscape-catalog.js';
 import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape, getSoundscapes, setSetting } from './settings.js';
@@ -23,11 +25,23 @@ function requireGM() {
   if (!game.user.isGM) throw new Error(`${MODULE_ID} | only a GM can control Sounder`);
 }
 
+/** Slider moves not saved yet: only the levels, so saving them never brings back anything else. */
+let pendingLevels = null;
+
+/** The current state with those levels in it. */
+function stateWithLevels() {
+  const state = getActiveState();
+  if (!pendingLevels) return state;
+  return { ...state, master: pendingLevels.master ?? state.master, mix: { ...state.mix, ...pendingLevels.mix } };
+}
+
 async function writeState(patch) {
   // Starting a soundscape (or none) brings back any of its layers switched off before.
   if ('id' in patch && !('off' in patch)) patch = { ...patch, off: [] };
   if ('id' in patch && !('paused' in patch)) patch = { ...patch, paused: [] };
-  const state = normalizeActiveState({ ...getActiveState(), ...patch });
+  // Levels still waiting to be saved go along with this write, so they can't land after it.
+  const state = normalizeActiveState({ ...stateWithLevels(), ...patch });
+  pendingLevels = null;
   await setSetting(SETTINGS.activeState, state);
   return state;
 }
@@ -71,13 +85,20 @@ export function playingMusicUuids() {
   return out;
 }
 
-/** Make one track the music. Other music fades out while it fades in. */
+/** Why the director chose this: what it did, and the scene's tags the track matches. */
+export function directorWhy(by, uuid) {
+  const item = getItem(uuid);
+  return { by, tags: item ? explainMatch(item, currentContext()).tags.slice(0, 3) : [] };
+}
+
 /**
+ * Make one track the music. Other music fades out while it fades in.
  * @param {string} uuid
- * @param {{remember?: boolean, fromPeak?: boolean}} [options] fromPeak: skip a slow intro and start
- *   where the track reaches full strength (combat), when that setting is on
+ * @param {{remember?: boolean, fromPeak?: boolean, why?: object}} [options] fromPeak: skip a slow
+ *   intro and start where the track reaches full strength (combat), when that setting is on;
+ *   why: what started it (see play-reason.js), a GM's own pick when left out
  */
-export async function playMusic(uuid, { remember = true, fromPeak = false } = {}) {
+export async function playMusic(uuid, { remember = true, fromPeak = false, why = { by: 'picked' } } = {}) {
   requireGM();
   // Music started by hand (or by a fight) follows its own playlist; the director lets go.
   watchEnding(null);
@@ -86,6 +107,7 @@ export async function playMusic(uuid, { remember = true, fromPeak = false } = {}
     if (!item) return null;
     await Promise.all(playingMusicTracks().map((t) => t.parent.stopSound(t)));
     await syr.playMusicElement(item);
+    noteReason({ uuid }, why);
     if (remember) await rememberPlay(uuid);
     return item;
   }
@@ -100,6 +122,7 @@ export async function playMusic(uuid, { remember = true, fromPeak = false } = {}
     const peak = fromPeak && getSetting(SETTINGS.combatFromPeak) ? peakOf(track.path) : 0;
     // Start partway in for every client at once, the way a seek does.
     if (peak > 0) await track.update({ pausedTime: peak });
+    noteReason({ uuid: track.uuid }, why);
     await track.parent.playSound(track);
   }
   if (remember) await rememberPlay(track.uuid);
@@ -178,8 +201,8 @@ export async function togglePauseLayer(layerId) {
   await writeState({ paused });
 }
 
-/** Apply a director suggestion: its music and its ambience layers, replacing the live mix. */
-export async function applySuggestion({ musicUuid = null, ambienceUuids = [] }) {
+/** Apply a director suggestion (a GM took it, or the autopilot did): its music and its ambience layers, replacing the live mix. */
+export async function applySuggestion({ musicUuid = null, ambienceUuids = [], by = 'suggestion' }) {
   requireGM();
   const items = ambienceUuids.map(getItem).filter(Boolean);
   const layers = items.filter((i) => i.source !== 'syrinscape').map(layerFromItem);
@@ -194,9 +217,9 @@ export async function applySuggestion({ musicUuid = null, ambienceUuids = [] }) 
     await syr.applySet({ mood: null, music: keepMusic, layers: syrLayers });
   }
   for (const uuid of ambienceUuids) await rememberPlay(uuid);
-  if (musicUuid) await playMusic(musicUuid);
+  const played = musicUuid ? await playMusic(musicUuid, { why: directorWhy(by, musicUuid) }) : null;
   // The director picked this music, so it picks what follows too.
-  if (musicUuid && !isSyrinscapeUuid(musicUuid) && getSetting(SETTINGS.directorContinues)) watchEnding(musicUuid);
+  if (played && !isSyrinscapeUuid(musicUuid) && getSetting(SETTINGS.directorContinues)) watchEnding(played.uuid);
 }
 
 /** Mark the start of director-picked combat music; live ambience keeps playing under it. */
@@ -228,7 +251,7 @@ export function spotEffectsFor(scape, limit = 4) {
 
 export async function saveLiveMix(name) {
   requireGM();
-  const state = getActiveState();
+  const state = stateWithLevels();
   const base = getSoundscape(state.id);
   const music = playingMusicUuids()[0];
   const live = syr.getSyrinscapeLive();
@@ -301,28 +324,31 @@ export async function duplicateSoundscape(id) {
 /**
  * Make a soundscape the one playing. Its music (a track or a playlist) takes over the music.
  * @param {string} id
- * @param {{combat?:object|null, extra?:object[]}} [options]
+ * @param {{combat?:object|null, extra?:object[], skipMusic?: boolean, leaveOut?: Set<string>, by?: string}} [options]
+ *   leaveOut: files (or Syrinscape ids) of its layers that stay silent; by: what started it
  */
-export async function activateSoundscape(id, { combat, extra = [], skipMusic = false } = {}) {
+export async function activateSoundscape(id, { combat, extra = [], skipMusic = false, leaveOut = new Set(), by = 'soundscape' } = {}) {
   requireGM();
   const scape = getSoundscape(id);
   if (!scape) throw new Error(`${MODULE_ID} | unknown soundscape ${id}`);
   const prev = getActiveState();
-  await writeState({ id, mix: {}, extra, combat: combat === undefined ? prev.combat : combat });
+  const off = scape.layers.filter((l) => leaveOut.has(l.src)).map((l) => l.id);
+  await writeState({ id, mix: {}, extra, off, combat: combat === undefined ? prev.combat : combat });
+  const why = { by, name: scape.name };
 
   if (syr.canControlSyrinscape()) {
     const live = syr.getSyrinscapeLive();
     // A soundscape without music leaves the current music alone, Syrinscape's included.
     const hasMusic = !skipMusic && !!(scape.music.trackUuid || scape.music.playlistId);
     const music = !hasMusic || isSyrinscapeUuid(scape.music.trackUuid) ? live.music : null;
-    const layers = scape.syrinscape.layers.filter((l) => !isSyrinscapeMusic(l.sid));
+    const layers = scape.syrinscape.layers.filter((l) => !isSyrinscapeMusic(l.sid) && !leaveOut.has(`syrinscape:${l.sid}`));
     await syr.applySet({ mood: scape.syrinscape.mood, music, layers });
     // The soundscape's own music wins over music the mood brings.
     if (hasMusic && scape.syrinscape.mood) syr.quietMoodMusic(scape.syrinscape.mood.sid);
   }
   if (skipMusic) return scape;
   if (isSyrinscapeUuid(scape.music.trackUuid) || isCompendiumUuid(scape.music.trackUuid) || scape.music.trackUuid?.startsWith('file:') || (scape.music.trackUuid && fromUuidSync(scape.music.trackUuid))) {
-    await playMusic(scape.music.trackUuid, { remember: false });
+    await playMusic(scape.music.trackUuid, { remember: false, why });
   } else if (scape.music.playlistId) {
     const playlist = game.playlists.get(scape.music.playlistId);
     if (playlist && !playlist.playing) {
@@ -330,6 +356,7 @@ export async function activateSoundscape(id, { combat, extra = [], skipMusic = f
       const before = getSoundscape(prev.id);
       if (before?.music.playlistId !== scape.music.playlistId) await stopScapeMusic(before);
       await stopMusic();
+      noteReason({ playlist: playlist.id }, why);
       await playPlaylist(playlist, { exclusive: false });
     }
   }
@@ -373,33 +400,26 @@ export async function toggleSoundscape(id) {
 /*  Live levels                                 */
 /* -------------------------------------------- */
 
-let pendingMix = null;
-const flushMix = foundry.utils.debounce(async () => {
-  const next = pendingMix;
-  pendingMix = null;
-  if (next) await setSetting(SETTINGS.activeState, next);
+const flushLevels = foundry.utils.debounce(() => {
+  if (pendingLevels) return writeState({});
 }, 250);
 
 /** Live layer level for the active mix (does not change the saved soundscape). */
 export function setLayerLevel(layerId, level) {
   requireGM();
-  const state = pendingMix ?? getActiveState();
-  state.mix = { ...state.mix, [layerId]: Math.max(0, Math.min(1, Number(level))) };
-  pendingMix = state;
-  flushMix();
+  pendingLevels = { ...pendingLevels, mix: { ...pendingLevels?.mix, [layerId]: Math.max(0, Math.min(1, Number(level))) } };
+  flushLevels();
 }
 
 export function setMasterLevel(level) {
   requireGM();
-  const state = pendingMix ?? getActiveState();
-  state.master = Math.max(0, Math.min(1, Number(level)));
-  pendingMix = state;
-  flushMix();
+  pendingLevels = { ...pendingLevels, master: Math.max(0, Math.min(1, Number(level))) };
+  flushLevels();
 }
 
 /** Write the live levels back into the soundscape so they become its defaults. */
 export async function saveMixAsDefault() {
-  const state = getActiveState();
+  const state = stateWithLevels();
   const scape = getSoundscape(state.id);
   if (!scape) return;
   for (const layer of scape.layers) {
@@ -487,6 +507,7 @@ export async function playCombatPlaylist(playlist = combatPlaylist()) {
   requireGM();
   if (!playlist || playlist.playing) return;
   await syr.stopMusicElement();
+  noteReason({ playlist: playlist.id }, { by: 'combatPlaylist', name: playlist.name });
   await playPlaylist(playlist, { exclusive: true });
 }
 
@@ -744,6 +765,21 @@ export async function buildSceneSoundscape({ play = true } = {}) {
     scape = await saveSoundscape(draft);
     built = true;
   }
-  if (play && getActiveState().id !== scape.id) await activateSoundscape(scape.id);
+  if (play && getActiveState().id !== scape.id) await playBiomeSoundscape(scape, context);
   return { scape, built };
+}
+
+/** Start a soundscape the director built, without anything in it the GM has since ruled out. */
+async function playBiomeSoundscape(scape, context) {
+  const banned = bannedNow();
+  const music = getItem(scape.music.trackUuid);
+  const skipMusic = !!music && banned.has(banKey(music));
+  await activateSoundscape(scape.id, { leaveOut: banned, skipMusic, by: 'biome' });
+  if (!skipMusic) return;
+  // Its music is out: the best other fit plays, and the soundscape itself stays as saved.
+  const history = context.scene ? sceneHistory(context.scene.id) : {};
+  const next = rank(directorPool(), context, { kind: 'music', history, limit: 1, minScore: 1 })[0];
+  if (!next) return stopMusic();
+  const played = await playMusic(next.item.uuid, { why: directorWhy('biome', next.item.uuid) });
+  if (played && !isSyrinscapeUuid(next.item.uuid) && getSetting(SETTINGS.directorContinues)) watchEnding(played.uuid);
 }

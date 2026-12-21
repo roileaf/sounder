@@ -14,6 +14,7 @@ export function planCombatStart({
   autoMusicUuid = null,
   state,
   playingMusicUuids = [],
+  directedUuid = null,
 }) {
   if (state?.combat) return null; // already in combat audio
   const activate = combatSoundscapeId && state?.id !== combatSoundscapeId ? combatSoundscapeId : null;
@@ -29,6 +30,8 @@ export function planCombatStart({
     remember: {
       previousId: state?.id ?? null,
       previousTracks: [...playingMusicUuids],
+      // The director was choosing what follows this one; it does so again after the fight.
+      previousDirected: playingMusicUuids.includes(directedUuid) ? directedUuid : null,
       previousExtra: [...(state?.extra ?? [])],
     },
   };
@@ -47,14 +50,15 @@ export function combatPlaylistChoices(playlists, selectedId = null) {
 
 /**
  * What to do when the last running combat ends.
- * @returns {null | {activate:string|null, resumeTracks:string[], restoreExtra:object[]}}
+ * @returns {null | {activate:string|null, resumeTracks:string[], directed:string|null, restoreExtra:object[]}}
  */
 export function planCombatEnd({ state, otherCombatRunning }) {
   if (!state?.combat || otherCombatRunning) return null;
-  const { previousId, previousTracks, previousExtra } = state.combat;
+  const { previousId, previousTracks, previousDirected, previousExtra } = state.combat;
   return {
     activate: previousId ?? null,
     resumeTracks: [...(previousTracks ?? [])],
+    directed: previousDirected ?? null,
     restoreExtra: [...(previousExtra ?? [])],
   };
 }

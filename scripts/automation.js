@@ -5,7 +5,7 @@ import { continuePick, nextPick, rank, spreadPicks, suggestMix } from './directo
 import { currentContext, directorPool } from './library.js';
 import { isSyrinscapeUuid } from './syrinscape-catalog.js';
 import { tagText } from './tagger.js';
-import { isActiveGM, setEndingHandler, watchEnding } from './music.js';
+import { isActiveGM, setEndingHandler, watchEnding, watchedTrack } from './music.js';
 import * as service from './service.js';
 import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape } from './settings.js';
 
@@ -13,7 +13,6 @@ import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape } f
 export function registerAutomation() {
   setEndingHandler(onDirectedEnding);
   Hooks.on('updateScene', onUpdateScene);
-  Hooks.on('combatStart', onCombatStart);
   Hooks.on('updateCombat', onUpdateCombat);
   Hooks.on('deleteCombat', onCombatGone);
   // The fight's music follows how it goes: a boss joins, the foes are nearly beaten.
@@ -49,7 +48,7 @@ function onDirectedEnding(track) {
   const ranked = rank(directorPool(), context, { kind: 'music', history, limit: 15, minScore: 1 });
   const pick = continuePick(ranked, { uuid: track.uuid, path: track.path }, recentDirected);
   if (!pick) return false;
-  playDirected(pick.item.uuid);
+  playDirected(pick.item.uuid, 'follow');
   return true;
 }
 
@@ -66,14 +65,14 @@ function continueFight(track) {
   const pick = continuePick(directorCombatPicks(8, stage), { uuid: track.uuid, path: track.path }, recentCombat);
   if (!pick) return false;
   rememberCombatPick(pick.item.uuid);
-  playDirected(pick.item.uuid);
+  playDirected(pick.item.uuid, 'fight');
   return true;
 }
 
-function playDirected(uuid) {
+function playDirected(uuid, by) {
   service
-    .playMusic(uuid)
-    .then((played) => played && watchEnding(uuid))
+    .playMusic(uuid, { why: service.directorWhy(by, uuid) })
+    .then((played) => watchDirected(played?.uuid))
     .catch((err) => console.error(`${MODULE_ID} | director could not continue the music`, err));
 }
 
@@ -191,8 +190,8 @@ async function checkIntensity() {
   await setFightStage(combat, now.stage);
   if (!pick || service.playingMusicUuids().includes(pick.item.uuid)) return;
   rememberCombatPick(pick.item.uuid);
-  await service.playMusic(pick.item.uuid, { fromPeak: true });
-  watchDirected(pick.item.uuid);
+  const played = await service.playMusic(pick.item.uuid, { fromPeak: true, why: service.directorWhy('fightTurn', pick.item.uuid) });
+  watchDirected(played?.uuid);
 }
 
 async function onUpdateScene(scene, changed) {
@@ -202,7 +201,7 @@ async function onUpdateScene(scene, changed) {
   try {
     const id = scene.getFlag(MODULE_ID, 'soundscape');
     if (getSetting(SETTINGS.sceneAutomation) && id && getSoundscape(id)) {
-      if (getActiveState().id !== id) await service.activateSoundscape(id);
+      if (getActiveState().id !== id) await service.activateSoundscape(id, { by: 'sceneScape' });
       return;
     }
     // Scenes with their own Foundry playlist already play it; don't fight it.
@@ -216,6 +215,7 @@ async function onUpdateScene(scene, changed) {
         await service.applySuggestion({
           musicUuid: pick.music?.item.uuid ?? null,
           ambienceUuids: pick.ambience.map((a) => a.item.uuid),
+          by: 'autopilot',
         });
         return;
       }
@@ -258,27 +258,34 @@ async function onCombatStart(combat) {
     autoMusicUuid,
     state: getActiveState(),
     playingMusicUuids: service.playingMusicUuids(),
+    directedUuid: watchedTrack(),
   });
   if (!plan) return;
   try {
     if (plan.activate) {
-      await service.activateSoundscape(plan.activate, { combat: plan.remember, skipMusic: plan.skipScapeMusic });
+      await service.activateSoundscape(plan.activate, { combat: plan.remember, skipMusic: plan.skipScapeMusic, by: 'combatScape' });
     } else {
       await service.activateCombatMemory(plan.remember);
     }
     if (plan.playlist) await service.playCombatPlaylist(combatPlaylist);
     else if (plan.music) {
-      await service.playMusic(plan.music, { fromPeak: plan.music === autoMusicUuid });
-      if (plan.music === autoMusicUuid) watchDirected(plan.music);
+      const played = await service.playMusic(plan.music, { fromPeak: plan.music === autoMusicUuid, why: service.directorWhy('fight', plan.music) });
+      if (plan.music === autoMusicUuid) watchDirected(played?.uuid);
     }
   } catch (err) {
     console.error(`${MODULE_ID} | combat audio failed`, err);
   }
 }
 
-/** Combat ended without being deleted (some systems reset rounds to 0). */
+/**
+ * A fight starts when its round leaves 0. Every client hears of that, while Foundry's combatStart
+ * hook runs only in the browser of whoever pressed Begin, who may not be the active GM.
+ * Rounds going back to 0 end it without deleting it (some systems do).
+ */
 function onUpdateCombat(combat, changed) {
-  if ('round' in changed && changed.round === 0) onCombatGone(combat);
+  if (!('round' in changed)) return;
+  if (!changed.round) return onCombatGone(combat);
+  if (!combat.previous?.round) return onCombatStart(combat);
 }
 
 async function onCombatGone(combat) {
@@ -288,7 +295,7 @@ async function onCombatGone(combat) {
   if (!plan) return;
   try {
     if (plan.activate && getSoundscape(plan.activate)) {
-      await service.activateSoundscape(plan.activate, { combat: null, extra: plan.restoreExtra });
+      await service.activateSoundscape(plan.activate, { combat: null, extra: plan.restoreExtra, by: 'afterFight' });
     } else {
       await service.stopSoundscape({ withMusic: true, combat: null, extra: plan.restoreExtra });
       await service.stopMusic();
@@ -298,12 +305,14 @@ async function onCombatGone(combat) {
     if (fight?.playing && !plan.resumeTracks.some((uuid) => uuid.startsWith(`${fight.uuid}.`))) await fight.stopAll();
     for (const uuid of plan.resumeTracks) {
       if (isSyrinscapeUuid(uuid)) {
-        await service.playMusic(uuid, { remember: false });
+        await service.playMusic(uuid, { remember: false, why: { by: 'afterFight' } });
         continue;
       }
       const track = fromUuidSync(uuid);
-      if (track && !track.playing) await service.playMusic(uuid, { remember: false });
+      if (track && !track.playing) await service.playMusic(uuid, { remember: false, why: { by: 'afterFight' } });
     }
+    // Music the director had picked goes on being the director's.
+    if (plan.directed && fromUuidSync(plan.directed)?.playing) watchDirected(plan.directed);
   } catch (err) {
     console.error(`${MODULE_ID} | restoring audio after combat failed`, err);
   }

@@ -106,13 +106,14 @@ test('combat start remembers what was playing', () => {
     combatSoundscapeId: 'battle',
     state: { id: 'forest', combat: null, extra: [{ id: 'x' }] },
     playingMusicUuids: ['t1'],
+    directedUuid: 't1',
   });
   assert.deepEqual(plan, {
     activate: 'battle',
     playlist: null,
     music: null,
     skipScapeMusic: false,
-    remember: { previousId: 'forest', previousTracks: ['t1'], previousExtra: [{ id: 'x' }] },
+    remember: { previousId: 'forest', previousTracks: ['t1'], previousDirected: 't1', previousExtra: [{ id: 'x' }] },
   });
   assert.equal(planCombatStart({ combatSoundscapeId: '', state: {} }), null, 'nothing to switch to');
   assert.equal(planCombatStart({ combatSoundscapeId: 'battle', state: { combat: {} } }), null, 'already in combat');
@@ -124,17 +125,19 @@ test('combat start falls back to the director pick', () => {
   assert.equal(plan.activate, null);
   assert.equal(plan.music, 'fight');
   assert.deepEqual(plan.remember.previousTracks, ['calm']);
+  const stale = planCombatStart({ autoMusicUuid: 'fight', state: {}, playingMusicUuids: ['calm'], directedUuid: 'over' });
+  assert.equal(stale.remember.previousDirected, null, 'only music still playing is remembered as the director\'s');
   assert.equal(planCombatStart({ autoMusicUuid: 'fight', state: {}, playingMusicUuids: ['fight'] }), null, 'already on it');
 });
 
 test('combat end restores the previous soundscape, music and live layers', () => {
   assert.deepEqual(
-    planCombatEnd({ state: { combat: { previousId: 'forest', previousTracks: ['t1'], previousExtra: [{ id: 'r' }] } }, otherCombatRunning: false }),
-    { activate: 'forest', resumeTracks: ['t1'], restoreExtra: [{ id: 'r' }] },
+    planCombatEnd({ state: { combat: { previousId: 'forest', previousTracks: ['t1'], previousDirected: 't1', previousExtra: [{ id: 'r' }] } }, otherCombatRunning: false }),
+    { activate: 'forest', resumeTracks: ['t1'], directed: 't1', restoreExtra: [{ id: 'r' }] },
   );
   assert.deepEqual(
     planCombatEnd({ state: { combat: { previousId: null } }, otherCombatRunning: false }),
-    { activate: null, resumeTracks: [], restoreExtra: [] },
+    { activate: null, resumeTracks: [], directed: null, restoreExtra: [] },
   );
   assert.equal(planCombatEnd({ state: { combat: { previousId: 'x' } }, otherCombatRunning: true }), null);
   assert.equal(planCombatEnd({ state: { combat: null }, otherCombatRunning: false }), null);

@@ -4,6 +4,12 @@ import { normalizeActiveState, normalizeSoundscapes } from './model.js';
 export const SETTINGS = Object.freeze({
   soundscapes: 'soundscapes',
   activeState: 'activeState',
+  directedTrack: 'directedTrack',
+  playReason: 'playReason',
+  whyPlaying: 'whyPlaying',
+  neverSuggest: 'neverSuggest',
+  neverSuggestButton: 'neverSuggestButton',
+  soundCheck: 'soundCheck',
   combatSoundscape: 'combatSoundscape',
   combatPlaylist: 'combatPlaylist',
   combatIntensity: 'combatIntensity',
@@ -100,6 +106,12 @@ export function registerSettings() {
   // Data (hidden)
   reg(SETTINGS.soundscapes, { scope: 'world', config: false, type: Array, default: [] });
   reg(SETTINGS.activeState, { scope: 'world', config: false, type: Object, default: {} });
+  // The playing track the director picked (its uuid), so a reload or another GM's browser keeps following it.
+  reg(SETTINGS.directedTrack, { scope: 'world', config: false, type: String, default: '' });
+  // What started the music playing now (see play-reason.js).
+  reg(SETTINGS.playReason, { scope: 'world', config: false, type: Object, default: {} });
+  // Sounds the director leaves out, everywhere or per scene (see never-suggest.js).
+  reg(SETTINGS.neverSuggest, { scope: 'world', config: false, type: Object, default: {} });
   reg(SETTINGS.combatSoundscape, { scope: 'world', config: false, type: String, default: '' });
   reg(SETTINGS.history, { scope: 'world', config: false, type: Object, default: {} });
   reg(SETTINGS.favorites, { scope: 'world', config: false, type: Array, default: [] });
@@ -401,6 +413,9 @@ export function registerSettings() {
     default: true,
     onChange: () => foundry.applications.instances.get('sounder-app')?.render({ parts: ['body'] }),
   });
+  for (const key of ['whyPlaying', 'neverSuggestButton', 'soundCheck']) {
+    reg(SETTINGS[key], { name: name(key), hint: hint(key), scope: 'world', config: true, type: Boolean, default: true });
+  }
   reg(SETTINGS.sampleRings, {
     name: name('sampleRings'),
     hint: hint('sampleRings'),

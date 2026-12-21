@@ -21,6 +21,9 @@ import { paintRanges } from './ui.js';
 import { trackFor } from '../compendium-sounds.js';
 import { mgsNoPreview } from '../mgs.js';
 import { openCreatureSounds } from './creature-sounds.js';
+import { openNeverSuggest } from './never-suggest.js';
+import { SoundCheck } from './sound-check.js';
+import { reasonFor } from '../play-reason.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -99,6 +102,18 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
           visible: () => game.user.isGM,
         },
         {
+          icon: 'fa-solid fa-link-slash',
+          label: 'SOUNDER.Check.Title',
+          action: 'soundCheck',
+          visible: () => SoundCheck.available(),
+        },
+        {
+          icon: 'fa-solid fa-ban',
+          label: 'SOUNDER.Never.Title',
+          action: 'neverSuggest',
+          visible: () => game.user.isGM && getSetting(SETTINGS.neverSuggestButton),
+        },
+        {
           icon: 'fa-solid fa-file-import',
           label: 'SOUNDER.Import.Title',
           action: 'importPlaylistPlus',
@@ -116,6 +131,8 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       importPlaylistPlus: SounderApp.#onImportPlaylistPlus,
       openMini: SounderApp.#onOpenMini,
       openAnalyzer: () => SounderAnalyzer.toggle(),
+      soundCheck: () => SoundCheck.open(),
+      neverSuggest: SounderApp.#onNeverSuggest,
       tag: SounderApp.#onTag,
       clearFilters: SounderApp.#onClearFilters,
       more: SounderApp.#onMore,
@@ -356,6 +373,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
         name: main.name,
         paused: !main.playing,
         source: main.parent.name,
+        why: reasonFor({ uuid: main.uuid, playlist: main.parent }),
         volume: foundry.audio.AudioHelper.volumeToInput(main.volume),
         time: formatTime(time),
         duration: known ? formatTime(duration) : null,
@@ -370,6 +388,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
         sid: syrLive.music.sid,
         name: syrLive.music.name,
         source: getItem(`syrinscape:${syrLive.music.sid}`)?.playlistName ?? 'Syrinscape',
+        why: reasonFor({ uuid: `syrinscape:${syrLive.music.sid}` }),
         volume: syr.elementVolume(syrLive.music.sid) ?? 1,
       };
     }
@@ -427,7 +446,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** The director's combat picks, recomputed only when the library, scene, mode or history change. */
   #combatPicks() {
     const sceneId = game.scenes.viewed?.id ?? '';
-    const key = [libraryVersion(), sceneId, getSetting(SETTINGS.directorMode), JSON.stringify(service.sceneHistory(sceneId))].join('|');
+    const key = [libraryVersion(), sceneId, game.scenes.active?.id, getSetting(SETTINGS.directorMode), JSON.stringify(service.sceneHistory(sceneId))].join('|');
     if (this.#combatPicksCache?.key !== key) this.#combatPicksCache = { key, picks: directorCombatPicks() };
     return this.#combatPicksCache.picks;
   }
@@ -593,6 +612,7 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
         ambienceUuids: pick.ambience.map((r) => r.item.uuid).join(','),
         names: [pick.music?.item.name, ...pick.ambience.map((r) => r.item.name)].filter(Boolean).join(' + '),
         canCycle: pick.variants > 1 && getSetting(SETTINGS.suggestionCycle),
+        canBan: getSetting(SETTINGS.neverSuggestButton),
         canPreview: getSetting(SETTINGS.suggestionPreview) && picks.some((r) => r.item.source !== 'mgs'),
         previewing: SounderApp.#previewingMix(picks.map((r) => r.item)),
       };
@@ -1276,8 +1296,21 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return service.applySuggestion({ musicUuid: musicUuid || null, ambienceUuids: ambience ? ambience.split(',') : [] });
   }
 
+  /** Rule out sounds the director suggests or plays; its suggestion's music comes ticked. */
+  static #onNeverSuggest(_event, target) {
+    let suggested = SounderApp.#suggestionItems(target?.dataset);
+    // From the window's menu: the suggestion showing now.
+    if (!suggested.length && getSetting(SETTINGS.directorMode) !== DIRECTOR_MODES.off) {
+      const pick = currentSuggestion({ cycled: true });
+      suggested = [pick.music, ...pick.ambience].filter(Boolean).map((r) => r.item);
+    }
+    const playing = service.playingMusicUuids().map(getItem).filter(Boolean);
+    return openNeverSuggest([...suggested.map((item, i) => ({ item, checked: i === 0 })), ...playing.map((item) => ({ item }))]);
+  }
+
   static #onAltMusic(_event, target) {
-    return service.playMusic(SounderApp.#uuid(target));
+    const uuid = SounderApp.#uuid(target);
+    return service.playMusic(uuid, { why: service.directorWhy('suggestion', uuid) });
   }
 
   static async #onDirectorMode(_event, target) {

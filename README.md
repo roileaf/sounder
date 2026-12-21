@@ -15,6 +15,8 @@ Two slots show what the table hears:
 
 *Fade out everything* stops all of it, Syrinscape included.
 
+Under the track's name the deck says **why it plays**: you picked it, the director did (with the scene's tags it matched), a fight started, a soundscape brought it, or its playlist moved on. In the mini player, point at the small icon before the playlist's name.
+
 ## The director
 
 Sounder indexes every playlist track in the world and tags it from its name, file path, playlist and folders (forest, swamp, tavern, cave, rain, night, combat, …). It sorts each track into music, ambience or effect.
@@ -26,6 +28,8 @@ It then reads the active scene: its name, folders, background, playlist, darknes
 - **Autopilot**: when a scene is activated, its suggestion plays by itself (unless the scene has a soundscape or a Foundry playlist of its own).
 
 What you play on a scene is remembered, so the director learns your taste.
+
+**Never suggest this.** The 🚫 button beside the suggestion (open its details if it shows as one line) keeps a sound out of the director's picks, on this scene or everywhere: its suggestions, autopilot and fight music. **Never suggest** in the window's menu (⋮) shows what is left out and lets it back in. You can still play those sounds yourself.
 
 ### Soundscapes the director builds
 
@@ -53,8 +57,8 @@ Syrinscape music can't be listened to (Syrinscape doesn't let other sites read i
 
 What it hears also shapes playback, each part with its own setting:
 
-- **Even volume**: quiet tracks play a little louder and loud ones softer, so changing tracks never jumps in volume. Your volume sliders still work on top.
-- **Skip silence**: music and ambience start where the sound begins and end where it stops, and loops leave out the dead air.
+- **Even volume**: loud music, ambience and soundscape layers are turned down to the usual loudness, so changing sounds jumps less in volume. Nothing ever plays louder than you set it, and your volume sliders still work on top.
+- **Skip silence**: music, ambience and soundscape layers start where the sound begins and end where it stops, and loops leave out the dead air.
 - **No music in ambience**: ambience files with music in them are marked, and the director never picks them as ambience.
 - **Combat music from its peak**: when the director starts combat music that builds up slowly, it starts where the track reaches full strength.
 
@@ -117,6 +121,10 @@ Write `@Sounder[Murky Swamp]` in a journal page and it becomes a play button (cl
 
 Drag a soundscape card from the Soundscapes tab into a journal page you're editing and the link is written for you. Links name the soundscape's id, so renaming it doesn't break them.
 
+## Finding broken sounds
+
+Moved or renamed a sound folder? **Find broken sounds** in the window's menu (⋮) looks for every file your playlists and soundscapes use and lists the ones that are gone, with buttons that open the playlist or soundscape using each. It changes nothing by itself. Files on other sites that don't allow checking are counted, not listed.
+
 ## Moving from Playlist Plus
 
 Playlist Plus keeps its soundscapes in the world even when the module is off. Open Sounder's window menu (⋮) and choose **Import from Playlist Plus**:
@@ -127,7 +135,7 @@ Playlist Plus keeps its soundscapes in the world even when the module is off. Op
 
 ## Settings
 
-Every feature has its own switch in the module settings.
+Every feature has its own switch in the module settings. They are sorted into folding groups: Director, Music and volume, Combat, Scenes and soundscapes, Windows and buttons, Where sounds come from, and Syrinscape. The search box looks inside closed groups too.
 
 ## Macro API
 

@@ -114,7 +114,7 @@ export class SoundscapeEditor extends HandlebarsApplicationMixin(ApplicationV2) 
       })),
       playlists,
       trackName: this.#draft.music.trackUuid ? (fromUuidSync(this.#draft.music.trackUuid)?.name ?? null) : null,
-      icons: ICONS.map((icon) => ({ icon, selected: icon === this.#draft.icon })),
+      icons: ICONS.map((icon) => ({ icon, label: game.i18n.format('SOUNDER.Editor.IconName', { icon: icon.split(' fa-')[1].replaceAll('-', ' ') }), selected: icon === this.#draft.icon })),
       isNew: this.#isNew,
     });
   }

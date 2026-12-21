@@ -14,8 +14,8 @@
         <span class="sounder-kin-word">{{word}}</span>
         <input type="text" value="{{list}}" data-kin-word="{{word}}" {{#if hidden}}disabled{{/if}}>
         {{#if mine}}<span class="sounder-badge">{{localize "SOUNDER.Creatures.Yours"}}</span>{{else if changed}}<span class="sounder-badge">{{localize "SOUNDER.Creatures.Changed"}}</span>{{/if}}
-        {{#if changed}}<button type="button" class="icon small" data-action="resetRow" data-tooltip="SOUNDER.Creatures.Reset"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}
-        <button type="button" class="icon small" data-action="removeRow" data-tooltip="{{#if hidden}}SOUNDER.Creatures.Restore{{else}}SOUNDER.Creatures.Remove{{/if}}"><i class="fa-solid {{#if hidden}}fa-eye{{else}}fa-trash{{/if}}"></i></button>
+        {{#if changed}}<button type="button" class="icon small" data-action="resetRow" data-tooltip="SOUNDER.Creatures.Reset" aria-label="{{localize 'SOUNDER.Creatures.Reset'}}"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}
+        <button type="button" class="icon small" data-action="removeRow" data-tooltip="{{#if hidden}}SOUNDER.Creatures.Restore{{else}}SOUNDER.Creatures.Remove{{/if}}" aria-label="{{#if hidden}}{{localize 'SOUNDER.Creatures.Restore'}}{{else}}{{localize 'SOUNDER.Creatures.Remove'}}{{/if}}"><i class="fa-solid {{#if hidden}}fa-eye{{else}}fa-trash{{/if}}"></i></button>
       </li>
     {{/each}}
   </ul>

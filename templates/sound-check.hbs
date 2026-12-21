@@ -1,0 +1,26 @@
+<section class="sounder-broken-body">
+  <header class="sounder-broken-status">
+    {{#if running}}
+      <i class="fa-solid fa-spinner fa-spin"></i> <span data-check-progress role="status">{{localize "SOUNDER.Check.Starting"}}</span>
+    {{else if gone}}
+      <i class="fa-solid fa-plug-circle-xmark"></i> <span role="status">{{localize "SOUNDER.Check.ServerGone"}}</span>
+    {{else if done}}
+      <i class="fa-solid {{#if rows.length}}fa-link-slash{{else}}fa-check{{/if}}"></i> <span role="status">{{line}}{{#if unknown}} <small>{{unknown}}</small>{{/if}}</span>
+    {{/if}}
+    {{#unless running}}<button type="button" class="sounder-go small" data-action="again"><i class="fa-solid fa-rotate"></i> {{localize "SOUNDER.Check.Again"}}</button>{{/unless}}
+  </header>
+  {{#if rows.length}}
+    <p class="hint">{{localize "SOUNDER.Check.Hint"}}</p>
+    <ul class="sounder-broken-list">
+      {{#each rows}}
+        <li>
+          <code>{{path}}</code>
+          <div class="sounder-broken-uses">
+            {{#each uses}}<button type="button" class="sounder-chip" data-action="openUse" data-kind="{{kind}}" data-id="{{id}}" data-tooltip="SOUNDER.Check.Open"><i class="fa-solid {{icon}}"></i> {{name}}{{#if sound}} <small>· {{sound}}</small>{{/if}}</button>{{/each}}
+          </div>
+        </li>
+      {{/each}}
+    </ul>
+    {{#if hasMore}}<button type="button" class="sounder-more" data-action="more">{{localize "SOUNDER.ShowMore"}}</button>{{/if}}
+  {{/if}}
+</section>
