@@ -156,7 +156,7 @@ export function indexedToArray(value) {
 
 /**
  * Spot effects are short one-shots. An "effect" that is really a loop (an ambience bed or a music
- * track, as Playlist Plus imports often have) moves to the soundscape's layers, switched off, so
+ * track) moves to the soundscape's layers, switched off, so
  * nothing is lost and the GM can turn it on in the editor.
  * @param {object} scape normalized soundscape
  * @param {(src: string) => boolean} isLong
@@ -184,7 +184,7 @@ export function splitLongEffects(scape, isLong) {
 }
 
 /**
- * Ambience layers are ambience. A music track among them (Playlist Plus imports often have one)
+ * Ambience layers are ambience. A music track among them
  * plays over the soundscape's own music, so it is switched off; if the soundscape has no music
  * yet, the track becomes its music.
  * @param {object} scape normalized soundscape

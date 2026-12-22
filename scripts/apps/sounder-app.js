@@ -15,7 +15,6 @@ import { SOUND_DRAG_TYPE, SoundscapeEditor } from './soundscape-editor.js';
 import { SounderMini } from './sounder-mini.js';
 import { SounderAnalyzer } from './sounder-analyzer.js';
 import { SCAPE_DRAG_TYPE, soundscapeLink } from '../journal-links.js';
-import * as ppImport from '../playlist-plus-import.js';
 import { analysisStatus } from '../audio-analysis.js';
 import { paintRanges } from './ui.js';
 import { trackFor } from '../compendium-sounds.js';
@@ -113,12 +112,6 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
           action: 'neverSuggest',
           visible: () => game.user.isGM && getSetting(SETTINGS.neverSuggestButton),
         },
-        {
-          icon: 'fa-solid fa-file-import',
-          label: 'SOUNDER.Import.Title',
-          action: 'importPlaylistPlus',
-          visible: () => game.user.isGM,
-        },
       ],
     },
     position: { width: 600, height: 780 },
@@ -128,7 +121,6 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       moreTags: SounderApp.#onMoreTags,
       directorExpand: SounderApp.#onDirectorExpand,
       copyScapeLink: SounderApp.#onCopyScapeLink,
-      importPlaylistPlus: SounderApp.#onImportPlaylistPlus,
       openMini: SounderApp.#onOpenMini,
       openAnalyzer: () => SounderAnalyzer.toggle(),
       soundCheck: () => SoundCheck.open(),
@@ -986,51 +978,6 @@ export class SounderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.tags.clear();
     this.limit = PAGE;
     this.render({ parts: ['nav', 'body'] });
-  }
-
-  /** Bring Playlist Plus soundscapes over, and add Sounder buttons next to journal playlist links. */
-  static async #onImportPlaylistPlus() {
-    const esc = foundry.utils.escapeHTML;
-    const t = (k, data) => (data ? game.i18n.format(`SOUNDER.Import.${k}`, data) : game.i18n.localize(`SOUNDER.Import.${k}`));
-    const plan = ppImport.planImport({ existingIds: new Set(getSoundscapes().map((s) => s.id)), tagText });
-    const backups = game.journal.reduce((n, e) => n + e.pages.filter((p) => p.getFlag(MODULE_ID, ppImport.BACKUP_FLAG) !== undefined).length, 0);
-    if (!plan.total && !backups) return ui.notifications.info(t('NothingFound'));
-    const content = `<div class="sounder-import">
-      <p class="hint">${esc(t('Hint'))}</p>
-      <label class="checkbox"><input type="checkbox" name="scapes" ${plan.scapes.length ? 'checked' : 'disabled'}>
-        ${esc(t('Scapes', { count: plan.scapes.length, total: plan.total }))}</label>
-      ${plan.skipped ? `<p class="hint">${esc(t('Skipped', { count: plan.skipped }))}</p>` : ''}
-      <label class="checkbox"><input type="checkbox" name="links" ${plan.pages.length ? 'checked' : 'disabled'}>
-        ${esc(t('Links', { links: plan.links, pages: plan.pages.length }))}</label>
-      <p class="hint">${esc(t('LinksHint'))}</p>
-      ${backups ? `<p class="hint">${esc(t('CanUndo', { count: backups }))}</p>` : ''}
-    </div>`;
-    const buttons = [
-      {
-        action: 'import',
-        label: t('Run'),
-        icon: 'fa-solid fa-file-import',
-        default: true,
-        callback: (_e, button) => ({ scapes: button.form.elements.scapes.checked, links: button.form.elements.links.checked }),
-      },
-    ];
-    if (backups) buttons.push({ action: 'undo', label: t('Undo'), icon: 'fa-solid fa-rotate-left' });
-    const choice = await foundry.applications.api.DialogV2.wait({
-      window: { title: 'SOUNDER.Import.Title', icon: 'fa-solid fa-file-import' },
-      classes: ['sounder-dialog'],
-      position: { width: 480 },
-      content,
-      buttons,
-      rejectClose: false,
-    });
-    if (choice === 'undo') {
-      const restored = await ppImport.undoJournalLinks(MODULE_ID);
-      return ui.notifications.info(t('Undone', { count: restored }));
-    }
-    if (!choice || typeof choice !== 'object') return;
-    const added = choice.scapes ? await service.addSoundscapes(plan.scapes) : 0;
-    const pages = choice.links ? await ppImport.applyJournalLinks(plan.pages, MODULE_ID) : 0;
-    ui.notifications.info(t('Done', { scapes: added, pages }));
   }
 
   static async #onCopyScapeLink(_event, target) {

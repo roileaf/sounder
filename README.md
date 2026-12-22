@@ -125,14 +125,6 @@ Drag a soundscape card from the Soundscapes tab into a journal page you're editi
 
 Moved or renamed a sound folder? **Find broken sounds** in the window's menu (⋮) looks for every file your playlists and soundscapes use and lists the ones that are gone, with buttons that open the playlist or soundscape using each. It changes nothing by itself. Files on other sites that don't allow checking are counted, not listed.
 
-## Moving from Playlist Plus
-
-Playlist Plus keeps its soundscapes in the world even when the module is off. Open Sounder's window menu (⋮) and choose **Import from Playlist Plus**:
-
-- Soundscapes come over with their music playlist, ambient tracks, effects and Syrinscape moods and elements. YouTube tracks can't come along. Running it again skips soundscapes already imported.
-- Journal links that played a soundscape through a Playlist Plus macro become `@Sounder[...]` links with the same label. Other macro links (traps, doors, map browsers) stay as they are.
-- Each changed journal page keeps its text from before, and **Undo journal changes** in the same dialog puts it back.
-
 ## Settings
 
 Every feature has its own switch in the module settings. They are sorted into folding groups: Director, Music and volume, Combat, Scenes and soundscapes, Windows and buttons, Where sounds come from, and Syrinscape. The search box looks inside closed groups too.

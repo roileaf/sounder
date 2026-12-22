@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Removed: Import from Playlist Plus. It read soundscapes that the public Playlist Plus doesn't have. Soundscapes and journal links it already brought over keep working.
+
 ## 0.2.0
 
 - New: DJ transitions. When one music track takes over from another, the old one is muffled as it leaves while the new one opens up. When a fight starts or reaches its next stage, the old track cuts into a fading echo and the new one comes in fast. Works for playlist music with a fade of at least a second; Syrinscape keeps its own fades. Setting: DJ transitions.

@@ -363,16 +363,6 @@ export async function saveSoundscape(raw) {
   return scape;
 }
 
-/** Add many soundscapes in one write (imports). Existing ids are left as they are. */
-export async function addSoundscapes(raws) {
-  requireGM();
-  const list = getSoundscapes();
-  const known = new Set(list.map((s) => s.id));
-  const added = raws.map((raw) => normalizeSoundscape(raw)).filter((s) => !known.has(s.id) && known.add(s.id));
-  if (added.length) await setSetting(SETTINGS.soundscapes, [...list, ...added]);
-  return added.length;
-}
-
 export async function deleteSoundscape(id) {
   requireGM();
   if (getActiveState().id === id) await stopSoundscape();
