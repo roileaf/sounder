@@ -51,6 +51,8 @@ export const SETTINGS = Object.freeze({
   creatureKin: 'creatureKin',
   directorIntensity: 'directorIntensity',
   tempoMatch: 'tempoMatch',
+  tensionDial: 'tensionDial',
+  tension: 'tension',
   djTransitions: 'djTransitions',
   miniCreatureSounds: 'miniCreatureSounds',
   creaturesInFight: 'creaturesInFight',
@@ -112,6 +114,8 @@ export function registerSettings() {
   reg(SETTINGS.activeState, { scope: 'world', config: false, type: Object, default: {} });
   // The playing track the director picked (its uuid), so a reload or another GM's browser keeps following it.
   reg(SETTINGS.directedTrack, { scope: 'world', config: false, type: String, default: '' });
+  // Where the GM set the tension dial (see tension.js).
+  reg(SETTINGS.tension, { scope: 'world', config: false, type: Number, default: 0 });
   // What started the music playing now (see play-reason.js).
   reg(SETTINGS.playReason, { scope: 'world', config: false, type: Object, default: {} });
   // Sounds the director leaves out, everywhere or per scene (see never-suggest.js).
@@ -290,7 +294,7 @@ export function registerSettings() {
     type: Boolean,
     default: true,
   });
-  for (const key of [SETTINGS.directorBuilds, SETTINGS.creatureEffects, SETTINGS.directorIntensity, SETTINGS.tempoMatch, SETTINGS.djTransitions, SETTINGS.suggestionRest, SETTINGS.evenCreatures]) {
+  for (const key of [SETTINGS.directorBuilds, SETTINGS.creatureEffects, SETTINGS.directorIntensity, SETTINGS.tempoMatch, SETTINGS.tensionDial, SETTINGS.djTransitions, SETTINGS.suggestionRest, SETTINGS.evenCreatures]) {
     reg(key, { name: name(key), hint: hint(key), scope: 'world', config: true, type: Boolean, default: true });
   }
   reg(SETTINGS.compendiumPlaylists, {

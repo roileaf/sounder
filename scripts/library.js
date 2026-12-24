@@ -10,6 +10,7 @@ import { banKey, bannedKeys } from './never-suggest.js';
 import { SETTINGS, getSetting } from './settings.js';
 import { syrinscapeItems } from './syrinscape.js';
 import { classifyKind, genreOf, systemGenre, tagTrack, withTagOverride } from './tagger.js';
+import { tensionLevel } from './tension.js';
 import { trpgGenresFor, trpgTagsFor, trpgTitleFor } from './trpg-music.js';
 
 /**
@@ -226,6 +227,8 @@ export function currentContext({ extraTags = [] } = {}) {
     scene,
     // The key of the music playing now, so the next track can follow it smoothly.
     key: playingMusic((item) => item.key >= 0)?.key ?? -1,
+    // How tense the GM wants it (0: as the scene has it).
+    tension: getSetting(SETTINGS.tensionDial) ? tensionLevel(getSetting(SETTINGS.tension)) : 0,
     // And its tempo.
     tempo: playingMusic((item) => item.tempo > 0)?.tempo ?? 0,
     ...contextTags({

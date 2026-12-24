@@ -1,4 +1,4 @@
-import { currentSuggestion, cycleSuggestion, suggestionResting, suggestionStep, suggestionTaken } from '../automation.js';
+import { currentSuggestion, cycleSuggestion, suggestionResting, suggestionStep, suggestionTaken, tensionAvailable, tensionName, turnTension } from '../automation.js';
 import { MODULE_ID } from '../constants.js';
 import { creatureVolume, prepareLevels } from '../effect-level.js';
 import { explainMatch } from '../director.js';
@@ -15,6 +15,7 @@ import { isPlaylistAmbience } from '../playlist-ambience.js';
 import { isAudioPath } from '../folder-sounds.js';
 import * as syr from '../syrinscape.js';
 import { reasonFor } from '../play-reason.js';
+import { TENSION_LEVELS, tensionLevel } from '../tension.js';
 import { SounderApp } from './sounder-app.js';
 
 /** Narrow enough to sit under a clock or calendar widget (PF2e Docker's clock is 262px). */
@@ -149,6 +150,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
     const resting = getSetting(SETTINGS.directorMode) !== DIRECTOR_MODES.off && suggestionResting();
     return Object.assign(context, {
       music: this.#musicContext(),
+      tension: this.#tensionContext(),
       ambience: this.#ambienceContext(state, scape),
       other: this.#otherContext(),
       pads: this.#pads(scape),
@@ -218,6 +220,12 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       return { syrinscape: true, sid: live.music.sid, name: live.music.name, source: 'Syrinscape', why: reasonFor({ uuid: `syrinscape:${live.music.sid}` }), volume: syr.elementVolume(live.music.sid) ?? 1 };
     }
     return null;
+  }
+
+  #tensionContext() {
+    if (!tensionAvailable()) return null;
+    const level = tensionLevel(getSetting(SETTINGS.tension));
+    return { level, max: TENSION_LEVELS.length - 1, label: tensionName(level), hint: `SOUNDER.Tension.${currentContext().combat ? 'FightHint' : 'Hint'}` };
   }
 
   #ambienceContext(state, scape) {
@@ -296,7 +304,7 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
   #suggestion(state) {
     if (getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.off) return null;
     const scene = game.scenes.active ?? canvas?.scene;
-    const key = `${libraryVersion()}|${scene?.id}|${state.id}|${service.playingAmbienceKeys().join()}|${service.playingMusicUuids().join()}|${suggestionStep()}|${gameGenre()}|${!!game.combats.active?.started}`;
+    const key = `${libraryVersion()}|${scene?.id}|${state.id}|${service.playingAmbienceKeys().join()}|${service.playingMusicUuids().join()}|${suggestionStep()}|${getSetting(SETTINGS.tension)}|${gameGenre()}|${!!game.combats.active?.started}`;
     if (this.#suggestionCache?.key === key) return this.#suggestionCache.value;
     let value = null;
     if (!scene?.getFlag(MODULE_ID, 'soundscape')) {
@@ -331,6 +339,15 @@ export class SounderMini extends HandlebarsApplicationMixin(ApplicationV2) {
       input.oninput = (ev) => syr.setElementVolume(ev.currentTarget.dataset.syrElement, ev.currentTarget.value);
     }
     syr.paintRings(html);
+    for (const input of html.querySelectorAll('input[data-tension]')) {
+      // The word follows the slider; the music changes once it is let go.
+      input.oninput = (ev) => {
+        const label = tensionName(ev.currentTarget.value);
+        ev.currentTarget.setAttribute('aria-valuetext', label);
+        ev.currentTarget.closest('.tension').querySelector('.sounder-tension-label').textContent = label;
+      };
+      input.onchange = (ev) => turnTension(ev.currentTarget.value);
+    }
     for (const input of html.querySelectorAll('input[data-syr-part]')) {
       input.oninput = (ev) => {
         const { mood, syrPart } = ev.currentTarget.dataset;

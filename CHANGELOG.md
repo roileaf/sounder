@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0
+
+- New: a tension dial in the mini player, from calm to dread. Turn it and the music blends into something that fits both the scene and how tense you want it; what follows stays at that level. It goes by each track's moods and how intense it was heard to sound (Syrinscape's by moods only). In a fight it sets how hard the fight's music hits, from light to epic, and the fight's own stages wait. All the way left, the music goes back to what suits the scene (or the fight), or to the combat playlist or soundscape you set up; it goes back there when you activate another scene or a fight starts or ends. Macros can turn it with `tension(0)` to `tension(5)`. Setting: Tension dial.
+
 ## 0.2.1
 
 - Removed: Import from Playlist Plus. It read soundscapes that the public Playlist Plus doesn't have. Soundscapes and journal links it already brought over keep working.

@@ -11,7 +11,7 @@ import { loadFolderSounds } from './folder-sounds.js';
 import { loadDscryb } from './dscryb.js';
 import { installOverflowTooltips } from './apps/ui.js';
 import { SoundscapeEditor } from './apps/soundscape-editor.js';
-import { currentSuggestion, registerAutomation } from './automation.js';
+import { currentSuggestion, registerAutomation, turnTension } from './automation.js';
 import { MODULE_ID, SOCKET } from './constants.js';
 import { getLibrary, invalidateLibrary, poolChanged } from './library.js';
 import { carryLoop, installFadePatch, isActiveGM, startCrossfadeMonitor, syncWatched } from './music.js';
@@ -203,6 +203,7 @@ Hooks.once('ready', () => {
       SounderApp.refresh(['director', 'deck']);
     });
   }
+  for (const key of [SETTINGS.tension, SETTINGS.tensionDial]) onSettingChange(key, () => SounderApp.refresh(['director']));
   onSettingChange(SETTINGS.genre, () => SounderApp.refresh(['director', 'body']));
 
   // Syrinscape: catalog joins the library once loaded; live state shows on the deck.
@@ -252,6 +253,8 @@ Hooks.once('ready', () => {
       return service.applySuggestion({ musicUuid: pick.music?.item.uuid ?? null, ambienceUuids: pick.ambience.map((a) => a.item.uuid) });
     },
     playMusic: (uuid) => service.playMusic(uuid),
+    /** Turn the tension dial: 0 (as the scene has it), 1 (calm) to 5 (dread). */
+    tension: (level) => turnTension(level),
     addLayer: (uuid) => service.toggleLayer(uuid),
     syrinscape: {
       reload: () => syr.loadCatalog({ force: true }),

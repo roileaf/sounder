@@ -398,7 +398,6 @@ export async function activateSoundscape(id, { combat, extra = [], skipMusic = f
   const prev = getActiveState();
   const off = scape.layers.filter((l) => leaveOut.has(l.src)).map((l) => l.id);
   await writeState({ id, mix: {}, extra, off, combat: combat === undefined ? prev.combat : combat });
-  const why = { by, name: scape.name };
 
   if (syr.canControlSyrinscape()) {
     const live = syr.getSyrinscapeLive();
@@ -410,22 +409,34 @@ export async function activateSoundscape(id, { combat, extra = [], skipMusic = f
     // The soundscape's own music wins over music the mood brings.
     if (hasMusic && scape.syrinscape.mood) syr.quietMoodMusic(scape.syrinscape.mood.sid);
   }
-  if (skipMusic) return scape;
+  if (!skipMusic) await playSoundscapeMusic(scape, { by, before: getSoundscape(prev.id) });
+  return scape;
+}
+
+/**
+ * Start a soundscape's own music.
+ * @returns {Promise<boolean>} false when it has none (that still exists)
+ */
+export async function playSoundscapeMusic(scape, { by = 'soundscape', before = null } = {}) {
+  requireGM();
+  const why = { by, name: scape.name };
   if (isSyrinscapeUuid(scape.music.trackUuid) || isCompendiumUuid(scape.music.trackUuid) || scape.music.trackUuid?.startsWith('file:') || (scape.music.trackUuid && fromUuidSync(scape.music.trackUuid))) {
     await playMusic(scape.music.trackUuid, { remember: false, why });
-  } else if (scape.music.playlistId) {
+    return true;
+  }
+  if (scape.music.playlistId) {
     const playlist = game.playlists.get(scape.music.playlistId);
     if (playlist && !playlist.playing) {
       // The last soundscape's playlist may hold ambience tracks that stopMusic() leaves alone.
-      const before = getSoundscape(prev.id);
       if (before?.music.playlistId !== scape.music.playlistId) await stopScapeMusic(before);
       const transition = transitionFor(by);
       await withTransition(transition, stopMusic);
       noteReason({ playlist: playlist.id }, why);
       await playPlaylist(playlist, { exclusive: false, transition });
     }
+    return !!playlist;
   }
-  return scape;
+  return false;
 }
 
 /** Stop the soundscape's ambience. Its music stops too when `withMusic` is set. */
@@ -806,11 +817,11 @@ export async function buildSceneSoundscape({ play = true } = {}) {
   if (scape) {
     scape = await refreshCreatures(scape, context.scene);
   } else {
-    // A soundscape for the place, not this fight: build it as if peaceful.
+    // A soundscape for the place, not this fight or this moment's tension: build it as if peaceful.
     const tags = new Map(context.tags);
     tags.delete('combat');
     tags.delete('boss');
-    const calm = { ...context, tags, combat: false };
+    const calm = { ...context, tags, combat: false, tension: 0 };
     const history = context.scene ? sceneHistory(context.scene.id) : {};
     const mix = suggestMix(directorPool(), calm, { history });
     const ambience = mix.ambience.map((a) => a.item);

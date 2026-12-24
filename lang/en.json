@@ -319,6 +319,10 @@
         "Name": "Creature sounds",
         "Hint": "Soundscapes the director builds get spot effects for the creatures on the scene (wolves howl, boggards croak), from your files and Syrinscape alike. Hidden tokens are left out."
       },
+      "tensionDial": {
+        "Name": "Tension dial",
+        "Hint": "A slider in the mini player, from calm to dread; in a fight, from light to epic. The director blends into music that fits both the scene and how tense you want it, by each track's moods and how intense it was heard to sound. Needs the director on."
+      },
       "tempoMatch": {
         "Name": "Match the tempo",
         "Hint": "Among tracks that fit equally well, the director prefers one about as fast as the music playing now. Works on music Sounder has listened to that has a clear beat."
@@ -701,7 +705,28 @@
       "library": "Where sounds come from",
       "syrinscape": "Syrinscape"
     },
+    "Tension": {
+      "Title": "Tension",
+      "Hint": "How tense the music should be, from calm to dread. Music that plays blends into a better fit; far left, it goes back to what suits the scene. Goes back there when you activate another scene or a fight starts.",
+      "scene": "By scene",
+      "calm": "Calm",
+      "uneasy": "Uneasy",
+      "tense": "Tense",
+      "menacing": "Menacing",
+      "dread": "Dread",
+      "FightHint": "How hard the fight's music hits, from light to epic. Far left, it goes back to following the fight by itself: heavier for a boss, heroic when the foes are nearly beaten.",
+      "Fight": {
+        "scene": "By fight",
+        "calm": "Light",
+        "uneasy": "Steady",
+        "tense": "Fierce",
+        "menacing": "Brutal",
+        "dread": "Epic"
+      },
+      "Nothing": "The director found no other music that fits this, so the music stays."
+    },
     "Why": {
+      "tension": "{user} turned the tension to {name}",
       "You": "You",
       "AGM": "A GM",
       "picked": "{user} picked it",

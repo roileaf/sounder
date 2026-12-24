@@ -20,6 +20,14 @@
     {{/if}}
   </div>
 
+  {{#if tension}}
+    <div class="sounder-mini-row tension {{#if tension.level}}on{{/if}}" data-tooltip="{{tension.hint}}">
+      <i class="fa-solid fa-gauge-high sounder-mini-icon"></i>
+      <input type="range" name="sounder-tension" min="0" max="{{tension.max}}" step="1" value="{{tension.level}}" data-tension aria-label="{{localize 'SOUNDER.Tension.Title'}}" aria-valuetext="{{tension.label}}">
+      <small class="sounder-tension-label">{{tension.label}}</small>
+    </div>
+  {{/if}}
+
   <div class="sounder-mini-row ambience {{#unless ambience}}idle{{/unless}}">
     <i class="{{#if ambience}}{{ambience.icon}}{{else}}fa-solid fa-wind{{/if}} sounder-mini-icon"></i>
     {{#if ambience}}

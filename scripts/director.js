@@ -1,5 +1,6 @@
 import { keyAffinity, tempoAffinity } from './audio-features.js';
 import { TAG_GROUPS, tagText } from './tagger.js';
+import { fierceEnough, intensityNear, tensionFit, tensionMoods } from './tension.js';
 
 /**
  * Pure "what fits right now" logic. Turns the game's situation into weighted tags,
@@ -68,7 +69,8 @@ const QUIET_TAGS = ['calm', 'sad', 'mystery', 'night'];
  */
 export function intensityFit(intensity, context) {
   if (!Number.isFinite(intensity)) return 0;
-  if (context.combat) return intensity;
+  // The GM's dial can ask for a lighter or a harder fight.
+  if (context.combat) return Number.isFinite(context.fightIntensity) ? intensityNear(intensity, context.fightIntensity) : intensity;
   const quiet = QUIET_TAGS.some((t) => (context.tags.get(t) ?? 0) >= 1);
   const penalty = quiet ? 3 * Math.max(0, intensity - 0.45) : 1.5 * Math.max(0, intensity - 0.65);
   return penalty ? -penalty : 0;
@@ -82,22 +84,42 @@ export function intensityFit(intensity, context) {
 const historyCounts = (item, context) =>
   item.kind !== 'music' || (item.tags.includes('combat') || item.tags.includes('boss')) === !!context.combat;
 
+/** The GM's tension dial, where it counts: music, outside fights. */
+const dialFor = (item, context) => (item.kind === 'music' && !context.combat ? (context.tension ?? 0) : 0);
+
+/** A turned dial replaces the mood of the scene (a "Dark Forest" can be calm); the place stays. */
+const MOODS = new Set(TAG_GROUPS.mood);
+const PLACES = new Set(TAG_GROUPS.place);
+const sceneSays = (tag, dial) => !dial || !MOODS.has(tag);
+
+/** Does a track name places, none of them this scene's? */
+const ELSEWHERE = 2.5;
+const elsewhere = (item, context) => {
+  const places = item.tags.filter((t) => PLACES.has(t));
+  return places.length > 0 && !places.some((t) => context.tags.has(t)) && [...context.tags.keys()].some((t) => PLACES.has(t));
+};
+
 export function scoreItem(item, context, playCount = 0) {
   let score = 0;
-  for (const tag of item.tags) score += context.tags.get(tag) ?? 0;
+  const dial = dialFor(item, context);
+  for (const tag of item.tags) if (sceneSays(tag, dial)) score += context.tags.get(tag) ?? 0;
   const combatTrack = item.tags.includes('combat') || item.tags.includes('boss');
   if (item.kind === 'music') {
     if (context.combat && !combatTrack) score -= 2;
-    if (!context.combat && combatTrack) score -= 3;
+    if (!context.combat && combatTrack && !fierceEnough(item, dial)) score -= 3;
+    // The dial's moods weigh more than the place, so music of another place has to be held back.
+    if (dial && elsewhere(item, context)) score -= ELSEWHERE;
     // A track in the same or a neighbouring key follows the current one smoothly.
     score += KEY_WEIGHT * keyAffinity(context.key, item.key);
     score += TEMPO_WEIGHT * tempoAffinity(context.tempo, item.tempo);
     // How it was heard to sound: quiet scenes get quiet music, fights get driving music.
-    score += intensityFit(item.intensity, context);
+    // The GM's tension dial says so itself.
+    score += dial ? tensionFit(item, dial) : intensityFit(item.intensity, context);
   }
   if (context.playlistId && item.playlistId === context.playlistId) score += 2;
   if (playCount > 0 && historyCounts(item, context)) {
-    const learned = item.kind === 'music' && context.combat ? LEARNED_WEIGHT_FIGHT : LEARNED_WEIGHT;
+    // A favourite must not win at every stage of a fight, nor at every setting of the dial.
+    const learned = (item.kind === 'music' && context.combat) || dial ? LEARNED_WEIGHT_FIGHT : LEARNED_WEIGHT;
     score += learned * Math.log2(1 + playCount);
   }
   return Math.round(score * 100) / 100;
@@ -162,6 +184,13 @@ export function nextPick(picks, recent = []) {
   const age = (p) => recent.indexOf(p.item.uuid);
   return picks.reduce((oldest, p) => (age(p) > age(oldest) ? p : oldest));
 }
+
+/**
+ * The picks that fit about as well as the best one, for going round among them. With the tension
+ * dial turned, one that merely suits the place must not come up just because it wasn't heard lately.
+ */
+const CLOSE = 2.5;
+export const closePicks = (ranked) => ranked.filter((r) => r.score >= ranked[0].score - CLOSE);
 
 /**
  * The track to follow one the director picked: the best fit that isn't the one ending (or the
@@ -271,7 +300,6 @@ export function suggestMix(items, context, { history = {}, maxAmbience = 2, vari
   };
 }
 
-const PLACES = new Set(TAG_GROUPS.place);
 const SKIES = ['rain', 'snow', 'wind'];
 
 /**
@@ -400,10 +428,14 @@ function nameKey(item) {
  * @returns {{tags:string[], learned:boolean, scenePlaylist:boolean, strong:boolean}}
  */
 export function explainMatch(item, context, playCount = 0) {
-  const tags = item.tags
-    .filter((t) => context.tags.has(t))
+  const dial = dialFor(item, context);
+  const fits = item.tags
+    .filter((t) => context.tags.has(t) && sceneSays(t, dial))
     .sort((a, b) => context.tags.get(b) - context.tags.get(a));
-  const weight = tags.reduce((sum, t) => sum + context.tags.get(t), 0);
+  // With the tension dial turned, the moods it asked for come first.
+  const moods = tensionMoods(item, dial);
+  const tags = [...new Set([...moods, ...fits])];
+  const weight = moods.length + fits.reduce((sum, t) => sum + context.tags.get(t), 0);
   const scenePlaylist = !!context.playlistId && item.playlistId === context.playlistId;
   const sameKey = item.kind === 'music' && keyAffinity(context.key, item.key) > 0;
   const sameTempo = item.kind === 'music' && tempoAffinity(context.tempo, item.tempo) >= 0.5;

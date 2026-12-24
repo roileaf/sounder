@@ -1,13 +1,14 @@
 import { MODULE_ID } from './constants.js';
 import { isEscalation, readStage, stageMusic } from './combat-intensity.js';
 import { planCombatEnd, planCombatStart } from './combat-plan.js';
-import { continuePick, nextPick, rank, spreadPicks, suggestMix, uniqueNames } from './director.js';
+import { closePicks, continuePick, nextPick, rank, spreadPicks, suggestMix, uniqueNames } from './director.js';
 import { currentContext, directorPool } from './library.js';
 import { isSyrinscapeUuid } from './syrinscape-catalog.js';
 import { tagText } from './tagger.js';
 import { isActiveGM, setEndingHandler, watchEnding, watchedTrack } from './music.js';
 import * as service from './service.js';
-import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape } from './settings.js';
+import { DIRECTOR_MODES, SETTINGS, getActiveState, getSetting, getSoundscape, setSetting } from './settings.js';
+import { TENSION_LEVELS, fightTension, tensionLevel } from './tension.js';
 import { TRANSITIONS } from './transitions.js';
 
 /** Scene and combat automation. Runs only on the active GM so nothing fires twice. */
@@ -37,19 +38,27 @@ const autopilot = () => getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.aut
 const recentDirected = [];
 const RECENT_DIRECTED = 8;
 
+function rememberDirected(uuid) {
+  const at = recentDirected.indexOf(uuid);
+  if (at >= 0) recentDirected.splice(at, 1);
+  recentDirected.unshift(uuid);
+  recentDirected.splice(RECENT_DIRECTED);
+}
+
 /**
  * A track the director picked is ending: play the next best fit for the scene.
  * @returns {boolean} false to let the track's playlist carry on instead
  */
 function onDirectedEnding(track) {
   if (!getSetting(SETTINGS.directorContinues) || getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.off) return false;
-  if (getActiveState().combat || game.combats.active?.started) return continueFight(track);
-  recentDirected.unshift(track.uuid);
-  recentDirected.splice(RECENT_DIRECTED);
   const context = currentContext();
+  // With the dial turned, the scene everyone is on counts, not a fight left running on another one.
+  const fight = tensionNow() ? context.combat : getActiveState().combat || game.combats.active?.started;
+  if (fight) return continueFight(track);
+  rememberDirected(track.uuid);
   const history = context.scene ? service.sceneHistory(context.scene.id) : {};
-  const ranked = rank(directorPool(), context, { kind: 'music', history, limit: 15, minScore: 1 });
-  const pick = continuePick(ranked, { uuid: track.uuid, path: track.path }, recentDirected);
+  const ranked = rank(directorPool(), context, { kind: 'music', history, limit: 15, minScore: 1 }).filter((r) => r.item.uuid !== track.uuid && r.item.path !== track.path);
+  const pick = continuePick(context.tension ? closePicks(ranked) : ranked, { uuid: track.uuid, path: track.path }, recentDirected);
   if (!pick) return false;
   playDirected(pick.item.uuid, 'follow');
   return true;
@@ -61,7 +70,7 @@ function onDirectedEnding(track) {
  * carries the fight's music itself.
  */
 function continueFight(track) {
-  if (service.combatPlaylist() || getSoundscape(getSetting(SETTINGS.combatSoundscape))) return false;
+  if (!tensionNow() && (service.combatPlaylist() || getSoundscape(getSetting(SETTINGS.combatSoundscape)))) return false;
   const pick = continueFightPick(track);
   if (!pick) return false;
   // The fight goes on as it was, so this blends; only a new stage hits hard.
@@ -72,16 +81,19 @@ function continueFight(track) {
 /** The fight track to follow this one, for how the fight stands; both count as heard. */
 export function continueFightPick(track) {
   const combat = game.combats.active;
-  const stage = combat && getSetting(SETTINGS.combatIntensity) ? encounterStage(combat) : { stage: 'fight', heat: 2 };
+  const dial = fightTension(tensionNow());
+  const stage = dial ?? fightNow(combat);
   rememberCombatPick(track.uuid);
-  const pick = continuePick(directorCombatPicks(FIGHT_PICKS, stage), { uuid: track.uuid, path: track.path }, recentCombat);
+  const picks = directorCombatPicks(FIGHT_PICKS, stage);
+  const pick = continuePick(dial ? closePicks(picks) : picks, { uuid: track.uuid, path: track.path }, recentCombat);
   if (pick) rememberCombatPick(pick.item.uuid);
   return pick;
 }
 
 function playDirected(uuid, by) {
   service
-    .playMusic(uuid, { why: service.directorWhy(by, uuid), transition: TRANSITIONS.blend })
+    // Music for a moment's tension says nothing about what suits the scene, so it isn't learned.
+    .playMusic(uuid, { why: service.directorWhy(by, uuid), transition: TRANSITIONS.blend, remember: !tensionNow() })
     .then((played) => watchDirected(played?.uuid))
     .catch((err) => console.error(`${MODULE_ID} | director could not continue the music`, err));
 }
@@ -90,6 +102,99 @@ function playDirected(uuid, by) {
 function watchDirected(uuid) {
   if (uuid) restSuggestions();
   if (uuid && !isSyrinscapeUuid(uuid) && getSetting(SETTINGS.directorContinues)) watchEnding(uuid);
+}
+
+/* -------------------------------------------- */
+/*  The tension dial                            */
+/* -------------------------------------------- */
+
+/** Is the dial there to turn? It steers the director, so the director has to be on. */
+export const tensionAvailable = () => getSetting(SETTINGS.tensionDial) && getSetting(SETTINGS.directorMode) !== DIRECTOR_MODES.off;
+
+/** The level that counts now, 0 when the scene (or the fight) decides. */
+export const tensionNow = () => (tensionAvailable() ? tensionLevel(getSetting(SETTINGS.tension)) : 0);
+
+/** One turn of the dial at a time; a turn that a later one overtook does nothing. */
+let turning = Promise.resolve();
+let turns = 0;
+
+/**
+ * Turn the dial (0: back to the scene). Music that plays blends into the best fit for the new
+ * level. Silence stays silent: the dial then only steers what the director suggests. At 0 it goes
+ * back to the music the GM set up for now, or else the director's pick without the dial. In a fight the level is
+ * how hard its music hits, and the fight's own stages wait until the dial is back at 0.
+ */
+export function turnTension(value) {
+  const turn = (turns += 1);
+  turning = turning.then(async () => {
+    if (turn !== turns) return;
+    const level = tensionLevel(value);
+    const before = tensionLevel(getSetting(SETTINGS.tension));
+    if (level === before) return;
+    await setSetting(SETTINGS.tension, level);
+    if (tensionAvailable()) await playForTension(level);
+  }).catch((err) => console.error(`${MODULE_ID} | tension dial`, err));
+  return turning;
+}
+
+async function playForTension(level) {
+  const playing = service.playingMusicKeys();
+  if (!playing.length) return;
+  const context = currentContext();
+  if (!level && (await playOwnMusic(context.combat))) return;
+  if (context.combat) return playFightTension(level, playing);
+  for (const uuid of service.playingMusicUuids()) rememberDirected(uuid);
+  const history = context.scene ? service.sceneHistory(context.scene.id) : {};
+  const ranked = uniqueNames(rank(directorPool(), context, { kind: 'music', history, limit: 15, minScore: 1 })).filter(
+    (r) => !playing.includes(r.item.uuid) && !playing.includes(r.item.path),
+  );
+  await playTension(nextPick(closePicks(ranked), recentDirected), level, { transition: TRANSITIONS.blend });
+}
+
+/** Music the GM set up for now: the fight's playlist, or the soundscape that is on. */
+async function playOwnMusic(fight) {
+  const playlist = fight && getSetting(SETTINGS.combatAutomation) ? service.combatPlaylist() : null;
+  if (playlist) {
+    await service.playCombatPlaylist(playlist);
+    return true;
+  }
+  const scape = getSoundscape(getActiveState().id);
+  // A soundscape from before the fight waits for the fight to end.
+  if (!scape || (fight && scape.id !== getSetting(SETTINGS.combatSoundscape))) return false;
+  return service.playSoundscapeMusic(scape, { by: fight ? 'combatScape' : 'soundscape' });
+}
+
+async function playFightTension(level, playing) {
+  for (const uuid of service.playingMusicUuids()) rememberCombatPick(uuid);
+  const combat = game.combats.active;
+  const stage = fightTension(level) ?? fightNow(combat);
+  // The fight's own stages go on from here.
+  if (!level && combat?.started && getSetting(SETTINGS.combatIntensity)) await setFightStage(combat, stage.stage);
+  const picks = directorCombatPicks(FIGHT_PICKS, stage).filter((r) => !playing.includes(r.item.uuid) && !playing.includes(r.item.path));
+  const pick = nextPick(level ? closePicks(picks) : picks, recentCombat);
+  if (pick) rememberCombatPick(pick.item.uuid);
+  await playTension(pick, level, { transition: TRANSITIONS.drop, fromPeak: true });
+}
+
+async function playTension(pick, level, options) {
+  if (!pick) {
+    ui.notifications.info(game.i18n.localize('SOUNDER.Tension.Nothing'));
+    return;
+  }
+  const { uuid } = pick.item;
+  const played = await service.playMusic(uuid, { ...options, why: { ...service.directorWhy('tension', uuid), name: tensionName(level) }, remember: false });
+  watchDirected(played?.uuid);
+}
+
+/** A level in words; in a fight they say how hard the music hits. */
+export function tensionName(level) {
+  const { id } = TENSION_LEVELS[tensionLevel(level)];
+  return game.i18n.localize(`SOUNDER.Tension.${currentContext().combat ? 'Fight.' : ''}${id}`);
+}
+
+/** Another scene, or a fight starting or ending: what the dial was turned for is over. */
+async function resetTension() {
+  if (getSetting(SETTINGS.tension)) await setSetting(SETTINGS.tension, 0);
 }
 
 /** Which of the director's suggestions the GM stepped to on this scene (0 = its best). */
@@ -203,6 +308,11 @@ export function currentSuggestion({ cycled = false } = {}) {
     variantScene = sceneId;
     variant = 0;
   }
+  const fight = context.combat ? fightTension(tensionNow()) : null;
+  if (fight) {
+    for (const [tag, weight] of stageMusic(fight.stage, fight.heat).weights) context.tags.set(tag, weight);
+    context.fightIntensity = fight.intensity;
+  }
   const history = context.scene ? service.sceneHistory(context.scene.id) : {};
   return { context, ...suggestMix(directorPool(), context, { history, variant: cycled ? variant : 0, ...inUse }) };
 }
@@ -223,11 +333,12 @@ const FIGHT_PICKS = 12;
 const RECENT_COMBAT = 3 * FIGHT_PICKS;
 export const recentCombatPicks = () => [...recentCombat];
 
-export function directorCombatPicks(limit = FIGHT_PICKS, { stage = 'fight', heat = 2 } = {}) {
+export function directorCombatPicks(limit = FIGHT_PICKS, { stage = 'fight', heat = 2, intensity = null } = {}) {
   if (getSetting(SETTINGS.directorMode) === DIRECTOR_MODES.off) return [];
   const context = currentContext();
   // Treat the scene as a fight even before the encounter starts.
   context.combat = true;
+  context.fightIntensity = intensity ?? undefined;
   const wanted = stageMusic(stage, heat);
   for (const [tag, weight] of wanted.weights) context.tags.set(tag, weight);
   const history = context.scene ? service.sceneHistory(context.scene.id) : {};
@@ -282,6 +393,9 @@ export function encounterStage(combat) {
   return readStage({ threat: metrics?.threat ?? null, partyLevel: metrics?.budget?.partyLevel ?? null, foes });
 }
 
+/** The stage to pick music for now, or a middling fight when the music doesn't follow it. */
+const fightNow = (combat) => (combat && getSetting(SETTINGS.combatIntensity) ? encounterStage(combat) : { stage: 'fight', heat: 2 });
+
 const checkIntensitySoon = foundry.utils.debounce(() => checkIntensity().catch((err) => console.error(`${MODULE_ID} | combat intensity`, err)), 800);
 
 async function checkIntensity() {
@@ -290,6 +404,8 @@ async function checkIntensity() {
   if (!combat) return;
   const now = encounterStage(combat);
   if (!isEscalation(fightStage(combat), now.stage)) return;
+  // The GM's hand on the dial goes before the fight's own stages.
+  if (tensionNow()) return;
   await setFightStage(combat, now.stage);
   // The GM stopped (or paused) the fight's music: a new stage doesn't bring it back.
   if (!service.playingMusicUuids().length) return;
@@ -302,6 +418,8 @@ async function checkIntensity() {
 
 async function onUpdateScene(scene, changed) {
   if (!changed.active || !isActiveGM()) return;
+  // Dread was for the crypt, not for the tavern after it.
+  await resetTension();
   // Combat audio wins until the fight is over.
   if (getActiveState().combat) return;
   try {
@@ -345,13 +463,15 @@ const refreshCreaturesSoon = foundry.utils.debounce(async () => {
 }, 1500);
 
 async function onCombatStart(combat) {
-  if (!isActiveGM() || !getSetting(SETTINGS.combatAutomation)) return;
+  if (!isActiveGM()) return;
+  await resetTension();
+  if (!getSetting(SETTINGS.combatAutomation)) return;
   const combatSoundscapeId = getSoundscape(getSetting(SETTINGS.combatSoundscape))?.id ?? null;
   const combatPlaylist = service.combatPlaylist();
   let autoMusicUuid = null;
   if (!combatSoundscapeId && !combatPlaylist) {
     // The director picks for how hard this fight is; it then follows it as it goes.
-    const stage = combat && getSetting(SETTINGS.combatIntensity) ? encounterStage(combat) : { stage: 'fight', heat: 2 };
+    const stage = fightNow(combat);
     autoMusicUuid = nextDirectorCombatPick(stage)?.item.uuid ?? null;
     if (autoMusicUuid) {
       rememberCombatPick(autoMusicUuid);
@@ -396,8 +516,10 @@ function onUpdateCombat(combat, changed) {
 }
 
 async function onCombatGone(combat) {
-  if (!isActiveGM() || !getSetting(SETTINGS.combatAutomation)) return;
+  if (!isActiveGM()) return;
   const otherCombatRunning = game.combats.some((c) => c.id !== combat.id && c.started);
+  if (!otherCombatRunning) await resetTension();
+  if (!getSetting(SETTINGS.combatAutomation)) return;
   const plan = planCombatEnd({ state: getActiveState(), otherCombatRunning });
   if (!plan) return;
   try {

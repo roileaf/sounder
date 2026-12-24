@@ -14,6 +14,7 @@ export const SETTING_GROUPS = [
       'directorContinues',
       'directorIntensity',
       'tempoMatch',
+      'tensionDial',
       'directorBuilds',
       'creatureEffects',
       'evenCreatures',

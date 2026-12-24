@@ -2020,6 +2020,11 @@ button.sounder-open {
 .sounder-mini-title strong, .sounder-mini-title small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sounder-mini-title small, .sounder-mini-idle { color: var(--sd-text-dim); font-size: var(--font-size-11); }
 .sounder-mini-row input[type='range'] { flex: none; width: 60px; }
+.sounder-mini-row.tension { min-height: 26px; }
+.sounder-mini-row.tension.on .sounder-mini-icon { color: var(--sd-amber); }
+.sounder-mini-row.tension input[type='range'] { flex: 1; width: auto; min-width: 0; }
+.sounder-tension-label { flex: none; min-width: 62px; text-align: right; font-size: var(--font-size-11); color: var(--sd-text-dim); }
+.sounder-mini-row.tension.on .sounder-tension-label { color: inherit; }
 .sounder-mini-row button.icon.small { flex: none; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; }
 .sounder-mini-row button.icon.danger:hover { color: var(--sd-red); }
 .sounder-mini-row .sounder-go.small { flex: none; height: 24px; padding: 0 8px; font-size: var(--font-size-12); }

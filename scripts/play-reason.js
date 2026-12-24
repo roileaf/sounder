@@ -18,6 +18,7 @@ export const REASONS = Object.freeze({
   autopilot: 'fa-wand-magic-sparkles',
   follow: 'fa-wand-magic-sparkles',
   biome: 'fa-wand-magic-sparkles',
+  tension: 'fa-gauge-high',
   fight: 'fa-khanda',
   fightTurn: 'fa-khanda',
   // Something the GM set up did it.
