@@ -192,6 +192,24 @@ export function withTagOverride(item, overrides) {
   return { ...item, autoTags: item.tags, tags: [...custom], customTags: true, search: `${item.search} ${custom.join(' ')}` };
 }
 
+/** The file's path calls it music. */
+export const saysMusic = (path) => /(^|[/_-])(songs?|ost|soundtrack|themes?)([/_-]|$)|music/.test(String(path).toLowerCase());
+
+/** Shorter than this (seconds) is an effect, not something to play under a scene. */
+const EFFECT_SECONDS = 10;
+
+/**
+ * The kind of a track called music only because nothing said otherwise, once it was heard: a crowd,
+ * a stream or a tavern is ambience, and something very short is an effect.
+ * @param {{kind: string, path: string, repeat?: boolean}} item
+ * @param {{duration: number|null, noise: boolean}} heard
+ */
+export function heardKind({ kind, path, repeat = false }, { duration, noise }) {
+  if (kind !== 'music' || duration === null || saysMusic(path)) return kind;
+  if (duration < EFFECT_SECONDS) return repeat ? 'ambience' : 'sfx';
+  return noise ? 'ambience' : 'music';
+}
+
 /**
  * What a track is for: background music, looping ambience, a short sound effect, or a musical sting.
  * The file path is the most reliable signal; the playlist channel is a fallback because
@@ -206,8 +224,8 @@ export function classifyKind({ path = '', name = '', playlistName = '', channel 
     return channel === 'environment' && repeat ? 'ambience' : 'sfx';
   }
   if (/(^|[/_-])stings?([/_-]|$)/.test(p) || /\bsting\b/.test(text)) return 'sting';
-  if (/ambien|atmos|shortloops|soundscape|audio-ambient/.test(p)) return 'ambience';
-  if (/(^|[/_-])(music|audio-music|songs?|ost|soundtrack|themes?)([/_-]|$)/.test(p) || /music/.test(p)) return 'music';
+  if (/ambi[ae]n|atmos|shortloops|soundscape|audio-ambient/.test(p)) return 'ambience';
+  if (saysMusic(p)) return 'music';
   if (soundboard && !repeat) return 'sfx';
   if (channel === 'environment') return repeat ? 'ambience' : 'sfx';
   if (channel === 'interface') return 'sfx';

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeSamples, audioTags, detectKey, combinePieces, detectScale, features, keyAffinity, keyName, levelGain, majorness, peakTime, silenceEdges, similarity, soundsLikeMusic } from '../scripts/audio-features.js';
+import { analyzeSamples, audioTags, detectKey, combinePieces, detectScale, features, keyAffinity, keyName, levelGain, majorness, peakTime, silenceEdges, similarity, soundsLikeMusic, soundsLikeNoise } from '../scripts/audio-features.js';
 
 const RATE = 11025;
 
@@ -194,4 +194,13 @@ test('a tavern dance is festive, not a fight', () => {
   assert.ok(audioTags(battle).includes('combat'));
   // Never festive against a name that says otherwise.
   assert.ok(!audioTags(jig, ['battle']).includes('festive'));
+});
+
+test('a crowd or a stream is noise; a slow, beatless piece is not', () => {
+  const row = (pulse, flux, tonality) => [300, -29, 8, 0, pulse, flux, 0.2, 0.1, 0, 3, null, tonality, 0, 0, 0, 7];
+  assert.equal(soundsLikeNoise(row(0.14, 0.233, 0.79)), true, 'market');
+  assert.equal(soundsLikeNoise(row(0, 0.231, 0.24)), true, 'stream');
+  assert.equal(soundsLikeNoise(row(0, 0.131, 0.81)), false, 'quiet camp music');
+  assert.equal(soundsLikeNoise(row(0, 0.202, 0.67)), false, 'dark drone');
+  assert.equal(soundsLikeNoise(row(0.5, 0.23, 0.6)), false, 'drums');
 });

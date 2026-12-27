@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { contextTags, filterItems, rank, recordPlay, scoreItem, suggestMix, topTags } from '../scripts/director.js';
-import { classifyKind, tagText } from '../scripts/tagger.js';
+import { classifyKind, heardKind, tagText } from '../scripts/tagger.js';
 
 const tags = (...t) => [...tagText(...t)].sort();
 
@@ -33,6 +33,17 @@ test('rank keeps one copy of a file that sits in several playlists', () => {
   ];
   const ranked = rank(dupes, contextTags({ weather: 'rain' }), { kind: 'ambience' });
   assert.deepEqual(ranked.map((r) => r.item.path), ['a/rain.ogg', 'a/storm.ogg']);
+});
+
+test('a track called music by default goes by what was heard', () => {
+  const market = { kind: 'music', path: 'modules/ivan-duch-exclusive-pack/audio/market.ogg' };
+  assert.equal(heardKind(market, { duration: 343, noise: true }), 'ambience');
+  assert.equal(heardKind(market, { duration: 343, noise: false }), 'music');
+  assert.equal(heardKind(market, { duration: null, noise: false }), 'music', 'not heard yet');
+  assert.equal(heardKind({ ...market, path: 'x/swoosh.ogg' }, { duration: 1, noise: false }), 'sfx');
+  assert.equal(heardKind({ ...market, path: 'x/music/ballad.ogg' }, { duration: 279, noise: true }), 'music', 'its folder says music');
+  assert.equal(heardKind({ ...market, kind: 'sting' }, { duration: 3, noise: true }), 'sting');
+  assert.equal(classifyKind({ path: 'x/audio/ambiance-calm-forest.ogg', channel: 'music' }), 'ambience');
 });
 
 test('classifyKind prefers path cues over the playlist channel', () => {

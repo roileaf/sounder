@@ -1,4 +1,4 @@
-import { ANALYSIS_VERSION, FEATURES, analyzeSamples, audioTags, combinePieces, detectScale, features, levelGain, similarity, soundsLikeMusic } from './audio-features.js';
+import { ANALYSIS_VERSION, FEATURES, analyzeSamples, audioTags, combinePieces, detectScale, features, levelGain, similarity, soundsLikeMusic, soundsLikeNoise } from './audio-features.js';
 import { MODULE_ID } from './constants.js';
 import { KEY_BYTES, contentKey } from './content-key.js';
 import { getLibrary, invalidateLibrary } from './library.js';
@@ -148,6 +148,12 @@ export const peakOf = (path) => {
 export const hasMusic = (path) => {
   const row = analysisFor(path);
   return row ? soundsLikeMusic(row) : false;
+};
+
+/** What was heard in a file, to tell music from noise: {duration (null when not heard), noise}. */
+export const heardIn = (path) => {
+  const row = analysisFor(path);
+  return { duration: row?.[0] ?? null, noise: row ? soundsLikeNoise(row) : false };
 };
 
 /**

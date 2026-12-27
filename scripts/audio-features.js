@@ -472,6 +472,16 @@ export function soundsLikeMusic(row) {
   return (f.tonality >= 0.75 && f.pulse >= 0.2) || f.tonality >= 0.9;
 }
 
+/**
+ * Is it a steady noise: a crowd, a stream, wind? It never settles (flux), has no beat and no clear
+ * notes. Quiet, slow music has no beat either, but its sound holds still.
+ */
+export function soundsLikeNoise(row) {
+  const f = features(row);
+  if (!f || f.energy <= -100) return false;
+  return f.flux >= 0.22 && f.pulse < 0.2 && f.tonality < 0.8;
+}
+
 /** How alike two tracks sound, 0-1: tempo, energy, busyness, brightness, mood and key. */
 export function similarity(a, b) {
   const x = features(a);

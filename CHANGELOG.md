@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+
+- Fixed: crowds, streams, taverns and other noise counted as music when neither their file nor their playlist said what they were (Ivan Duch's *Market*, many of Baileywiki's sounds), so the director could pick them. Sounder now goes by what it heard: they are ambience, and very short ones are effects. Tracks have to be analyzed for this.
+- Fixed: files spelled "ambiance" are ambience too.
+
 ## 1.0.2
 
 - Fixed: starting a soundscape while the tension dial is turned no longer plays the soundscape's own music over it. The soundscape brings its ambience and the dial picks the music; slide back to *By scene* to hear the soundscape's own.

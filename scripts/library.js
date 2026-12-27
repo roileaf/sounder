@@ -1,4 +1,4 @@
-import { audioTagsFor, durationOf, hasMusic, intensityOf, keyOf, tempoOf } from './audio-analysis.js';
+import { audioTagsFor, durationOf, hasMusic, heardIn, intensityOf, keyOf, tempoOf } from './audio-analysis.js';
 import { compendiumRows } from './compendium-sounds.js';
 import { LONG_SECONDS } from './constants.js';
 import { contextTags } from './director.js';
@@ -9,7 +9,7 @@ import { mgsItems, mgsTagsFor } from './mgs.js';
 import { banKey, bannedKeys } from './never-suggest.js';
 import { SETTINGS, getSetting } from './settings.js';
 import { syrinscapeItems } from './syrinscape.js';
-import { classifyKind, genreOf, systemGenre, tagTrack, withTagOverride } from './tagger.js';
+import { classifyKind, genreOf, heardKind, systemGenre, tagTrack, withTagOverride } from './tagger.js';
 import { tensionLevel } from './tension.js';
 import { trpgGenresFor, trpgTagsFor, trpgTitleFor } from './trpg-music.js';
 
@@ -153,6 +153,12 @@ export function getLibrary() {
     // dScryb gives its tracks' lengths; Sounder's own measurement wins when it has one.
     item.duration = durationOf(item.path) ?? item.duration ?? null;
     item.key = keyOf(item.path);
+    // dScryb says itself what each of its tracks is.
+    const kind = item.source === 'dscryb' ? item.kind : heardKind(item, heardIn(item.path));
+    if (kind !== item.kind) {
+      item.kind = kind;
+      item.search = item.search.replace(/ music$/, ` ${kind}`);
+    }
     if (item.kind === 'ambience' && getSetting(SETTINGS.ambienceMusicCheck) && hasMusic(item.path)) {
       item.hasMusic = true;
       item.search += ' music';
