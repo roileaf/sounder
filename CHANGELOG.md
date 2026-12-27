@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Fixed: starting a soundscape while the tension dial is turned no longer plays the soundscape's own music over it. The soundscape brings its ambience and the dial picks the music; slide back to *By scene* to hear the soundscape's own.
+
 ## 1.0.1
 
 - Fixed: the sidebar jumped to the Playlists tab when the tension dial, the director or you played a compendium track for the first time. Sounder still copies its playlist into the world, but leaves the sidebar where it is.

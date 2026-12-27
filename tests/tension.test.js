@@ -6,7 +6,7 @@ import { closePicks, contextTags, explainMatch, rank } from '../scripts/director
 import { invalidateLibrary } from '../scripts/library.js';
 import * as music from '../scripts/music.js';
 import * as service from '../scripts/service.js';
-import { registerSettings } from '../scripts/settings.js';
+import { getActiveState, registerSettings } from '../scripts/settings.js';
 import { TENSION_LEVELS, fightTension, tensionFit, tensionLevel } from '../scripts/tension.js';
 
 registerSettings();
@@ -104,6 +104,54 @@ test('back to the scene brings back the music of the soundscape that is on', asy
   await turnTension(5);
   assert.equal(calm.playing, false);
   await turnTension(0);
+  assert.deepEqual(playing(), [calm]);
+});
+
+test('a soundscape started with the dial turned brings its ambience, not its music', async () => {
+  const scape = await service.saveSoundscape({ name: 'Camp by night', music: { trackUuid: calm.uuid } });
+  // From silence.
+  await turnTension(5);
+  assert.deepEqual(playing(), []);
+  await service.activateSoundscape(scape.id, { by: 'journal' });
+  assert.equal(getActiveState().id, scape.id);
+  assert.equal(calm.playing, false);
+  assert.equal(playing().length, 1);
+  // The dial's own pick plays on when another soundscape starts.
+  const [dialed] = playing();
+  const other = await service.saveSoundscape({ name: 'Other camp', music: { trackUuid: calm.uuid } });
+  await service.activateSoundscape(other.id);
+  assert.deepEqual(playing(), [dialed]);
+  // Back to the scene: now the soundscape's own.
+  await turnTension(0);
+  assert.deepEqual(playing(), [calm]);
+});
+
+test('music picked by hand makes way for the dial when a soundscape starts', async () => {
+  const scape = await service.saveSoundscape({ name: 'Camp', music: { trackUuid: calm.uuid } });
+  await turnTension(5);
+  await service.playMusic(calm.uuid);
+  await service.activateSoundscape(scape.id);
+  assert.equal(calm.playing, false);
+  assert.equal(playing().length, 1);
+});
+
+test('turning the dial after a soundscape with a playlist changes the music', async () => {
+  calm.parent.playAll = () => calm.parent.playSound(calm);
+  const scape = await service.saveSoundscape({ name: 'Camp', music: { playlistId: calm.parent.id } });
+  await service.activateSoundscape(scape.id);
+  const [before] = playing();
+  await turnTension(before === dread ? 1 : 5);
+  assert.equal(playing().length, 1);
+  assert.notEqual(playing()[0], before);
+  assert.equal(getActiveState().id, scape.id, 'its ambience stays');
+});
+
+test('a soundscape without music leaves the music alone, dial or not', async () => {
+  const scape = await service.saveSoundscape({ name: 'Rain only' });
+  await service.playMusic(calm.uuid);
+  await turnTension(0);
+  await game.settings.set('sounder', 'tension', 5);
+  await service.activateSoundscape(scape.id);
   assert.deepEqual(playing(), [calm]);
 });
 

@@ -14,6 +14,7 @@ import { TRANSITIONS } from './transitions.js';
 /** Scene and combat automation. Runs only on the active GM so nothing fires twice. */
 export function registerAutomation() {
   setEndingHandler(onDirectedEnding);
+  service.setDialMusic({ on: () => tensionNow() > 0, play: playDialMusic });
   // Every GM's browser keeps track: each shows its own suggestions.
   Hooks.on('updatePlaylistSound', (_track, changed) => changed.playing && noteMusicHeard());
   Hooks.on('updateScene', onUpdateScene);
@@ -132,23 +133,33 @@ export function turnTension(value) {
     const before = tensionLevel(getSetting(SETTINGS.tension));
     if (level === before) return;
     await setSetting(SETTINGS.tension, level);
-    if (tensionAvailable()) await playForTension(level);
+    if (tensionAvailable() && service.playingMusicKeys().length && !(await playForTension(level))) ui.notifications.info(game.i18n.localize('SOUNDER.Tension.Nothing'));
   }).catch((err) => console.error(`${MODULE_ID} | tension dial`, err));
   return turning;
 }
 
+/** The track the dial started last, while it plays. */
+let dialTrack = null;
+
+/** A soundscape starts while the dial is turned: music the dial or the director chose plays on. */
+async function playDialMusic() {
+  const playing = service.playingMusicUuids();
+  if (playing.length && playing.every((uuid) => uuid === dialTrack || uuid === watchedTrack())) return true;
+  return playForTension(tensionNow());
+}
+
+/** @returns {Promise<boolean>} false when nothing fits */
 async function playForTension(level) {
   const playing = service.playingMusicKeys();
-  if (!playing.length) return;
   const context = currentContext();
-  if (!level && (await playOwnMusic(context.combat))) return;
+  if (!level && (await playOwnMusic(context.combat))) return true;
   if (context.combat) return playFightTension(level, playing);
   for (const uuid of service.playingMusicUuids()) rememberDirected(uuid);
   const history = context.scene ? service.sceneHistory(context.scene.id) : {};
   const ranked = uniqueNames(rank(directorPool(), context, { kind: 'music', history, limit: 15, minScore: 1 })).filter(
     (r) => !playing.includes(r.item.uuid) && !playing.includes(r.item.path),
   );
-  await playTension(nextPick(closePicks(ranked), recentDirected), level, { transition: TRANSITIONS.blend });
+  return playTension(nextPick(closePicks(ranked), recentDirected), level, { transition: TRANSITIONS.blend });
 }
 
 /** Music the GM set up for now: the fight's playlist, or the soundscape that is on. */
@@ -173,17 +184,16 @@ async function playFightTension(level, playing) {
   const picks = directorCombatPicks(FIGHT_PICKS, stage).filter((r) => !playing.includes(r.item.uuid) && !playing.includes(r.item.path));
   const pick = nextPick(level ? closePicks(picks) : picks, recentCombat);
   if (pick) rememberCombatPick(pick.item.uuid);
-  await playTension(pick, level, { transition: TRANSITIONS.drop, fromPeak: true });
+  return playTension(pick, level, { transition: TRANSITIONS.drop, fromPeak: true });
 }
 
 async function playTension(pick, level, options) {
-  if (!pick) {
-    ui.notifications.info(game.i18n.localize('SOUNDER.Tension.Nothing'));
-    return;
-  }
+  if (!pick) return false;
   const { uuid } = pick.item;
   const played = await service.playMusic(uuid, { ...options, why: { ...service.directorWhy('tension', uuid), name: tensionName(level) }, remember: false });
-  watchDirected(played?.uuid);
+  dialTrack = played?.uuid ?? null;
+  watchDirected(dialTrack);
+  return !!played;
 }
 
 /** A level in words; in a fight they say how hard the music hits. */

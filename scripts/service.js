@@ -385,8 +385,13 @@ export async function duplicateSoundscape(id) {
   return saveSoundscape(copy);
 }
 
+/** Set by automation.js: plays music for the tension dial, true when it took care of it. */
+let dialMusic = { on: () => false, play: async () => false };
+export const setDialMusic = (dial) => (dialMusic = dial);
+
 /**
- * Make a soundscape the one playing. Its music (a track or a playlist) takes over the music.
+ * Make a soundscape the one playing. Its music (a track or a playlist) takes over the music, unless
+ * the tension dial is turned: then the soundscape brings its ambience and the dial picks the music.
  * @param {string} id
  * @param {{combat?:object|null, extra?:object[], skipMusic?: boolean, leaveOut?: Set<string>, by?: string}} [options]
  *   leaveOut: files (or Syrinscape ids) of its layers that stay silent; by: what started it
@@ -398,17 +403,19 @@ export async function activateSoundscape(id, { combat, extra = [], skipMusic = f
   const prev = getActiveState();
   const off = scape.layers.filter((l) => leaveOut.has(l.src)).map((l) => l.id);
   await writeState({ id, mix: {}, extra, off, combat: combat === undefined ? prev.combat : combat });
+  const ownMusic = !skipMusic && !!(scape.music.trackUuid || scape.music.playlistId);
+  const dialed = ownMusic && dialMusic.on();
 
   if (syr.canControlSyrinscape()) {
     const live = syr.getSyrinscapeLive();
     // A soundscape without music leaves the current music alone, Syrinscape's included.
-    const hasMusic = !skipMusic && !!(scape.music.trackUuid || scape.music.playlistId);
-    const music = !hasMusic || isSyrinscapeUuid(scape.music.trackUuid) ? live.music : null;
+    const music = !ownMusic || dialed || isSyrinscapeUuid(scape.music.trackUuid) ? live.music : null;
     const layers = scape.syrinscape.layers.filter((l) => !isSyrinscapeMusic(l.sid) && !leaveOut.has(`syrinscape:${l.sid}`));
     await syr.applySet({ mood: scape.syrinscape.mood, music, layers });
     // The soundscape's own music wins over music the mood brings.
-    if (hasMusic && scape.syrinscape.mood) syr.quietMoodMusic(scape.syrinscape.mood.sid);
+    if (ownMusic && scape.syrinscape.mood) syr.quietMoodMusic(scape.syrinscape.mood.sid);
   }
+  if (dialed && (await dialMusic.play())) return scape;
   if (!skipMusic) await playSoundscapeMusic(scape, { by, before: getSoundscape(prev.id) });
   return scape;
 }
