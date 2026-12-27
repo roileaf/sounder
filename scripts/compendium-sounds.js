@@ -133,6 +133,10 @@ export async function ensureWorldTrack(uuid) {
   const pack = game.packs.get(row.pack);
   if (!pack) return null;
   const folder = await importFolder();
-  const playlist = await game.playlists.importFromCompendium(pack, row.playlistId, { folder: folder.id });
+  const source = await pack.getDocument(row.playlistId);
+  if (!source) return null;
+  // Not importFromCompendium(): that one also opens the Playlists tab in the sidebar.
+  const data = { ...game.playlists.fromCompendium(source), folder: folder.id };
+  const playlist = await CONFIG.Playlist.documentClass.create(data, { fromCompendium: true });
   return playlist?.sounds.find((s) => s.path === row.path) ?? null;
 }

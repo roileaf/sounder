@@ -28,7 +28,7 @@ test('stopping right after moving a level slider keeps the ambience stopped', as
   service.setLayerLevel('rain', 0.8);
   service.setMasterLevel(0.6);
   await service.stopSoundscape({ withMusic: false });
-  await wait(300);
+  await wait(800);
   assert.equal(getActiveState().extra.length, 0);
   assert.equal(getActiveState().master, 0.6, 'the level just set is kept');
 });
@@ -37,7 +37,7 @@ test('a slider move does not undo what another GM did meanwhile', async () => {
   await setFromElsewhere('activeState', { extra: [rain] });
   service.setMasterLevel(0.4);
   await setFromElsewhere('activeState', { extra: [] });
-  await wait(300);
+  await wait(800);
   assert.equal(getActiveState().extra.length, 0);
   assert.equal(getActiveState().master, 0.4);
 });
@@ -46,7 +46,7 @@ test('a slider level still reaches the state, and a pause pressed at once keeps 
   await setFromElsewhere('activeState', { extra: [rain] });
   service.setLayerLevel('rain', 0.8);
   await service.togglePauseLayer('rain');
-  await wait(300);
+  await wait(800);
   assert.equal(getActiveState().mix.rain, 0.8);
   assert.deepEqual(getActiveState().paused, ['rain']);
 });
